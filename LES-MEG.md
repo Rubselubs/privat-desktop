@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.9.5_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.9.6_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 

@@ -54,6 +54,7 @@
     const bars = Array.from({ length: 18 }, () => ({ v: rand() * 0.2, target: rand() * 0.2 }));
     let waveLevel = 0.12;
     const waveBands = [0.5, 0.5, 0.5];
+    let waveSmooth = [];
     let waveLast = performance.now();
     const waveDt = () => {
       const n = performance.now(), d = Math.min(0.1, (n - waveLast) / 1000);
@@ -446,11 +447,12 @@
       const a = audio();
       // Mykt nivå: bølgen blir høyere når musikken er høy, nesten flat når det er stille.
       const wdt = waveDt();
-      waveLevel += ((a ? 0.25 + a.level * 0.9 : 0.12) - waveLevel) * Math.min(1, wdt * 5);
+      // Mellomting mellom 0.9.3 (for urolig) og 0.9.4 (for rolig): raskere nivå, mer utslag.
+      waveLevel += ((a ? 0.3 + a.level * 1.3 : 0.12) - waveLevel) * Math.min(1, wdt * 12);
       // Bass, mellomtone og diskant (glattet), styrer tre rolige bølger i stedet for den rå lyden.
       if (a) {
         const avg = (i0, i1) => a.bars.slice(i0, i1).reduce((x, y) => x + y, 0) / (i1 - i0);
-        const k = Math.min(1, wdt * 6);
+        const k = Math.min(1, wdt * 14);
         waveBands[0] += (avg(0, 4) - waveBands[0]) * k;
         waveBands[1] += (avg(4, 11) - waveBands[1]) * k;
         waveBands[2] += (avg(11, 18) - waveBands[2]) * k;
@@ -458,14 +460,32 @@
         for (let i = 0; i < 3; i++) waveBands[i] += (0.5 - waveBands[i]) * Math.min(1, wdt * 2);
       }
       const [wb, wm, wh] = waveBands;
+      // Ekte lydbølge, men glattet over tid (hvert punkt glir mot ny verdi), så den lever uten å skjelve.
+      if (a && a.wave.length) {
+        if (waveSmooth.length !== a.wave.length) waveSmooth = new Array(a.wave.length).fill(0);
+        const kk = Math.min(1, wdt * 10);
+        for (let i = 0; i < a.wave.length; i++) {
+          // Nabo-snitt fjerner de skarpeste toppene.
+          const w = (a.wave[Math.max(0, i - 1)] + 2 * a.wave[i] + a.wave[Math.min(a.wave.length - 1, i + 1)]) / 4;
+          waveSmooth[i] += (w - waveSmooth[i]) * kk;
+        }
+      } else {
+        for (let i = 0; i < waveSmooth.length; i++) waveSmooth[i] *= 1 - Math.min(1, wdt * 4);
+      }
       ctx.beginPath();
       for (let x = x0; x <= x1; x += 4 * u) {
         const k = (x - x0) / (x1 - x0);
         const env = Math.sin(k * Math.PI);
+        let real = 0;
+        if (waveSmooth.length) {
+          const p = k * (waveSmooth.length - 1), i = Math.floor(p), f = p - i;
+          real = waveSmooth[i] + ((waveSmooth[Math.min(i + 1, waveSmooth.length - 1)] ?? 0) - waveSmooth[i]) * f;
+        }
         const v =
-          Math.sin(k * 14 + t * 2.2) * (0.25 + wb * 0.75) * 0.6 +
-          Math.sin(k * 38 - t * 3.4) * (0.2 + wm * 0.8) * 0.3 +
-          Math.sin(k * 91 + t * 5) * (0.15 + wh * 0.85) * 0.15;
+          Math.sin(k * 14 + t * 2.6) * (0.15 + wb * 0.85) * 0.55 +
+          Math.sin(k * 38 - t * 4) * (0.1 + wm * 0.9) * 0.3 +
+          Math.sin(k * 91 + t * 6) * (0.1 + wh * 0.9) * 0.15 +
+          real * 0.45;
         const y = y0 + env * amp * 2.2 * u * waveLevel * v;
         x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       }

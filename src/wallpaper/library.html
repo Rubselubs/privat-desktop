@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8" />
+  <title>Bakgrunner</title>
+  <link rel="stylesheet" href="../shared/panel.css" />
+  <link rel="stylesheet" href="library.css" />
+  <script src="../shared/accent.js"></script>
+</head>
+<body>
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Bakgrunner</span>
+      <button class="icon-btn" data-action="settings" title="Innstillinger"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="icon-btn close" data-action="close" title="Lukk (Ctrl+Alt+B åpner igjen)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <div class="panel-body">
+      <div class="view lib" data-view="main">
+        <!-- Topplinje: faner, status og knapper -->
+        <div class="topbar">
+          <div class="tabs">
+            <button class="tab active" data-tab="library">Bibliotek</button>
+            <button class="tab" data-tab="options">Innstillinger</button>
+          </div>
+          <div class="status" id="status"><span class="dot"></span><span id="statusText">…</span></div>
+          <button class="btn secondary" id="btnPause" title="Pause/fortsett bakgrunnen">⏸ Pause</button>
+          <button class="btn secondary" id="btnNext" title="Bytt til neste bakgrunn">⏭ Neste</button>
+        </div>
+
+        <!-- Bibliotek -->
+        <div class="pane" data-pane="library">
+          <aside class="sidebar">
+            <input type="search" id="search" placeholder="Søk …" spellcheck="false" />
+            <div id="cats"></div>
+            <button class="btn secondary small" id="btnOpenFolder" title="Åpne mappa i Utforsker (kategorien du har valgt, ellers hele biblioteket)">📂 Åpne mappe</button>
+            <button class="btn secondary small" id="btnRescan" title="Les mappene på nytt nå">↻ Skann på nytt</button>
+          </aside>
+          <section class="content">
+            <div class="target-row hidden" id="targetRow">
+              <label>Bruk på</label>
+              <select id="target"></select>
+            </div>
+            <div class="empty hidden" id="empty"></div>
+            <div class="grid" id="grid"></div>
+          </section>
+        </div>
+
+        <!-- Innstillinger for bakgrunnen -->
+        <div class="pane settings hidden" data-pane="options">
+          <h3>Bakgrunn</h3>
+          <div class="row"><label>Animert bakgrunn på</label><input type="checkbox" data-c="enabled" /></div>
+          <div class="row"><label>Jarvis-ramme rundt bakgrunnen</label><input type="checkbox" data-c="frame" /></div>
+          <div class="row"><label>Rammestørrelse</label>
+            <input type="range" min="0" max="30" step="1" data-c="frame_size" /><span class="val" data-v="frame_size"></span></div>
+          <p class="hint">Bakgrunnen din vises i en boks i midten, med rød HUD rundt. Dra mot venstre for større bilde, mot høyre for mer HUD.</p>
+          <div class="row"><label>Spill av animasjon</label><input type="checkbox" data-c="animate" /></div>
+          <p class="hint">Av = viser bare første bilde av videoen/GIF-en som et vanlig stillbilde. Sparer mest strøm og grafikkort.</p>
+          <div class="row"><label>Tilpasning</label>
+            <select data-c="fit">
+              <option value="cover">Fyll skjermen (kutter kantene)</option>
+              <option value="contain">Tilpass (hele bildet, svarte kanter)</option>
+              <option value="fill">Strekk</option>
+              <option value="center">Midtstill (original størrelse)</option>
+            </select></div>
+          <div class="row"><label>Hastighet (video)</label>
+            <input type="range" min="0.25" max="2" step="0.25" data-c="speed" /><span class="val" data-v="speed"></span></div>
+          <div class="row"><label>Myk overgang ved bytte</label><input type="checkbox" data-c="transition" /></div>
+
+          <h3>Lyd</h3>
+          <div class="row"><label>Demp lyden i videoer</label><input type="checkbox" data-c="muted" /></div>
+          <div class="row"><label>Volum</label>
+            <input type="range" min="0" max="100" step="5" data-c="volume" /><span class="val" data-v="volume"></span></div>
+          <p class="hint">Lyd spilles bare på hovedskjermen.</p>
+
+          <h3>Pause for å spare grafikkort</h3>
+          <div class="row"><label>Pause når</label>
+            <select data-c="pause_when">
+              <option value="never">Aldri</option>
+              <option value="fullscreen">Et spill/program er i fullskjerm, også borderless (anbefalt)</option>
+              <option value="maximized">… i fullskjerm eller maksimert (f.eks. Discord)</option>
+              <option value="focused">Et hvilket som helst program er i bruk</option>
+            </select></div>
+          <div class="row"><label>Pause gjelder</label>
+            <select data-c="pause_scope">
+              <option value="all">Alle skjermer</option>
+              <option value="monitor">Bare skjermen programmet er på</option>
+            </select></div>
+          <div class="row"><label>Pause på batteri / strømsparing</label><input type="checkbox" data-c="pause_on_battery" /></div>
+          <p class="hint">Når et spill som Black Desert kjører i borderless fullskjerm, fryses bakgrunnen til et stillbilde og
+            videoen lastes ut, så spillet får hele grafikkortet. Appen ser bare på vindusstørrelser, akkurat som oppgavelinja.
+            Den rører ikke spillet.</p>
+
+          <h3>Automatisk bytte</h3>
+          <div class="row"><label>Bytt bakgrunn automatisk</label><input type="checkbox" data-c="rotate" /></div>
+          <div class="row"><label>Hvert (minutter)</label><input type="number" min="1" max="1440" data-c="rotate_minutes" /></div>
+          <div class="row"><label>Rekkefølge</label>
+            <select data-c="rotate_order">
+              <option value="random">Tilfeldig</option>
+              <option value="order">I rekkefølge</option>
+            </select></div>
+          <div class="row"><label>Velg fra</label>
+            <select data-c="rotate_source">
+              <option value="all">Hele biblioteket</option>
+              <option value="favorites">Bare favoritter ★</option>
+              <option value="category">En kategori</option>
+            </select></div>
+          <div class="row" id="rotateCatRow"><label>Kategori</label><select data-c="rotate_category" id="rotateCat"></select></div>
+          <p class="hint">Bytter ikke mens bakgrunnen er pauset (f.eks. mens du spiller).</p>
+
+          <h3>Skjermer</h3>
+          <div class="row"><label>Flere skjermer</label>
+            <select data-c="monitor_mode">
+              <option value="same">Samme bakgrunn på alle</option>
+              <option value="each">Ulik bakgrunn på hver skjerm</option>
+              <option value="primary">Bare hovedskjermen</option>
+            </select></div>
+          <p class="hint" id="monitorInfo"></p>
+
+          <h3>Bibliotek-mapper</h3>
+          <p class="hint">Undermapper blir kategorier, f.eks. <code>Dokumenter\Egen desktop app\WallpaperLibrary\Natur</code>. Nye filer dukker opp av seg selv
+            (innen 20 sekunder). Formater: MP4, WebM, GIF, JPG, PNG, WebP, BMP, AVIF.</p>
+          <div id="folders"></div>
+          <button class="btn" id="btnAddFolder">＋ Legg til mappe …</button>
+
+          <h3>Hurtigtaster</h3>
+          <p class="hint"><b>Ctrl + Alt + B</b> åpner og lukker dette vinduet. Pause, neste og av/på finnes også i menyen på ikonet ved klokka.</p>
+        </div>
+      </div>
+
+      <!-- Vindu-innstillinger (⚙) -->
+      <div class="view settings hidden" data-view="settings">
+        <div data-common-settings></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/panel.js"></script>
+  <script src="builtin/jarvis.js"></script>
+  <script src="library.js"></script>
+</body>
+</html>

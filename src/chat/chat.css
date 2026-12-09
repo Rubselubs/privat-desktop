@@ -1,0 +1,400 @@
+/* AI-chat. Farger kommer fra shared/panel.css; temaene under bytter dem ut. */
+
+:root { --chat-font: 14px; --user-bg: hsl(calc(var(--jh, 354deg) + -4deg) calc(85% * var(--js, 1)) 42% / 0.26); --code-bg: rgba(0, 0, 0, 0.45); }
+
+/* Mørk lilla (det gamle standardtemaet) */
+html[data-theme="dark"] {
+  --bg: rgba(20, 18, 30, 0.92);
+  --bg-2: rgba(255, 255, 255, 0.06);
+  --bg-3: rgba(255, 255, 255, 0.12);
+  --text: #f1effa;
+  --muted: #a7a3bd;
+  --accent: #a78bfa;
+  --accent-2: #8b5cf6;
+  --danger: #f87171;
+  --ok: #4ade80;
+  --radius: 12px;
+  --font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --user-bg: rgba(139, 92, 246, 0.28);
+  --code-bg: rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] .panel, html[data-theme="black"] .panel { border-color: rgba(255, 255, 255, 0.08); }
+
+/* Svart tema (godt for OLED-skjermer og mørke spill) */
+html[data-theme="black"] {
+  --text: #f1effa;
+  --muted: #a7a3bd;
+  --accent: #a78bfa;
+  --accent-2: #8b5cf6;
+  --danger: #f87171;
+  --radius: 12px;
+  --font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --bg: rgba(0, 0, 0, 0.94);
+  --bg-2: rgba(255, 255, 255, 0.05);
+  --bg-3: rgba(255, 255, 255, 0.1);
+  --user-bg: rgba(139, 92, 246, 0.22);
+  --code-bg: rgba(255, 255, 255, 0.06);
+}
+/* Lyst tema */
+html[data-theme="light"] {
+  --bg: rgba(248, 247, 252, 0.96);
+  --bg-2: rgba(0, 0, 0, 0.04);
+  --bg-3: rgba(0, 0, 0, 0.08);
+  --text: #1f1b2e;
+  --muted: #6b6680;
+  --accent: #7c3aed;
+  --accent-2: #7c3aed;
+  --danger: #dc2626;
+  --radius: 12px;
+  --font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --user-bg: rgba(124, 58, 237, 0.13);
+  --code-bg: rgba(0, 0, 0, 0.05);
+  color-scheme: light;
+}
+html[data-theme="light"] .panel { border-color: rgba(0, 0, 0, 0.1); }
+
+.chat { display: flex; flex-direction: column; }
+
+/* ---- Faner ---- */
+.tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px 0;
+}
+.tab-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab-list::-webkit-scrollbar { display: none; }
+.tab {
+  flex: 0 0 auto;
+  max-width: 150px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 9px;
+  border-radius: 7px 7px 0 0;
+  background: var(--bg-2);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.tab:hover { color: var(--text); }
+.tab.active { background: var(--bg-3); color: var(--text); }
+.tab.busy .tab-name::before { content: "● "; color: var(--accent); }
+.tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 13px;
+  line-height: 16px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+.tab-close:hover { opacity: 1; background: var(--bg-3); }
+.tab-close.confirm { opacity: 1; background: var(--danger); color: #fff; font-size: 11px; }
+.tab-rename {
+  width: 110px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  font: inherit;
+  padding: 0 4px;
+}
+#newTab { font-size: 15px; flex: none; }
+
+/* ---- Verktøylinje ---- */
+.toolbar {
+  flex: none;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 5px 8px;
+  background: var(--bg-3);
+}
+.toolbar select { font-size: 12px; padding: 2px 4px; }
+.toolbar #provider { flex: 0 0 auto; }
+
+/* ---- Meldinger ---- */
+.messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 10px 4px;
+  font-size: var(--chat-font);
+  line-height: 1.5;
+  user-select: text;
+}
+.msg { margin: 0 0 10px; display: flex; flex-direction: column; }
+.msg-body { overflow-wrap: anywhere; }
+.msg.user { align-items: flex-end; }
+.msg.user .msg-body {
+  background: var(--user-bg);
+  padding: 7px 11px;
+  border-radius: 12px 12px 3px 12px;
+  max-width: 88%;
+  white-space: pre-wrap;
+}
+.msg.assistant .msg-body { padding: 2px 2px; }
+.msg.error .msg-body {
+  color: var(--danger);
+  background: hsl(calc(var(--jh, 354deg) + 6deg) calc(91% * var(--js, 1)) 71% / 0.1);
+  border-radius: 8px;
+  padding: 7px 10px;
+  white-space: pre-wrap;
+  font-size: 0.92em;
+}
+.msg.system {
+  color: var(--muted);
+  font-size: 0.85em;
+  text-align: center;
+  white-space: pre-wrap;
+}
+.msg-tools { display: flex; gap: 8px; align-items: center; margin-top: 2px; min-height: 18px; }
+.msg-tools button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 11px inherit;
+  font-family: inherit;
+  padding: 1px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+}
+.msg:hover .msg-tools button { opacity: 1; }
+.msg-tools button:hover { background: var(--bg-3); color: var(--text); }
+.msg-note { color: var(--muted); font-size: 11px; font-style: italic; }
+
+.msg-body p { margin: 0 0 0.6em; }
+.msg-body p:last-child { margin-bottom: 0; }
+.msg-body ul, .msg-body ol { margin: 0.2em 0 0.6em; padding-left: 1.4em; }
+.msg-body li { margin: 0.15em 0; }
+.msg-body .h { font-weight: 700; margin: 0.7em 0 0.3em; }
+.msg-body .h1 { font-size: 1.25em; }
+.msg-body .h2 { font-size: 1.15em; }
+.msg-body blockquote {
+  margin: 0.3em 0 0.6em;
+  padding-left: 10px;
+  border-left: 3px solid var(--bg-3);
+  color: var(--muted);
+}
+.msg-body code {
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--code-bg);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.msg-body .link { color: var(--accent); text-decoration: underline dotted; }
+.codeblock { margin: 0.4em 0 0.7em; border-radius: 8px; overflow: hidden; background: var(--code-bg); }
+.code-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--bg-2);
+}
+.copy-code {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.copy-code:hover { background: var(--bg-3); color: var(--text); }
+.codeblock pre { margin: 0; padding: 8px 10px; overflow-x: auto; }
+.codeblock pre code { background: none; padding: 0; font-size: 0.86em; white-space: pre; }
+
+.cursor {
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--accent);
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+.typing { display: inline-flex; gap: 4px; padding: 6px 2px; }
+.typing i {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--muted);
+  animation: bounce 1.2s infinite ease-in-out;
+}
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes bounce { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+.empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--muted);
+  text-align: center;
+  padding: 20px;
+}
+.empty-icon { font-size: 28px; color: var(--accent); }
+
+/* ---- Skrivefelt ---- */
+.composer {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  padding: 6px 8px 8px;
+}
+#input {
+  flex: 1;
+  resize: none;
+  max-height: 160px;
+  background: var(--bg-3);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: var(--chat-font);
+  line-height: 1.4;
+  outline: none;
+  user-select: text;
+}
+#input:focus { border-color: var(--accent); }
+.send {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent-2);
+  color: #fff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.send:hover { filter: brightness(1.12); }
+.mic {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border, rgba(255,255,255,.15));
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: .8;
+}
+.mic:hover { opacity: 1; }
+.mic.recording { background: var(--danger); color: #fff; opacity: 1; animation: micPulse 1s ease-in-out infinite; }
+.mic.working { opacity: .5; cursor: progress; animation: micPulse 0.6s ease-in-out infinite; }
+@keyframes micPulse { 50% { box-shadow: 0 0 0 5px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / .25); } }
+.send.stop { background: var(--danger); }
+
+/* ---- Innstillinger ---- */
+.key-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 8px;
+  align-items: center;
+  margin: 8px 0 2px;
+}
+.key-row label { font-weight: 600; }
+.key-status { font-size: 11.5px; color: var(--muted); text-align: right; }
+.key-row input { grid-column: 1 / -1; }
+.key-row .btn { justify-self: start; }
+.key-row [data-remove] { justify-self: end; grid-column: 2; grid-row: 3; }
+.settings input[type="text"], .settings input[type="password"], .settings textarea {
+  background: var(--bg-3);
+  color: var(--text);
+  border: 1px solid rgba(127, 127, 127, 0.25);
+  border-radius: 6px;
+  padding: 4px 7px;
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+}
+.settings .row input[type="text"] { flex: 1; width: auto; }
+.settings textarea { resize: vertical; }
+.block-label { display: block; margin: 8px 0 4px; }
+.btn.confirm { background: var(--danger); }
+.settings code { font-family: Consolas, monospace; background: var(--bg-3); padding: 0 4px; border-radius: 3px; }
+
+/* ================= HUD-tema for chatten ================= */
+html[data-theme="jarvis"] .messages { font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+html[data-theme="jarvis"] .tab {
+  border-radius: 0;
+  clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%, 0 6px);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 11px;
+}
+html[data-theme="jarvis"] .tab.active { box-shadow: inset 0 -2px 0 var(--accent); color: var(--accent); }
+html[data-theme="jarvis"] .toolbar { background: linear-gradient(90deg, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.18), hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.06)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+html[data-theme="jarvis"] .msg.user .msg-body {
+  border-radius: 0;
+  border: 1px solid var(--line);
+  border-right: 2px solid var(--accent);
+  box-shadow: 0 0 10px hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 56% / 0.12);
+}
+html[data-theme="jarvis"] .msg.assistant .msg-body { border-left: 2px solid hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.5); padding-left: 10px; }
+html[data-theme="jarvis"] .codeblock { border-radius: 0; border: 1px solid var(--line); }
+html[data-theme="jarvis"] .code-head { text-transform: uppercase; letter-spacing: 0.1em; }
+html[data-theme="jarvis"] #input {
+  border-radius: 0;
+  border: 1px solid var(--line);
+  background: hsl(calc(var(--jh, 354deg) + -2deg) calc(85% * var(--js, 1)) 25% / 0.3);
+}
+html[data-theme="jarvis"] #input:focus { border-color: var(--accent); box-shadow: 0 0 8px var(--glow); }
+html[data-theme="jarvis"] .mic { border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+html[data-theme="jarvis"] .send {
+  border-radius: 0;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  background: linear-gradient(180deg, hsl(calc(var(--jh, 354deg) + -4deg) calc(80% * var(--js, 1)) 49%), var(--accent-2));
+}
+html[data-theme="jarvis"] .empty-icon {
+  width: 54px; height: 54px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 14px var(--glow), inset 0 0 12px var(--glow);
+  animation: hud-pulse 2.4s ease-in-out infinite;
+  margin-bottom: 8px;
+}
+html[data-theme="jarvis"] .empty { letter-spacing: 0.04em; }
+html[data-theme="jarvis"] .typing i { background: var(--accent); border-radius: 0; }
+
+/* Tankene til Ollama-modeller (når "La modellen tenke først" er på) */
+.think {
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+.think summary { cursor: pointer; font-size: 0.85em; letter-spacing: 0.05em; }
+.think div { white-space: pre-wrap; max-height: 180px; overflow-y: auto; margin-top: 4px; }
+
+/* Kilder fra nettsøket */
+.msg-sources { font-size: 11.5px; opacity: .8; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.msg-sources .link, .msg-body .link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.msg-sources .link:hover, .msg-body .link:hover { color: var(--accent, hsl(calc(var(--jh, 354deg) + -2deg) calc(100% * var(--js, 1)) 59%)); }

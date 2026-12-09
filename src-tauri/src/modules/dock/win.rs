@@ -1,0 +1,798 @@
+//! Windows-delen av app-dokken.
+
+#[cfg(not(windows))]
+pub use stub::*;
+#[cfg(windows)]
+pub use imp::*;
+
+#[cfg(not(windows))]
+mod stub {
+    pub fn launch_or_focus(_path: &str) -> Result<(), String> {
+        Err("Bare støttet på Windows".into())
+    }
+    pub fn running(paths: &[String]) -> Vec<bool> {
+        vec![false; paths.len()]
+    }
+    pub fn set_taskbar_autohide(_on: bool) -> bool {
+        false
+    }
+    pub fn fullscreen_app_on_primary() -> bool {
+        false
+    }
+    pub fn show_dock(_hwnd: isize, _show: bool) {}
+    pub fn other_windows(_skip: &[String]) -> Vec<(String, String, String, isize)> {
+        Vec::new()
+    }
+    pub fn focus(_hwnd: isize) -> bool {
+        false
+    }
+    pub fn tray_peek() {}
+    pub fn tray_peek_active() -> bool {
+        false
+    }
+    pub fn volume_get() -> Option<(u8, bool)> {
+        None
+    }
+    pub fn volume_set(_p: u8) {}
+    pub fn volume_mute(_m: bool) {}
+    pub fn send_keys(_combo: &str) {}
+    pub fn set_taskbar_hidden(_hide: bool) {}
+    pub fn ensure_taskbar_hidden() {}
+    pub fn appbar_set(_hwnd: isize, _height: i32) {}
+    pub fn appbar_remove(_hwnd: isize) {}
+    pub fn open_location(_path: &str) -> Result<(), String> {
+        Ok(())
+    }
+    pub fn icon_rgba(_path: &str) -> Option<(u32, u32, Vec<u8>)> {
+        None
+    }
+    pub fn set_desktop_icons_visible(_visible: bool) -> bool {
+        false
+    }
+}
+
+#[cfg(windows)]
+mod imp {
+    use std::collections::HashSet;
+    use windows::core::{w, Interface, BOOL, HSTRING, PCWSTR, PWSTR};
+    use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, MAX_PATH, RECT, WPARAM};
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+    use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+    use windows::Win32::Media::Audio::{eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator};
+    use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_LWIN,
+    };
+    use windows::Win32::System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER, STGM_READ};
+    use windows::Win32::System::Threading::{
+        GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
+    use windows::Win32::UI::Shell::PropertiesSystem::{
+        IPropertyStore, SHGetPropertyStoreForWindow, SHGetPropertyStoreFromParsingName, GPS_DEFAULT,
+    };
+    use windows::Win32::UI::Shell::{
+        IShellLinkW, SHAppBarMessage, ShellLink, ABE_BOTTOM, ABM_GETSTATE, ABM_NEW, ABM_QUERYPOS,
+        ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE, APPBARDATA,
+    };
+    use windows::Win32::Graphics::Gdi::{
+        CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO,
+        BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HGDIOBJ,
+    };
+    use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Controls::{IImageList, ILD_TRANSPARENT};
+    use windows::Win32::UI::Shell::{
+        SHGetFileInfoW, SHGetImageList, ShellExecuteW, SHFILEINFOW, SHGFI_SYSICONINDEX,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::*;
+
+    // ---------- Start app ----------
+
+    /// Er appen allerede åpen, hentes vinduet fram. Ellers startes den.
+    pub fn launch_or_focus(path: &str) -> Result<(), String> {
+        let k = key_of(path);
+        if let Some(w) = app_windows().into_iter().find(|w| matches(&k, w)) {
+            if focus(w.hwnd.0 as isize) {
+                return Ok(());
+            }
+        }
+        launch(path)
+    }
+
+    fn launch(path: &str) -> Result<(), String> {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let p = HSTRING::from(path);
+            let r = ShellExecuteW(None, w!("open"), &p, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
+            // ShellExecute gir et tall > 32 når det gikk bra.
+            if r.0 as isize > 32 {
+                Ok(())
+            } else {
+                Err(format!("Kunne ikke starte {path}"))
+            }
+        }
+    }
+
+    pub fn open_location(path: &str) -> Result<(), String> {
+        std::process::Command::new("explorer.exe")
+            .arg(format!("/select,{path}"))
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
+    // ---------- Ikon (48×48, samme som Utforsker viser) ----------
+
+    const SHIL_EXTRALARGE: i32 = 2;
+    const SHIL_JUMBO: i32 = 4;
+
+    pub fn icon_rgba(path: &str) -> Option<(u32, u32, Vec<u8>)> {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let mut info = SHFILEINFOW::default();
+            let p = HSTRING::from(path);
+            let ok = if path.get(..17).is_some_and(|x| x.eq_ignore_ascii_case("shell:AppsFolder\\")) {
+                // Store-apper og nettleser-apper (PWA) har ingen fil; hent ikonet via skallet.
+                let mut pidl: *mut windows::Win32::UI::Shell::Common::ITEMIDLIST = std::ptr::null_mut();
+                if windows::Win32::UI::Shell::SHParseDisplayName(&p, None, &mut pidl, 0, None).is_err() || pidl.is_null() {
+                    return None;
+                }
+                let r = SHGetFileInfoW(
+                    PCWSTR(pidl as *const u16),
+                    FILE_FLAGS_AND_ATTRIBUTES(0),
+                    Some(&mut info),
+                    std::mem::size_of::<SHFILEINFOW>() as u32,
+                    SHGFI_SYSICONINDEX | windows::Win32::UI::Shell::SHGFI_PIDL,
+                );
+                CoTaskMemFree(Some(pidl as *const _));
+                r
+            } else {
+                SHGetFileInfoW(
+                    &p,
+                    FILE_FLAGS_AND_ATTRIBUTES(0),
+                    Some(&mut info),
+                    std::mem::size_of::<SHFILEINFOW>() as u32,
+                    SHGFI_SYSICONINDEX,
+                )
+            };
+            if ok == 0 {
+                return None;
+            }
+            // Prøv det store ikonet (256 px) først, så det blir skarpt i dokken.
+            // Noen gamle apper har bare et lite ikon; da ligger det i hjørnet av
+            // det store, og vi bruker 48 px i stedet.
+            for (size, small_limit) in [(SHIL_JUMBO, Some(48u32)), (SHIL_EXTRALARGE, None)] {
+                let Ok(list) = SHGetImageList::<IImageList>(size) else { continue };
+                let Ok(hicon) = list.GetIcon(info.iIcon, ILD_TRANSPARENT.0) else { continue };
+                let out = hicon_to_rgba(hicon);
+                let _ = DestroyIcon(hicon);
+                let Some((w, h, px)) = out else { continue };
+                if let Some(lim) = small_limit {
+                    let outside = (0..h).any(|y| {
+                        (0..w).any(|x| (x >= lim || y >= lim) && px[((y * w + x) * 4 + 3) as usize] > 0)
+                    });
+                    if !outside {
+                        continue;
+                    }
+                }
+                return Some((w, h, px));
+            }
+            None
+        }
+    }
+
+    unsafe fn bitmap_bits(hbm: windows::Win32::Graphics::Gdi::HBITMAP, w: i32, h: i32) -> Option<Vec<u8>> {
+        let dc = CreateCompatibleDC(None);
+        let mut bi = BITMAPINFO::default();
+        bi.bmiHeader = BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: w,
+            biHeight: -h, // ovenfra og ned
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        };
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        let n = GetDIBits(dc, hbm, 0, h as u32, Some(buf.as_mut_ptr() as *mut _), &mut bi, DIB_RGB_COLORS);
+        let _ = DeleteDC(dc);
+        (n != 0).then_some(buf)
+    }
+
+    unsafe fn hicon_to_rgba(hicon: HICON) -> Option<(u32, u32, Vec<u8>)> {
+        let mut ii = ICONINFO::default();
+        GetIconInfo(hicon, &mut ii).ok()?;
+        let color = ii.hbmColor;
+        let mask = ii.hbmMask;
+        let result = (|| {
+            if color.is_invalid() {
+                return None;
+            }
+            let mut bm = BITMAP::default();
+            if GetObjectW(HGDIOBJ(color.0), std::mem::size_of::<BITMAP>() as i32, Some(&mut bm as *mut _ as *mut _)) == 0 {
+                return None;
+            }
+            let (w, h) = (bm.bmWidth, bm.bmHeight);
+            let mut px = bitmap_bits(color, w, h)?;
+            // BGRA → RGBA
+            let mut has_alpha = false;
+            for c in px.chunks_exact_mut(4) {
+                c.swap(0, 2);
+                has_alpha |= c[3] != 0;
+            }
+            // Gamle ikoner uten alfakanal: bruk masken (svart = synlig).
+            if !has_alpha {
+                if let Some(m) = bitmap_bits(mask, w, h) {
+                    for (c, mm) in px.chunks_exact_mut(4).zip(m.chunks_exact(4)) {
+                        c[3] = if mm[0] == 0 { 255 } else { 0 };
+                    }
+                } else {
+                    for c in px.chunks_exact_mut(4) {
+                        c[3] = 255;
+                    }
+                }
+            }
+            Some((w as u32, h as u32, px))
+        })();
+        if !color.is_invalid() {
+            let _ = DeleteObject(HGDIOBJ(color.0));
+        }
+        if !mask.is_invalid() {
+            let _ = DeleteObject(HGDIOBJ(mask.0));
+        }
+        result
+    }
+
+    // ---------- Skrivebordsikonene ----------
+
+    fn find(parent: Option<HWND>, after: Option<HWND>, class: PCWSTR) -> Option<HWND> {
+        unsafe { FindWindowExW(parent, after, class, PCWSTR::null()) }
+            .ok()
+            .filter(|w| !w.is_invalid())
+    }
+
+    /// (vinduet som eier ikonene, SHELLDLL_DefView)
+    fn defview() -> Option<(HWND, HWND)> {
+        let progman = find(None, None, w!("Progman"))?;
+        if let Some(dv) = find(Some(progman), None, w!("SHELLDLL_DefView")) {
+            return Some((progman, dv));
+        }
+        let mut after = None;
+        for _ in 0..64 {
+            let ww = find(None, after, w!("WorkerW"))?;
+            if let Some(dv) = find(Some(ww), None, w!("SHELLDLL_DefView")) {
+                return Some((ww, dv));
+            }
+            after = Some(ww);
+        }
+        None
+    }
+
+    /// Samme som høyreklikk på skrivebordet → Vis → Vis skrivebordsikoner.
+    /// Returnerer true hvis noe ble endret.
+    pub fn set_desktop_icons_visible(visible: bool) -> bool {
+        unsafe {
+            let Some((_, dv)) = defview() else { return false };
+            let Some(list) = find(Some(dv), None, w!("SysListView32")) else { return false };
+            if IsWindowVisible(list).as_bool() == visible {
+                return false;
+            }
+            // 0x7402 = Utforskers egen "Vis skrivebordsikoner"-kommando.
+            let _ = SendMessageTimeoutW(dv, WM_COMMAND, WPARAM(0x7402), LPARAM(0), SMTO_NORMAL, 1000, None);
+            true
+        }
+    }
+
+    // ---------- Hvilke apper er åpne ----------
+
+    fn exe_of_pid(pid: u32) -> Option<String> {
+        unsafe {
+            let hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let mut buf = [0u16; MAX_PATH as usize * 2];
+            let mut len = buf.len() as u32;
+            let ok = QueryFullProcessImageNameW(hp, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
+            let _ = CloseHandle(hp);
+            ok.then(|| String::from_utf16_lossy(&buf[..len as usize]).to_lowercase())
+        }
+    }
+
+    /// Et programvindu slik oppgavelinja ser det.
+    struct Win {
+        hwnd: HWND,
+        /// exe-sti i små bokstaver
+        exe: String,
+        /// AppUserModelID (samme ID som oppgavelinja grupperer etter), f.eks.
+        /// "Brave._crx_abc…" for en app installert fra Brave (YouTube Music).
+        aumid: Option<String>,
+    }
+
+    fn prop_string(store: &IPropertyStore) -> Option<String> {
+        unsafe {
+            let pv = store.GetValue(&PKEY_AppUserModel_ID).ok()?;
+            let p = PropVariantToStringAlloc(&pv).ok()?;
+            let s = p.to_string().ok();
+            CoTaskMemFree(Some(p.0 as *const _));
+            s.filter(|x| !x.is_empty())
+        }
+    }
+
+    fn aumid_of_window(hwnd: HWND) -> Option<String> {
+        unsafe {
+            let store: IPropertyStore = SHGetPropertyStoreForWindow(hwnd).ok()?;
+            prop_string(&store)
+        }
+    }
+
+    /// AppUserModelID for en snarvei (eller "shell:AppsFolder\<id>").
+    fn aumid_of_path(path: &str) -> Option<String> {
+        if let Some(id) = path.strip_prefix("shell:AppsFolder\\") {
+            return Some(id.to_string());
+        }
+        if !path.to_lowercase().ends_with(".lnk") {
+            return None;
+        }
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let store: IPropertyStore =
+                SHGetPropertyStoreFromParsingName(&HSTRING::from(path), None, GPS_DEFAULT).ok()?;
+            prop_string(&store)
+        }
+    }
+
+    /// Alle vinduer som oppgavelinja ville vist.
+    fn app_windows() -> Vec<Win> {
+        unsafe extern "system" fn cb(hwnd: HWND, data: LPARAM) -> BOOL {
+            let out = &mut *(data.0 as *mut Vec<(u32, HWND)>);
+            if !IsWindowVisible(hwnd).as_bool() {
+                return BOOL(1);
+            }
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+            let owned = GetWindow(hwnd, GW_OWNER).map(|o| !o.is_invalid()).unwrap_or(false);
+            // Samme regel som oppgavelinja: eget vindu uten eier og ikke verktøyvindu,
+            // eller merket "vis på oppgavelinja" (WS_EX_APPWINDOW).
+            let shown = ex & WS_EX_APPWINDOW.0 != 0 || (!owned && ex & WS_EX_TOOLWINDOW.0 == 0);
+            if !shown || ex & WS_EX_NOACTIVATE.0 != 0 {
+                return BOOL(1);
+            }
+            let mut cloaked = 0u32;
+            let _ = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut cloaked as *mut _ as *mut _, 4);
+            if cloaked != 0 {
+                return BOOL(1);
+            }
+            let cls = class_name(hwnd);
+            if ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow"].contains(&cls.as_str()) {
+                return BOOL(1);
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            out.push((pid, hwnd));
+            BOOL(1)
+        }
+        let mut list: Vec<(u32, HWND)> = Vec::new();
+        unsafe {
+            let _ = EnumWindows(Some(cb), LPARAM(&mut list as *mut _ as isize));
+        }
+        let mut cache: std::collections::HashMap<u32, Option<String>> = Default::default();
+        list.into_iter()
+            .filter_map(|(pid, h)| {
+                let exe = cache.entry(pid).or_insert_with(|| exe_of_pid(pid)).clone()?;
+                Some(Win { hwnd: h, exe, aumid: aumid_of_window(h) })
+            })
+            .collect()
+    }
+
+    /// (exe, vindu) – brukes der vi bare trenger programmet.
+    fn windows_by_exe() -> Vec<(String, HWND)> {
+        app_windows().into_iter().map(|w| (w.exe, w.hwnd)).collect()
+    }
+
+    /// Hva en festet app "er": AppUserModelID og/eller exe.
+    struct Key {
+        aumid: Option<String>,
+        exe: Option<String>,
+    }
+
+    fn key_of(path: &str) -> Key {
+        Key { aumid: aumid_of_path(path), exe: target_exe(path) }
+    }
+
+    /// Nettleser-apper (PWA) har "_crx_" i ID-en: de er egne apper, ikke selve nettleseren.
+    fn is_pwa(id: &str) -> bool {
+        id.contains("_crx_")
+    }
+
+    fn matches(k: &Key, w: &Win) -> bool {
+        match (&k.aumid, &w.aumid) {
+            (Some(a), Some(b)) if a.eq_ignore_ascii_case(b) => return true,
+            _ => {}
+        }
+        let Some(exe) = &k.exe else { return false };
+        if *exe != w.exe {
+            return false;
+        }
+        // Samme exe: treff, med mindre en av dem er en nettleser-app (PWA).
+        let k_pwa = k.aumid.as_deref().map(is_pwa).unwrap_or(false);
+        let w_pwa = w.aumid.as_deref().map(is_pwa).unwrap_or(false);
+        !k_pwa && !w_pwa
+    }
+
+    pub fn focus(hwnd_raw: isize) -> bool {
+        let hwnd = HWND(hwnd_raw as _);
+        unsafe {
+            if !IsWindow(Some(hwnd)).as_bool() {
+                return false;
+            }
+            if IsIconic(hwnd).as_bool() {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            }
+            SetForegroundWindow(hwnd).as_bool()
+        }
+    }
+
+    /// Hvilket program en snarvei peker på (små bokstaver). .exe gir seg selv.
+    fn target_exe(path: &str) -> Option<String> {
+        let lower = path.to_lowercase();
+        if lower.ends_with(".exe") {
+            return Some(lower);
+        }
+        if !lower.ends_with(".lnk") {
+            return None;
+        }
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+            let pf: IPersistFile = link.cast().ok()?;
+            pf.Load(&HSTRING::from(path), STGM_READ).ok()?;
+            let mut buf = [0u16; MAX_PATH as usize * 2];
+            link.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
+            let n = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
+            let t = String::from_utf16_lossy(&buf[..n]).to_lowercase();
+            (t.ends_with(".exe")).then_some(t)
+        }
+    }
+
+    /// Åpne programmer som ikke er festet i dokken, gruppert som på oppgavelinja.
+    /// (sti å starte/feste, navn, vindustittel, vindu)
+    pub fn other_windows(skip: &[String]) -> Vec<(String, String, String, isize)> {
+        let own = unsafe { GetCurrentProcessId() };
+        let keys: Vec<Key> = skip.iter().map(|p| key_of(p)).collect();
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        for w in app_windows() {
+            let mut pid = 0u32;
+            unsafe { GetWindowThreadProcessId(w.hwnd, Some(&mut pid)) };
+            if pid == own || w.exe.ends_with("\\textinputhost.exe") || keys.iter().any(|k| matches(k, &w)) {
+                continue;
+            }
+            let group = w.aumid.clone().unwrap_or_else(|| w.exe.clone());
+            if !seen.insert(group.to_lowercase()) {
+                continue;
+            }
+            let mut buf = [0u16; 256];
+            let n = unsafe { GetWindowTextW(w.hwnd, &mut buf) };
+            let title = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
+            // Store-apper og nettleser-apper startes via ID-en; vanlige programmer via exe.
+            let special = w.exe.ends_with("\\applicationframehost.exe")
+                || w.aumid.as_deref().map(is_pwa).unwrap_or(false);
+            let (path, name) = match (&w.aumid, special) {
+                (Some(id), true) => (format!("shell:AppsFolder\\{id}"), title.clone()),
+                _ => {
+                    let stem = std::path::Path::new(&w.exe)
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    let mut n: String = stem.chars().take(1).flat_map(|c| c.to_uppercase()).collect();
+                    n.push_str(&stem.chars().skip(1).collect::<String>());
+                    (w.exe.clone(), n)
+                }
+            };
+            out.push((path, name, title, w.hwnd.0 as isize));
+        }
+        out
+    }
+
+    // ---------- Lyd (hovedvolum) ----------
+
+    fn endpoint() -> Option<IAudioEndpointVolume> {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+            let dev = en.GetDefaultAudioEndpoint(eRender, eConsole).ok()?;
+            dev.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None).ok()
+        }
+    }
+
+    pub fn volume_get() -> Option<(u8, bool)> {
+        let ep = endpoint()?;
+        unsafe {
+            let v = ep.GetMasterVolumeLevelScalar().ok()?;
+            let m = ep.GetMute().map(|b| b.as_bool()).unwrap_or(false);
+            Some(((v * 100.0).round() as u8, m))
+        }
+    }
+
+    pub fn volume_set(p: u8) {
+        if let Some(ep) = endpoint() {
+            unsafe {
+                let _ = ep.SetMasterVolumeLevelScalar(p.min(100) as f32 / 100.0, std::ptr::null());
+                if p > 0 {
+                    let _ = ep.SetMute(false, std::ptr::null());
+                }
+            }
+        }
+    }
+
+    pub fn volume_mute(m: bool) {
+        if let Some(ep) = endpoint() {
+            unsafe {
+                let _ = ep.SetMute(m, std::ptr::null());
+            }
+        }
+    }
+
+    // ---------- Windows-taster (Start, hurtiginnstillinger, varsler) ----------
+
+    fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT { wVk: vk, dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() }, ..Default::default() },
+            },
+        }
+    }
+
+    /// "start" = Start-menyen (med søk), "search" = Win+S, "quick" = Win+A, "notif" = Win+N.
+    pub fn send_keys(combo: &str) {
+        let extra = match combo {
+            "tray" => Some(b'B'),
+            "search" => Some(b'S'),
+            "quick" => Some(b'A'),
+            "notif" => Some(b'N'),
+            _ => None,
+        };
+        let mut v = vec![key(VK_LWIN, false)];
+        if let Some(c) = extra {
+            v.push(key(VIRTUAL_KEY(c as u16), false));
+            v.push(key(VIRTUAL_KEY(c as u16), true));
+        }
+        v.push(key(VK_LWIN, true));
+        unsafe {
+            SendInput(&v, std::mem::size_of::<INPUT>() as i32);
+        }
+    }
+
+    // ---------- Skjul oppgavelinja helt ----------
+
+    fn taskbars() -> Vec<HWND> {
+        let mut v = Vec::new();
+        if let Ok(t) = unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) } {
+            v.push(t);
+        }
+        let mut after = None;
+        for _ in 0..8 {
+            match find(None, after, w!("Shell_SecondaryTrayWnd")) {
+                Some(h) => {
+                    v.push(h);
+                    after = Some(h);
+                }
+                None => break,
+            }
+        }
+        v
+    }
+
+    /// Auto-skjul (så vinduer får hele skjermen) + skjul selve linja helt.
+    pub fn set_taskbar_hidden(hide: bool) {
+        set_taskbar_autohide(hide);
+        for t in taskbars() {
+            unsafe {
+                let _ = ShowWindow(t, if hide { SW_HIDE } else { SW_SHOWNA });
+            }
+        }
+    }
+
+    /// Reserverer en stripe nederst på hovedskjermen til dokken (som oppgavelinja gjør),
+    /// så maksimerte vinduer stopper over dokken. `height` i fysiske piksler.
+    pub fn appbar_set(hwnd_raw: isize, height: i32) {
+        if hwnd_raw == 0 {
+            return;
+        }
+        unsafe {
+            let hwnd = HWND(hwnd_raw as _);
+            let mut abd = APPBARDATA {
+                cbSize: std::mem::size_of::<APPBARDATA>() as u32,
+                hWnd: hwnd,
+                uCallbackMessage: WM_USER + 77,
+                ..Default::default()
+            };
+            SHAppBarMessage(ABM_NEW, &mut abd); // false hvis allerede registrert: greit
+            let hm = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+            let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+            if !GetMonitorInfoW(hm, &mut mi).as_bool() {
+                return;
+            }
+            let m = mi.rcMonitor;
+            abd.uEdge = ABE_BOTTOM;
+            abd.rc = RECT { left: m.left, right: m.right, top: m.bottom - height, bottom: m.bottom };
+            SHAppBarMessage(ABM_QUERYPOS, &mut abd);
+            abd.rc.top = abd.rc.bottom - height;
+            SHAppBarMessage(ABM_SETPOS, &mut abd);
+        }
+    }
+
+    pub fn appbar_remove(hwnd_raw: isize) {
+        if hwnd_raw == 0 {
+            return;
+        }
+        unsafe {
+            let mut abd = APPBARDATA {
+                cbSize: std::mem::size_of::<APPBARDATA>() as u32,
+                hWnd: HWND(hwnd_raw as _),
+                ..Default::default()
+            };
+            SHAppBarMessage(ABM_REMOVE, &mut abd);
+        }
+    }
+
+    /// Kalles jevnlig: Utforsker viser linja igjen av og til (f.eks. etter omstart).
+    pub fn ensure_taskbar_hidden() {
+        if tray_peek_active() {
+            return;
+        }
+        for t in taskbars() {
+            unsafe {
+                if IsWindowVisible(t).as_bool() {
+                    let _ = ShowWindow(t, SW_HIDE);
+                }
+            }
+        }
+    }
+
+    pub fn running(paths: &[String]) -> Vec<bool> {
+        let wins = app_windows();
+        paths
+            .iter()
+            .map(|p| {
+                let k = key_of(p);
+                wins.iter().any(|w| matches(&k, w))
+            })
+            .collect()
+    }
+
+    // ---------- Systemstatusfeltet (ikonene ved klokka, f.eks. BDO) ----------
+
+    static PEEK_UNTIL: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+    /// Viser Windows-oppgavelinja et øyeblikk og åpner "Vis skjulte ikoner",
+    /// så du kan klikke på ikonene der (f.eks. Black Desert). Skjules igjen etterpå.
+    pub fn tray_peek() {
+        *PEEK_UNTIL.lock().unwrap() = Some(std::time::Instant::now() + std::time::Duration::from_secs(4));
+        for t in taskbars() {
+            unsafe {
+                let _ = ShowWindow(t, SW_SHOWNA);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        send_keys("tray");
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let ent = [key(VIRTUAL_KEY(0x0D), false), key(VIRTUAL_KEY(0x0D), true)];
+        unsafe {
+            SendInput(&ent, std::mem::size_of::<INPUT>() as i32);
+        }
+    }
+
+    /// Skal oppgavelinja få være synlig nå (du bruker statusfeltet)?
+    pub fn tray_peek_active() -> bool {
+        let mut g = PEEK_UNTIL.lock().unwrap();
+        let Some(until) = *g else { return false };
+        let fg = unsafe { GetForegroundWindow() };
+        let cls = class_name(fg);
+        let in_tray = [
+            "Shell_TrayWnd",
+            "NotifyIconOverflowWindow",
+            "TopLevelWindowForOverflowXamlIsland",
+            "XamlExplorerHostIslandWindow",
+            "#32768", // høyreklikkmeny fra et ikon
+        ]
+        .contains(&cls.as_str());
+        if std::time::Instant::now() < until || in_tray {
+            if in_tray {
+                *g = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
+            }
+            return true;
+        }
+        *g = None;
+        false
+    }
+
+    // ---------- Oppgavelinja ----------
+
+    const ABS_AUTOHIDE: u32 = 0x1;
+
+    /// Slår auto-skjul av oppgavelinja av/på (samme som i Windows-innstillingene).
+    /// Returnerer true hvis noe ble endret.
+    pub fn set_taskbar_autohide(on: bool) -> bool {
+        unsafe {
+            let Ok(tray) = FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) else { return false };
+            let mut abd = APPBARDATA {
+                cbSize: std::mem::size_of::<APPBARDATA>() as u32,
+                hWnd: tray,
+                ..Default::default()
+            };
+            let state = SHAppBarMessage(ABM_GETSTATE, &mut abd) as u32;
+            let is_on = state & ABS_AUTOHIDE != 0;
+            if is_on == on {
+                return false;
+            }
+            abd.lParam = LPARAM(if on { (state | ABS_AUTOHIDE) as isize } else { (state & !ABS_AUTOHIDE) as isize });
+            SHAppBarMessage(ABM_SETSTATE, &mut abd);
+            true
+        }
+    }
+
+    // ---------- Fullskjerm (spill) ----------
+
+    const SHELL: &[&str] = &["Progman", "WorkerW", "Shell_TrayWnd", "Windows.UI.Core.CoreWindow"];
+
+    fn class_name(hwnd: HWND) -> String {
+        let mut buf = [0u16; 64];
+        let n = unsafe { GetClassNameW(hwnd, &mut buf) };
+        String::from_utf16_lossy(&buf[..n.max(0) as usize])
+    }
+
+    /// Er programmet i fokus i fullskjerm på hovedskjermen (spill, video i fullskjerm)?
+    /// Maksimerte vinduer teller ikke.
+    pub fn fullscreen_app_on_primary() -> bool {
+        unsafe {
+            let fg = GetForegroundWindow();
+            if fg.is_invalid() {
+                return false;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(fg, Some(&mut pid));
+            if pid == GetCurrentProcessId() || SHELL.contains(&class_name(fg).as_str()) {
+                return false;
+            }
+            if IsZoomed(fg).as_bool() {
+                return false;
+            }
+            let style = GetWindowLongPtrW(fg, GWL_STYLE) as u32;
+            if style & WS_CAPTION.0 == WS_CAPTION.0 {
+                return false;
+            }
+            let hm = MonitorFromWindow(fg, MONITOR_DEFAULTTOPRIMARY);
+            let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+            if !GetMonitorInfoW(hm, &mut mi).as_bool() || mi.dwFlags & 1 == 0 {
+                return false; // ikke hovedskjermen
+            }
+            let mut r = RECT::default();
+            if GetWindowRect(fg, &mut r).is_err() {
+                return false;
+            }
+            let m = mi.rcMonitor;
+            r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
+        }
+    }
+
+    /// Viser/skjuler dokken uten å ta fokus fra spillet.
+    pub fn show_dock(hwnd_raw: isize, show: bool) {
+        if hwnd_raw == 0 {
+            return;
+        }
+        unsafe {
+            let hwnd = HWND(hwnd_raw as _);
+            let visible = IsWindowVisible(hwnd).as_bool();
+            if show && !visible {
+                let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            } else if !show && visible {
+                let _ = ShowWindow(hwnd, SW_HIDE);
+            }
+        }
+    }
+}

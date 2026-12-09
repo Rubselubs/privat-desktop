@@ -1,0 +1,208 @@
+// Musikkpanelet: henter status fra Rust hvert sekund og sender knappetrykk.
+
+const $ = (id) => document.getElementById(id);
+
+const el = {
+  art: $("art"), artEmpty: $("artEmpty"), title: $("title"), artist: $("artist"),
+  progress: $("progress"), play: $("play"), prev: $("prev"), next: $("next"),
+  volume: $("volume"), volIcon: $("volIcon"), volTarget: $("volTarget"), volBox: document.querySelector(".volume"),
+  error: $("error"), source: $("source"), refreshSources: $("refreshSources"),
+  ytmdStatus: $("ytmdStatus"), ytmdConnect: $("ytmdConnect"), ytmdDisconnect: $("ytmdDisconnect"),
+  ytmdCodeBox: $("ytmdCodeBox"), ytmdCode: $("ytmdCode"),
+};
+
+let state = null;           // siste status fra Rust
+let lastPoll = 0;           // når vi sist fikk status
+let volumeBusyUntil = 0;    // ikke overskriv volum-slideren mens du drar i den
+let lastVolumeBeforeMute = 50;
+
+const VOLUME_LABEL = { ytmd: "YTMD", app: "App", system: "PC" };
+const VOLUME_HINT = {
+  ytmd: "Volumet i YouTube Music Desktop",
+  app: "Volumet til bare denne appen (som i Windows sin volummikser). Spillet påvirkes ikke.",
+  system: "Hovedvolumet til hele PC-en (fant ikke appen i volummikseren)",
+};
+
+async function poll() {
+  try {
+    state = await invoke("music_get_state");
+    lastPoll = performance.now();
+    render();
+  } catch (e) {
+    showError(String(e));
+  }
+}
+
+function showError(msg) {
+  el.error.textContent = msg || "";
+  el.error.classList.toggle("hidden", !msg);
+}
+
+function render() {
+  const s = state;
+  if (!s) return;
+  panel.setTitle(s.sourceName ? `Musikk · ${s.sourceName}` : "Musikk");
+
+  if (s.hasMedia && s.title) {
+    el.title.textContent = s.title;
+    el.artist.textContent = [s.artist, s.album].filter(Boolean).join(" · ") || " ";
+  } else {
+    el.title.textContent = "Ingenting spilles";
+    el.artist.textContent = "Start musikk i YouTube Music eller nettleseren";
+  }
+
+  if (s.thumbnail) {
+    if (el.art.getAttribute("src") !== s.thumbnail) el.art.src = s.thumbnail;
+    el.art.classList.remove("hidden");
+    el.artEmpty.classList.add("hidden");
+  } else {
+    el.art.removeAttribute("src");
+    el.art.classList.add("hidden");
+    el.artEmpty.classList.remove("hidden");
+  }
+
+  document.getElementById("playIcon").setAttribute("d", s.playing ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z");
+  el.play.disabled = !s.hasMedia;
+  el.prev.disabled = !s.hasMedia || !s.canPrev;
+  el.next.disabled = !s.hasMedia || !s.canNext;
+
+  const hasVol = s.volume !== null && s.volume !== undefined;
+  el.volBox.classList.toggle("disabled", !hasVol);
+  if (hasVol && performance.now() > volumeBusyUntil) {
+    el.volume.value = s.volume;
+    setVolIcon(s.volume);
+  }
+  el.volTarget.textContent = VOLUME_LABEL[s.volumeTarget] || "";
+  el.volBox.title = VOLUME_HINT[s.volumeTarget] || "Volum";
+
+  showError(s.error);
+  renderProgress();
+}
+
+// Fremdriftslinja går jevnt mellom hver henting.
+function renderProgress() {
+  const s = state;
+  if (!s || !s.duration) {
+    el.progress.style.width = "0";
+    return;
+  }
+  let pos = s.position;
+  if (s.playing) pos += (performance.now() - lastPoll) / 1000;
+  el.progress.style.width = Math.min(100, (pos / s.duration) * 100) + "%";
+}
+
+function setVolIcon(v) {
+  const waves = document.getElementById("volWaves");
+  waves.setAttribute("d", v == 0 ? "M16 9l6 6M22 9l-6 6" : v < 50 ? "M16 8.5a5 5 0 0 1 0 7" : "M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12");
+}
+
+async function command(cmd, value) {
+  try {
+    await invoke("music_command", { cmd, value });
+    showError("");
+  } catch (e) {
+    showError(String(e));
+  }
+  setTimeout(poll, 250);
+}
+
+el.play.addEventListener("click", () => command("playPause"));
+el.prev.addEventListener("click", () => command("previous"));
+el.next.addEventListener("click", () => command("next"));
+
+let volTimer = null;
+el.volume.addEventListener("input", () => {
+  volumeBusyUntil = performance.now() + 1500;
+  setVolIcon(el.volume.value);
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => command("volume", Number(el.volume.value)), 80);
+});
+// Scroll med musehjulet over panelet for å endre volum.
+document.querySelector(".player").addEventListener("wheel", (e) => {
+  if (el.volBox.classList.contains("disabled")) return;
+  e.preventDefault();
+  const v = Math.max(0, Math.min(100, Number(el.volume.value) + (e.deltaY < 0 ? 5 : -5)));
+  el.volume.value = v;
+  el.volume.dispatchEvent(new Event("input"));
+}, { passive: false });
+el.volIcon.addEventListener("click", () => {
+  const v = Number(el.volume.value);
+  if (v > 0) lastVolumeBeforeMute = v;
+  el.volume.value = v > 0 ? 0 : lastVolumeBeforeMute;
+  el.volume.dispatchEvent(new Event("input"));
+});
+
+// ---------- Innstillinger: kilde og YTMD ----------
+
+async function loadSources() {
+  const settings = await invoke("get_settings");
+  const sources = await invoke("music_list_sources");
+  const current = settings.music.source;
+  const opts = [
+    { id: "auto", name: "Automatisk (som medietastene)" },
+    { id: "ytmd", name: "YouTube Music Desktop (API)" },
+    ...sources.map((s) => ({ id: s.id, name: s.name + (s.playing ? " ▶" : "") })),
+  ];
+  if (!opts.some((o) => o.id === current)) {
+    opts.push({ id: current, name: "(ikke åpen nå)" });
+  }
+  el.source.innerHTML = "";
+  for (const o of opts) {
+    const opt = document.createElement("option");
+    opt.value = o.id;
+    opt.textContent = o.name;
+    opt.selected = o.id === current;
+    el.source.appendChild(opt);
+  }
+  renderYtmd(!!settings.music.ytmd_token);
+}
+
+el.source.addEventListener("change", async () => {
+  await invoke("music_set_source", { source: el.source.value });
+  poll();
+});
+el.refreshSources.addEventListener("click", loadSources);
+
+function renderYtmd(connected, msg, isError) {
+  el.ytmdStatus.textContent = msg || (connected ? "Tilkoblet ✓" : "Ikke tilkoblet");
+  el.ytmdStatus.className = isError ? "status-err" : connected ? "status-ok" : "";
+  el.ytmdConnect.classList.toggle("hidden", connected);
+  el.ytmdDisconnect.classList.toggle("hidden", !connected);
+}
+
+el.ytmdConnect.addEventListener("click", async () => {
+  el.ytmdConnect.disabled = true;
+  renderYtmd(false, "Kobler til …");
+  try {
+    const code = await invoke("ytmd_request_code");
+    el.ytmdCode.textContent = code;
+    el.ytmdCodeBox.classList.remove("hidden");
+    renderYtmd(false, "Venter på at du trykker Allow …");
+    await invoke("ytmd_request_token", { code });
+    renderYtmd(true);
+    poll();
+  } catch (e) {
+    renderYtmd(false, String(e), true);
+  } finally {
+    el.ytmdConnect.disabled = false;
+    el.ytmdCodeBox.classList.add("hidden");
+  }
+});
+
+el.ytmdDisconnect.addEventListener("click", async () => {
+  await invoke("ytmd_disconnect");
+  renderYtmd(false);
+});
+
+// ---------- Start ----------
+
+let panel;
+(async () => {
+  panel = await Panel.init("music", { title: "Musikk", onSettingsOpen: loadSources });
+  poll();
+  setInterval(() => {
+    // Spør sjeldnere når panelet ikke er synlig, for å spare ressurser.
+    if (document.visibilityState === "visible") poll();
+  }, 1000);
+  setInterval(renderProgress, 250);
+})();

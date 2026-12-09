@@ -1,0 +1,75 @@
+[package]
+name = "privat-desktop"
+version = "0.9.1"
+description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
+edition = "2021"
+
+[lib]
+name = "privat_desktop_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png", "protocol-asset"] }
+# Mappevelger for bakgrunnsbiblioteket
+tauri-plugin-dialog = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# http mot localhost (YTMD, Ollama) og https mot Claude/OpenAI (native-tls = Windows sin egen sikre tilkobling)
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "native-tls", "multipart"] }
+futures-util = "0.3"
+# API-nøkler lagres i Windows Credential Manager (samme sted som Windows lagrer passord)
+keyring = { version = "3", features = ["windows-native"] }
+base64 = "0.22"
+log = "0.4"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+  "Foundation",
+  "Foundation_Collections",
+  "Media_Control",
+  "Storage_Streams",
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Threading",
+  "Win32_System_Variant",
+  "Win32_Media_Audio",
+  "Win32_Media_Audio_Endpoints",
+  # Animert bakgrunn: vinduer, skjermer, strøm
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Dwm",
+  "Win32_System_Power",
+  # App-dokken: ikoner, start av apper
+  "Win32_UI_Shell",
+  "Win32_UI_Controls",
+  "Win32_Storage_FileSystem",
+  # Loggfil ved krasj
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Kernel",
+  "Win32_System_LibraryLoader",
+  # Systemmåler (RAM)
+  "Win32_System_SystemInformation",
+  # Hold Ctrl = klikk gjennom panelene
+  "Win32_UI_Input_KeyboardAndMouse",
+  # Gruppering av vinduer som oppgavelinja (AppUserModelID)
+  "Win32_UI_Shell_PropertiesSystem",
+  "Win32_UI_Shell_Common",
+  "Win32_Storage_EnhancedStorage",
+] }
+
+[target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

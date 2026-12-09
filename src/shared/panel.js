@@ -1,0 +1,168 @@
+// Felles logikk for alle paneler: topplinje, gjennomsiktighet, alltid øverst,
+// størrelse, auto-skjul og lagring av innstillinger.
+//
+// Bruk i et panel:
+//   const panel = await Panel.init("music", { title: "Musikk", onSettingsOpen, extraSettings });
+
+const { invoke } = window.__TAURI__.core;
+const { getCurrentWindow } = window.__TAURI__.window;
+const { LogicalSize } = window.__TAURI__.dpi;
+
+const Panel = {
+  async init(label, opts = {}) {
+    const win = getCurrentWindow();
+    const root = document.querySelector(".panel");
+    const mainView = document.querySelector("[data-view=main]");
+    const settingsView = document.querySelector("[data-view=settings]");
+    let s = await invoke("get_panel_settings", { label });
+    let sizeBeforeSettings = null;
+
+    // ---- Topplinje ----
+    const header = document.querySelector(".panel-header");
+    header.setAttribute("data-tauri-drag-region", "");
+    const titleEl = header.querySelector(".panel-title");
+    titleEl.textContent = opts.title || label;
+
+    header.querySelector("[data-action=close]").addEventListener("click", () => {
+      invoke("panel_hide", { label });
+    });
+
+    const gear = header.querySelector("[data-action=settings]");
+    gear.addEventListener("click", async () => {
+      const opening = settingsView.classList.contains("hidden");
+      settingsView.classList.toggle("hidden", !opening);
+      mainView.classList.toggle("hidden", opening);
+      gear.classList.toggle("active", opening);
+      // Gjør vinduet større mens innstillingene er åpne, hvis det er lite.
+      if (opening) {
+        renderSettings();
+        opts.onSettingsOpen?.();
+        const size = await win.innerSize();
+        const factor = await win.scaleFactor();
+        const cur = size.toLogical(factor);
+        if (cur.height < 440 || cur.width < 340) {
+          sizeBeforeSettings = { width: cur.width, height: cur.height };
+          await win.setSize(new LogicalSize(Math.max(cur.width, 340), Math.max(cur.height, 440)));
+        }
+      } else if (sizeBeforeSettings) {
+        await win.setSize(new LogicalSize(sizeBeforeSettings.width, sizeBeforeSettings.height));
+        sizeBeforeSettings = null;
+        s = await invoke("get_panel_settings", { label });
+      }
+    });
+
+    // ---- Gjennomsiktighet og auto-skjul ----
+    let hovering = true;
+    let hideTimer = null;
+    function applyOpacity() {
+      const faded = s.auto_hide && !hovering && settingsView.classList.contains("hidden");
+      root.style.opacity = (faded ? s.auto_hide_opacity : s.opacity) / 100;
+    }
+    document.addEventListener("mouseenter", () => {
+      hovering = true;
+      clearTimeout(hideTimer);
+      applyOpacity();
+    });
+    document.addEventListener("mouseleave", () => {
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        hovering = false;
+        applyOpacity();
+      }, (s.auto_hide_delay || 3) * 1000);
+    });
+
+    async function save() {
+      await invoke("save_panel_settings", { label, panel: s });
+    }
+
+    // ---- Felles innstillinger ----
+    function renderSettings() {
+      const box = settingsView.querySelector("[data-common-settings]");
+      box.innerHTML = `
+        <h3>Vindu</h3>
+        <div class="row"><label>Synlighet</label>
+          <input type="range" min="10" max="100" step="5" data-k="opacity"><span class="val" data-v="opacity"></span></div>
+        <div class="row"><label>Alltid øverst</label><input type="checkbox" data-k="always_on_top"></div>
+        <div class="row"><label>Bredde</label><input type="number" min="200" max="2000" step="10" data-k="width"></div>
+        <div class="row"><label>Høyde</label><input type="number" min="100" max="2000" step="10" data-k="height"></div>
+        <p class="hint">Du kan også dra i kanten av vinduet for å endre størrelse, og i topplinja for å flytte det.</p>
+        <h3>Auto-skjul</h3>
+        <div class="row"><label>Ton ned når musa er borte</label><input type="checkbox" data-k="auto_hide"></div>
+        <div class="row"><label>Etter (sekunder)</label><input type="number" min="1" max="60" data-k="auto_hide_delay"></div>
+        <div class="row"><label>Synlighet når skjult</label>
+          <input type="range" min="0" max="100" step="5" data-k="auto_hide_opacity"><span class="val" data-v="auto_hide_opacity"></span></div>
+        <h3>Jarvis-farge</h3>
+        <div class="accent-row" data-accent></div>
+        <p class="hint">Gjelder hele appen: dokken, panelene, bakgrunnen og vinduskantene.</p>
+        <h3>Oppstart</h3>
+        <div class="row"><label>Start når Windows starter</label><input type="checkbox" data-autostart></div>
+      `;
+      const sizeNote = sizeBeforeSettings;
+      for (const el of box.querySelectorAll("[data-k]")) {
+        const k = el.dataset.k;
+        if (el.type === "checkbox") el.checked = !!s[k];
+        else if ((k === "width" || k === "height") && sizeNote) el.value = Math.round(sizeNote[k]);
+        else el.value = Math.round(s[k]);
+        const showVal = () => {
+          const v = box.querySelector(`[data-v=${k}]`);
+          if (v) v.textContent = el.value + " %";
+        };
+        showVal();
+        el.addEventListener(el.type === "range" ? "input" : "change", async () => {
+          s[k] = el.type === "checkbox" ? el.checked : Number(el.value);
+          showVal();
+          if (k === "always_on_top") await win.setAlwaysOnTop(s.always_on_top);
+          if (k === "width" || k === "height") {
+            // Størrelsen tas i bruk når innstillingene lukkes.
+            if (sizeBeforeSettings) sizeBeforeSettings[k] = s[k];
+            else await win.setSize(new LogicalSize(s.width, s.height));
+          }
+          applyOpacity();
+          await save();
+        });
+      }
+      const acc = box.querySelector("[data-accent]");
+      if (acc && window.Accent) {
+        const mark = () => {
+          for (const b of acc.querySelectorAll("button")) b.classList.toggle("on", b.dataset.c === Accent.hex);
+          pick.value = Accent.hex;
+        };
+        for (const [name, c] of Accent.PRESETS) {
+          const b = document.createElement("button");
+          b.className = "swatch";
+          b.title = name;
+          b.dataset.c = c;
+          b.style.background = c;
+          b.addEventListener("click", async () => { await Accent.set(c); mark(); });
+          acc.append(b);
+        }
+        const pick = document.createElement("input");
+        pick.type = "color";
+        pick.title = "Velg egen farge";
+        pick.addEventListener("input", () => { Accent.set(pick.value); mark(); });
+        acc.append(pick);
+        mark();
+      }
+      const auto = box.querySelector("[data-autostart]");
+      invoke("plugin:autostart|is_enabled").then((on) => (auto.checked = on)).catch(() => {});
+      auto.addEventListener("change", async () => {
+        await invoke(auto.checked ? "plugin:autostart|enable" : "plugin:autostart|disable");
+      });
+    }
+
+    applyOpacity();
+    return {
+      label,
+      win,
+      setTitle: (t) => (titleEl.textContent = t),
+      isSettingsOpen: () => !settingsView.classList.contains("hidden"),
+    };
+  },
+};
+
+window.Panel = Panel;
+
+// Hold inne Ctrl = klikk gjennom panelet (dempes så du ser det).
+window.__TAURI__?.event?.listen("ctrl-through", (e) => {
+  document.documentElement.classList.toggle("ctrl-through", !!e.payload);
+});

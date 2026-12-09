@@ -1,0 +1,424 @@
+//! Innstillinger som lagres i en JSON-fil.
+//!
+//! Filen ligger i `%APPDATA%\com.privatdesktop.app\settings.json`.
+//! Hvert panel (musikk nå, AI-chat og bakgrunn senere) har sin egen
+//! `PanelSettings`-oppføring, så nye moduler får lagring "gratis".
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use tauri::{AppHandle, Manager};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PanelSettings {
+    /// Om panelet skal vises når appen starter.
+    pub visible: bool,
+    /// Gjennomsiktighet i prosent, 10–100.
+    pub opacity: u8,
+    pub width: f64,
+    pub height: f64,
+    /// Posisjon på skjermen. `None` = midt på skjermen.
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub always_on_top: bool,
+    /// Ton ned panelet når musen ikke er over det.
+    pub auto_hide: bool,
+    /// Sekunder før auto-skjul slår inn.
+    pub auto_hide_delay: u32,
+    /// Hvor synlig panelet er når det er auto-skjult (prosent).
+    pub auto_hide_opacity: u8,
+}
+
+impl Default for PanelSettings {
+    fn default() -> Self {
+        Self {
+            visible: true,
+            opacity: 90,
+            width: 380.0,
+            height: 150.0,
+            x: None,
+            y: None,
+            always_on_top: true,
+            auto_hide: false,
+            auto_hide_delay: 3,
+            auto_hide_opacity: 15,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MusicSettings {
+    /// "auto" (følger Windows sin aktive medieøkt, som medietastene),
+    /// "ytmd" (YouTube Music Desktop via API) eller "smtc:<app-id>".
+    pub source: String,
+    pub ytmd_host: String,
+    pub ytmd_port: u16,
+    pub ytmd_token: Option<String>,
+}
+
+impl Default for MusicSettings {
+    fn default() -> Self {
+        Self {
+            source: "auto".into(),
+            ytmd_host: "127.0.0.1".into(),
+            ytmd_port: 9863,
+            ytmd_token: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChatSettings {
+    /// Standard for nye faner: "groq" eller "gemini" (claude/openai/ollama er skjult fra 0.7.3).
+    pub provider: String,
+    pub groq_model: String,
+    pub gemini_model: String,
+    pub claude_model: String,
+    pub openai_model: String,
+    pub ollama_model: String,
+    pub ollama_url: String,
+    /// La Ollama-modeller (f.eks. qwen3) tenke før de svarer. Av = mye raskere.
+    pub ollama_think: bool,
+    /// Hvor mye Claude tenker før svaret: "low", "medium" eller "high".
+    pub claude_effort: String,
+    /// Fast instruks som sendes med hver samtale (tom = ingen).
+    pub system_prompt: String,
+    /// Skriftstørrelse i chatten (px).
+    pub font_size: u8,
+    /// "jarvis" (standard, rød HUD), "dark", "light" eller "black".
+    pub theme: String,
+    /// Enter sender meldingen (Shift+Enter gir ny linje).
+    pub enter_sends: bool,
+    /// Send meldingen med en gang etter tale-input.
+    pub voice_autosend: bool,
+}
+
+/// Raske, gratis standardmodeller (sjekket desember 2026).
+pub const GROQ_DEFAULT: &str = "openai/gpt-oss-120b";
+pub const GEMINI_DEFAULT: &str = "gemini-3.5-flash-lite";
+
+impl Default for ChatSettings {
+    fn default() -> Self {
+        Self {
+            provider: "groq".into(),
+            groq_model: GROQ_DEFAULT.into(),
+            gemini_model: GEMINI_DEFAULT.into(),
+            claude_model: "claude-opus-5-5".into(),
+            openai_model: "gpt-6.2-sol".into(),
+            ollama_model: String::new(),
+            ollama_url: "http://localhost:11434".into(),
+            ollama_think: false,
+            claude_effort: "low".into(),
+            system_prompt: "Du er en hjelpsom assistent. Svar kort og tydelig, på norsk hvis jeg skriver norsk.".into(),
+            font_size: 14,
+            theme: "jarvis".into(),
+            enter_sends: true,
+            voice_autosend: true,
+        }
+    }
+}
+
+/// Animert bakgrunn (bak skrivebordsikonene).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WallpaperSettings {
+    /// Slår hele bakgrunnsfunksjonen av/på.
+    pub enabled: bool,
+    /// Bibliotek-mapper. Undermapper blir kategorier.
+    pub folders: Vec<String>,
+    /// Valgt bakgrunn per skjerm (indeks 0 = hovedskjermen).
+    /// I modus "same" brukes bare indeks 0.
+    pub current: Vec<String>,
+    pub favorites: Vec<String>,
+    /// false = vis bare et stillbilde (første bilde i videoen/GIF-en).
+    pub animate: bool,
+    pub muted: bool,
+    /// Lyd for videoer, 0–100 (brukes bare når `muted` er false).
+    pub volume: u8,
+    /// "cover" (fyll), "contain" (tilpass), "fill" (strekk) eller "center" (midtstill).
+    pub fit: String,
+    /// Avspillingsfart for video, 0.25–2.0.
+    pub speed: f64,
+    /// Myk overgang når bakgrunnen byttes.
+    pub transition: bool,
+    /// "never", "fullscreen", "maximized" (standard) eller "focused".
+    pub pause_when: String,
+    /// "all" = pause alle skjermer, "monitor" = bare skjermen programmet er på.
+    pub pause_scope: String,
+    pub pause_on_battery: bool,
+    /// Bytt bakgrunn automatisk.
+    pub rotate: bool,
+    pub rotate_minutes: u32,
+    /// "random" eller "order".
+    pub rotate_order: String,
+    /// "all", "favorites" eller "category".
+    pub rotate_source: String,
+    pub rotate_category: String,
+    /// "same" (samme på alle skjermer), "each" (hver skjerm sin) eller "primary".
+    pub monitor_mode: String,
+    /// Jarvis-ramme: egen bakgrunn vises i en boks i midten med rød HUD rundt.
+    pub frame: bool,
+    /// Hvor mye av skjermen rammen tar på hver side, i prosent (0–40).
+    pub frame_size: u8,
+    /// Brukes til å oppdatere gamle innstillinger én gang (mangler = 0 = gammel fil).
+    #[serde(default)]
+    pub settings_version: u32,
+}
+
+/// Standard bibliotek-mappe: Dokumenter\Egen desktop app\WallpaperLibrary
+/// (finnes på hver PC, uansett brukernavn).
+pub fn default_library() -> String {
+    let home = std::env::var("USERPROFILE").unwrap_or_else(|_| "C:\\Users\\Public".into());
+    format!("{home}\\Documents\\Egen desktop app\\WallpaperLibrary")
+}
+
+impl Default for WallpaperSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            folders: vec![default_library()],
+            current: Vec::new(),
+            favorites: Vec::new(),
+            animate: true,
+            muted: true,
+            volume: 30,
+            fit: "cover".into(),
+            speed: 1.0,
+            transition: true,
+            pause_when: "fullscreen".into(),
+            pause_scope: "monitor".into(),
+            pause_on_battery: true,
+            rotate: false,
+            rotate_minutes: 30,
+            rotate_order: "random".into(),
+            rotate_source: "all".into(),
+            rotate_category: String::new(),
+            monitor_mode: "same".into(),
+            frame: true,
+            frame_size: 12,
+            settings_version: 5,
+        }
+    }
+}
+
+/// Én app i dokken på venstre side.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DockApp {
+    /// Snarvei (.lnk/.url) eller program (.exe).
+    pub path: String,
+    pub name: String,
+}
+
+/// App-dokken nederst på skjermen.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DockSettings {
+    pub enabled: bool,
+    /// Skjul Windows sine vanlige ikoner på skrivebordet mens dokken er på.
+    pub hide_desktop_icons: bool,
+    /// Skjul oppgavelinja (auto-skjul) mens dokken er på.
+    pub hide_taskbar: bool,
+    pub apps: Vec<DockApp>,
+    /// Settes når snarveiene på skrivebordet er hentet inn første gang.
+    pub imported: bool,
+    /// 2 = appene hentes fra oppgavelinja (0.7). Mangler = gammel fil.
+    #[serde(default)]
+    pub source_version: u32,
+}
+
+impl Default for DockSettings {
+    fn default() -> Self {
+        Self { enabled: true, hide_desktop_icons: false, hide_taskbar: false, apps: Vec::new(), imported: false, source_version: 0 }
+    }
+}
+
+/// Røde vinduskanter på andre programmer (Windows 11).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BorderSettings {
+    pub enabled: bool,
+    /// Programmer som aldri skal få rød kant (exe-navn), f.eks. spill.
+    pub exclude: Vec<String>,
+}
+
+impl Default for BorderSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            exclude: vec![
+                "BlackDesert64.exe".into(),
+                "BlackDesert32.exe".into(),
+                "BlackDesertLauncher.exe".into(),
+                "BlackDesertPatcher32.pae".into(),
+            ],
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HotkeySettings {
+    /// Vis/skjul musikkpanelet. Format: "CommandOrControl+Alt+M".
+    pub toggle_music: String,
+    /// Vis/skjul AI-chatten.
+    pub toggle_chat: String,
+    /// Åpne/lukke bakgrunnsbiblioteket.
+    pub toggle_wallpapers: String,
+    /// Vis/skjul Claude.ai-vinduet.
+    pub toggle_claude: String,
+    /// Vis/skjul systemmåleren (CPU, GPU, RAM).
+    pub toggle_sysmon: String,
+    /// Hold inne for å snakke til AI-chatten (slipp = send).
+    pub voice: String,
+}
+
+impl Default for HotkeySettings {
+    fn default() -> Self {
+        Self {
+            toggle_music: "CommandOrControl+Alt+M".into(),
+            toggle_chat: "CommandOrControl+Alt+C".into(),
+            toggle_wallpapers: "CommandOrControl+Alt+B".into(),
+            toggle_claude: "CommandOrControl+Alt+A".into(),
+            voice: "CommandOrControl+Alt+V".into(),
+            toggle_sysmon: "CommandOrControl+Alt+S".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub panels: HashMap<String, PanelSettings>,
+    pub music: MusicSettings,
+    pub chat: ChatSettings,
+    pub wallpaper: WallpaperSettings,
+    pub dock: DockSettings,
+    pub borders: BorderSettings,
+    pub hotkeys: HotkeySettings,
+    /// Settes til true første gang appen har slått på autostart.
+    pub autostart_initialized: bool,
+    /// Jarvis-fargen, f.eks. "#ff3347" (tom = standard rød).
+    pub accent: String,
+}
+
+impl Settings {
+    pub fn panel(&self, label: &str) -> PanelSettings {
+        self.panels.get(label).cloned().unwrap_or_default()
+    }
+}
+
+/// Delt tilstand som Tauri holder på for oss.
+pub struct SettingsState {
+    pub inner: Mutex<Settings>,
+    path: PathBuf,
+    dirty: AtomicBool,
+}
+
+impl SettingsState {
+    pub fn load(app: &AppHandle) -> Self {
+        let dir = app
+            .path()
+            .app_config_dir()
+            .unwrap_or_else(|_| PathBuf::from("."));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("settings.json");
+        let settings = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<Settings>(&s).ok())
+            .unwrap_or_default();
+        Self {
+            inner: Mutex::new(settings),
+            path,
+            dirty: AtomicBool::new(false),
+        }
+    }
+
+    pub fn get(&self) -> Settings {
+        self.inner.lock().unwrap().clone()
+    }
+
+    /// Endre innstillingene og lagre med en gang.
+    pub fn update<F: FnOnce(&mut Settings)>(&self, f: F) {
+        {
+            let mut s = self.inner.lock().unwrap();
+            f(&mut s);
+        }
+        self.save_now();
+    }
+
+    /// Endre innstillingene, men lagre litt senere (brukes når vinduet
+    /// flyttes/endrer størrelse, for å ikke skrive til disk hundre ganger).
+    pub fn update_later<F: FnOnce(&mut Settings)>(&self, f: F) {
+        let mut s = self.inner.lock().unwrap();
+        f(&mut s);
+        self.dirty.store(true, Ordering::Relaxed);
+    }
+
+    pub fn save_if_dirty(&self) {
+        if self.dirty.swap(false, Ordering::Relaxed) {
+            self.save_now();
+        }
+    }
+
+    pub fn save_now(&self) {
+        let json = {
+            let s = self.inner.lock().unwrap();
+            serde_json::to_string_pretty(&*s).unwrap_or_default()
+        };
+        // Skriv til en midlertidig fil først, så fila aldri blir halvskrevet.
+        let tmp = self.path.with_extension("json.tmp");
+        if std::fs::write(&tmp, json).is_ok() {
+            let _ = std::fs::rename(&tmp, &self.path);
+        }
+    }
+}
+
+// ---------- Kommandoer som frontend (JavaScript) kan kalle ----------
+
+#[tauri::command]
+pub fn get_settings(state: tauri::State<SettingsState>) -> Settings {
+    state.get()
+}
+
+#[tauri::command]
+pub fn get_panel_settings(label: String, state: tauri::State<SettingsState>) -> PanelSettings {
+    state.get().panel(&label)
+}
+
+#[tauri::command]
+pub fn save_panel_settings(
+    label: String,
+    mut panel: PanelSettings,
+    state: tauri::State<SettingsState>,
+) {
+    panel.opacity = panel.opacity.clamp(10, 100);
+    panel.auto_hide_opacity = panel.auto_hide_opacity.clamp(0, 100);
+    state.update(|s| {
+        // Posisjon og størrelse lagres av Rust når vinduet flyttes/endres
+        // (se panels.rs), så vi beholder de verdiene her.
+        if let Some(old) = s.panels.get(&label) {
+            panel.x = old.x;
+            panel.y = old.y;
+            panel.width = old.width;
+            panel.height = old.height;
+        }
+        s.panels.insert(label, panel);
+    });
+}
+
+#[tauri::command]
+pub fn get_chat_settings(state: tauri::State<SettingsState>) -> ChatSettings {
+    state.get().chat
+}
+
+#[tauri::command]
+pub fn save_chat_settings(mut chat: ChatSettings, state: tauri::State<SettingsState>) {
+    chat.font_size = chat.font_size.clamp(10, 28);
+    state.update(|s| s.chat = chat);
+}

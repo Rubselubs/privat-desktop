@@ -1,0 +1,459 @@
+// App-dokken nederst: erstatter Windows-oppgavelinja.
+//   Start-knapp (venstre) · festede apper · åpne programmer · musikk/AI/Claude · lyd · klokke · ⚙
+//   Klikk app      = start den (eller hent den fram hvis den er åpen)
+//   Dra sidelengs  = endre rekkefølge
+//   Høyreklikk     = flere valg
+//   Rull med musa  = bla i appene når det er mange
+
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const { Menu } = window.__TAURI__.menu;
+const $ = (id) => document.getElementById(id);
+
+let apps = [];
+let others = []; // åpne programmer som ikke er festet
+let hideIcons = false;
+let hideTaskbar = false;
+let borders = false;
+const iconCache = new Map(); // sti → dataURL (eller null)
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+// ---------- Ikoner (appenes egne ikoner, hentet fra Windows) ----------
+
+async function iconFor(path) {
+  if (iconCache.has(path)) return iconCache.get(path);
+  let url = null;
+  try {
+    const ic = await invoke("dock_icon", { path });
+    if (ic) {
+      const bin = atob(ic.rgba);
+      const px = new Uint8ClampedArray(bin.length);
+      for (let i = 0; i < bin.length; i++) px[i] = bin.charCodeAt(i);
+      const c = document.createElement("canvas");
+      c.width = ic.w;
+      c.height = ic.h;
+      c.getContext("2d").putImageData(new ImageData(px, ic.w, ic.h), 0, 0);
+      url = c.toDataURL("image/png");
+    }
+  } catch {}
+  iconCache.set(path, url);
+  return url;
+}
+
+function tile(name, path, title) {
+  const el = document.createElement("button");
+  el.className = "app";
+  el.dataset.name = title || name;
+  el.innerHTML = `<span class="disc">${esc((name[0] || "?").toUpperCase())}</span><span class="dot"></span>`;
+  iconFor(path).then((url) => {
+    if (url) el.querySelector(".disc").innerHTML = `<img src="${url}" alt="" />`;
+  });
+  return el;
+}
+
+// ---------- Tegn dokken ----------
+
+function render() {
+  const box = $("apps");
+  box.innerHTML = "";
+  apps.forEach((a, i) => {
+    const el = tile(a.name, a.path);
+    el.dataset.i = i;
+    el.addEventListener("pointerdown", (e) => startDrag(e, el, i));
+    el.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      appMenu(i);
+    });
+    box.appendChild(el);
+  });
+  renderOthers();
+  checkRunning();
+}
+
+function renderOthers() {
+  const box = $("apps");
+  box.querySelectorAll(".sep, .other").forEach((n) => n.remove());
+  if (!others.length) return fit();
+  const sep = document.createElement("div");
+  sep.className = "sep";
+  box.appendChild(sep);
+  for (const o of others) {
+    const el = tile(o.name, o.path, o.title || o.name);
+    el.classList.add("other", "running");
+    el.addEventListener("click", async () => {
+      const ok = o.hwnd ? await invoke("dock_focus", { hwnd: o.hwnd }).catch(() => false) : false;
+      if (!ok) invoke("dock_launch", { path: o.path }).catch(() => {});
+    });
+    el.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      popup([
+        {
+          id: "pin",
+          text: `Fest ${o.name} til dokken`,
+          action: async () => {
+            await invoke("dock_pin", { path: o.path, name: o.name });
+            load();
+          },
+        },
+      ]);
+    });
+    box.appendChild(el);
+  }
+  fit();
+}
+
+// Dokken vokser med antall apper opp til ca. 68 % av skjermbredden. Blir det flere,
+// krymper ikonene litt, og så kan du rulle sidelengs med musehjulet.
+function fit() {
+  const box = $("apps");
+  const n = box.querySelectorAll(".app").length;
+  const sepW = box.querySelector(".sep") ? 13 : 0;
+  box.style.maxWidth = "none";
+  box.style.setProperty("--slot", "58px");
+  const dockW = $("dock").getBoundingClientRect().width;
+  const fixed = dockW - box.getBoundingClientRect().width;
+  const maxDock = Math.round(window.screen.width * 0.68);
+  const avail = Math.max(120, maxDock - fixed - sepW);
+  const slot = Math.max(46, Math.min(58, Math.floor(avail / Math.max(1, n))));
+  box.style.setProperty("--slot", slot + "px");
+  if (n * slot > avail) box.style.maxWidth = avail + sepW + "px";
+  requestAnimationFrame(() => {
+    const w = Math.ceil($("dock").getBoundingClientRect().width) + 70;
+    invoke("dock_set_width", { width: w }).catch(() => {});
+  });
+}
+$("apps").addEventListener(
+  "wheel",
+  (e) => {
+    const box = $("apps");
+    if (box.scrollWidth <= box.clientWidth) return;
+    e.preventDefault();
+    box.scrollLeft += e.deltaY + e.deltaX;
+  },
+  { passive: false }
+);
+
+async function load() {
+  const v = await invoke("dock_get");
+  apps = v.apps;
+  hideIcons = v.hide_desktop_icons;
+  hideTaskbar = v.hide_taskbar;
+  borders = await invoke("borders_get").catch(() => false);
+  setPanels(v.music, v.chat, v.claude, v.sysmon);
+  render();
+}
+
+function save() {
+  invoke("dock_save_apps", { apps });
+}
+
+async function launch(i, el) {
+  const a = apps[i];
+  if (!a) return;
+  el?.classList.remove("launching");
+  void el?.offsetWidth;
+  el?.classList.add("launching");
+  try {
+    await invoke("dock_launch", { path: a.path });
+  } catch (e) {
+    console.error(e);
+  }
+  setTimeout(checkRunning, 1500);
+}
+
+// ---------- Hvilke apper er åpne ----------
+
+async function checkRunning() {
+  try {
+    const r = await invoke("dock_running", { paths: apps.map((a) => a.path) });
+    [...$("apps").querySelectorAll(".app:not(.other)")].forEach((el, k) => el.classList.toggle("running", !!r.running[k]));
+    const key = (list) => list.map((o) => o.path + "#" + o.hwnd).join("|");
+    if (key(r.others) !== key(others)) {
+      others = r.others;
+      renderOthers();
+    }
+  } catch {}
+}
+setInterval(checkRunning, 2000);
+
+// ---------- Forstørrelse ved hover (som på Mac, men litt roligere) ----------
+
+const MAX = 1.28;
+const RANGE = 110; // px
+
+function magnify(x) {
+  for (const el of document.querySelectorAll(".apps .app, .app.add")) {
+    if (el.classList.contains("dragging")) continue;
+    const r = el.getBoundingClientRect();
+    const d = Math.abs(x - (r.left + r.width / 2));
+    const s = x == null ? 1 : 1 + (MAX - 1) * Math.max(0, 1 - d / RANGE) ** 2;
+    el.style.setProperty("--s", s.toFixed(3));
+  }
+}
+$("dock").addEventListener("mousemove", (e) => magnify(e.clientX));
+$("dock").addEventListener("mouseleave", () => {
+  magnify(null);
+  showTip(null);
+});
+
+// Navn over det musa peker på
+function showTip(el) {
+  const tip = $("tip");
+  if (!el) return tip.classList.add("hidden");
+  const r = el.getBoundingClientRect();
+  tip.textContent = el.dataset.name;
+  tip.classList.remove("hidden");
+  const w = tip.offsetWidth;
+  const x = Math.max(w / 2 + 4, Math.min(window.innerWidth - w / 2 - 4, r.left + r.width / 2));
+  tip.style.left = `${x}px`;
+}
+document.addEventListener("mouseover", (e) => {
+  const el = e.target.closest("[data-name]");
+  showTip(el && !document.querySelector(".dragging") ? el : null);
+});
+
+// ---------- Dra for å flytte (uten HTML-drag, så filslipp fortsatt virker) ----------
+
+function startDrag(e, el, i) {
+  if (e.button !== 0) return;
+  const startX = e.clientX;
+  const tiles = [...$("apps").querySelectorAll(".app:not(.other)")];
+  const w = el.offsetWidth;
+  let dragging = false;
+  let target = i;
+
+  const move = (ev) => {
+    const dx = ev.clientX - startX;
+    if (!dragging && Math.abs(dx) < 6) return;
+    if (!dragging) {
+      dragging = true;
+      showTip(null);
+      el.classList.add("dragging");
+      el.setPointerCapture(e.pointerId);
+      tiles.forEach((t) => {
+        t.style.setProperty("--s", "1");
+        if (t !== el) t.classList.add("shift");
+      });
+    }
+    el.style.transform = `translateX(${dx}px) scale(1.1)`;
+    target = Math.max(0, Math.min(apps.length - 1, i + Math.round(dx / w)));
+    tiles.forEach((t, k) => {
+      if (t === el) return;
+      let off = 0;
+      if (k > i && k <= target) off = -w;
+      if (k < i && k >= target) off = w;
+      t.style.transform = off ? `translateX(${off}px)` : "";
+    });
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    if (!dragging) {
+      launch(i, el);
+      return;
+    }
+    if (target !== i) {
+      const [a] = apps.splice(i, 1);
+      apps.splice(target, 0, a);
+      save();
+    }
+    render();
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+}
+
+// ---------- Menyer (Windows sine egne høyreklikkmenyer) ----------
+
+async function popup(items) {
+  const m = await Menu.new({ items });
+  await m.popup();
+}
+
+function moveApp(i, to) {
+  if (to < 0 || to >= apps.length) return;
+  const [a] = apps.splice(i, 1);
+  apps.splice(to, 0, a);
+  save();
+  render();
+}
+
+function appMenu(i) {
+  const a = apps[i];
+  popup([
+    { id: "open", text: `Åpne ${a.name}`, action: () => launch(i, $("apps").children[i]) },
+    { item: "Separator" },
+    { id: "left", text: "Flytt til venstre", enabled: i > 0, action: () => moveApp(i, i - 1) },
+    { id: "right", text: "Flytt til høyre", enabled: i < apps.length - 1, action: () => moveApp(i, i + 1) },
+    { id: "loc", text: "Åpne filplassering", action: () => invoke("dock_open_location", { path: a.path }) },
+    { item: "Separator" },
+    {
+      id: "remove",
+      text: "Fjern fra dokken",
+      action: () => {
+        apps.splice(i, 1);
+        save();
+        render();
+      },
+    },
+  ]);
+}
+
+function dockMenu() {
+  popup([
+    { id: "add", text: "Legg til app …", action: addApps },
+    {
+      id: "pins",
+      text: "Hent apper fra Windows-oppgavelinja",
+      action: async () => {
+        await invoke("dock_import_taskbar");
+        load();
+      },
+    },
+    { item: "Separator" },
+    { id: "wp", text: "Bakgrunner …", action: () => invoke("dock_toggle_panel", { label: "wallpapers" }) },
+    {
+      id: "taskbar",
+      text: "Skjul Windows-oppgavelinja",
+      checked: hideTaskbar,
+      action: () => invoke("dock_set_hide_taskbar", { hide: !hideTaskbar }),
+    },
+    {
+      id: "borders",
+      text: "Jarvis-kanter på apper",
+      checked: borders,
+      action: async () => {
+        borders = !borders;
+        await invoke("borders_set", { on: borders });
+      },
+    },
+    {
+      id: "accent",
+      text: "Jarvis-farge",
+      items: (window.Accent?.PRESETS || []).map(([name, c]) => ({
+        id: "acc-" + c,
+        text: name,
+        checked: window.Accent.hex === c,
+        action: () => window.Accent.set(c),
+      })),
+    },
+    {
+      id: "icons",
+      text: "Skjul ikonene på skrivebordet",
+      checked: hideIcons,
+      action: () => invoke("dock_set_hide_icons", { hide: !hideIcons }),
+    },
+    { item: "Separator" },
+    { id: "off", text: "Skjul dokken (slå på igjen fra ikonet ved klokka)", action: () => invoke("dock_hide") },
+    { id: "quit", text: "Avslutt Privat Desktop", action: () => invoke("dock_quit") },
+  ]);
+}
+
+async function addApps() {
+  await invoke("dock_add_apps", { paths: null });
+  load();
+}
+
+// ---------- Start, lyd og klokke ----------
+
+$("btnStart").addEventListener("click", () => invoke("dock_keys", { combo: "start" }));
+$("btnStart").addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  invoke("dock_keys", { combo: "search" });
+});
+
+let vol = { percent: 0, muted: false };
+function showVol(v) {
+  if (!v) return;
+  vol = v;
+  $("volSlider").value = v.percent;
+  $("volVal").textContent = v.muted ? "av" : v.percent;
+  $("volWave").classList.toggle("hidden", v.muted || v.percent === 0);
+  $("volMute").classList.toggle("hidden", !(v.muted || v.percent === 0));
+}
+async function refreshVol() {
+  showVol(await invoke("dock_volume", { set: null, mute: null }).catch(() => null));
+}
+$("btnVol").addEventListener("click", async () => {
+  showVol(await invoke("dock_volume", { set: null, mute: !vol.muted }));
+});
+$("vol").addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  invoke("dock_keys", { combo: "quick" });
+});
+$("volSlider").addEventListener("input", async (e) => {
+  showVol(await invoke("dock_volume", { set: Number(e.target.value), mute: null }));
+});
+$("vol").addEventListener(
+  "wheel",
+  async (e) => {
+    e.preventDefault();
+    const p = Math.max(0, Math.min(100, vol.percent + (e.deltaY < 0 ? 2 : -2)));
+    showVol(await invoke("dock_volume", { set: p, mute: null }));
+  },
+  { passive: false }
+);
+setInterval(refreshVol, 3000);
+refreshVol();
+
+const DAYS = ["søn", "man", "tir", "ons", "tor", "fre", "lør"];
+function tick() {
+  const d = new Date();
+  $("clockTime").textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  $("clockDate").textContent = `${DAYS[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
+}
+tick();
+setInterval(tick, 5000);
+$("clock").addEventListener("click", () => invoke("dock_keys", { combo: "notif" }));
+
+// ---------- Musikk, AI-chat og Claude ----------
+
+function setPanels(music, chat, claude, sysmon) {
+  document.querySelector('[data-panel="sysmon"]').classList.toggle("on", !!sysmon);
+  document.querySelector('[data-panel="music"]').classList.toggle("on", !!music);
+  document.querySelector('[data-panel="chat"]').classList.toggle("on", !!chat);
+  document.querySelector('[data-panel="claude"]').classList.toggle("on", !!claude);
+}
+
+for (const b of document.querySelectorAll("[data-panel]")) {
+  b.addEventListener("click", () => invoke("dock_toggle_panel", { label: b.dataset.panel }));
+}
+$("btnMenu").addEventListener("click", dockMenu);
+$("btnAdd").addEventListener("click", addApps);
+document.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  if (e.target.closest("#dock")) dockMenu();
+});
+
+// ---------- Slipp filer på dokken ----------
+
+(async () => {
+  try {
+    const wv = window.__TAURI__.webview.getCurrentWebview();
+    await wv.onDragDropEvent(async (ev) => {
+      const t = ev.payload.type;
+      $("dock").classList.toggle("drop", t === "enter" || t === "over");
+      if (t === "drop" && ev.payload.paths?.length) {
+        await invoke("dock_add_apps", { paths: ev.payload.paths });
+        load();
+      }
+    });
+  } catch (e) {
+    console.warn("Filslipp ikke tilgjengelig", e);
+  }
+})();
+
+listen("dock-changed", load);
+listen("dock-panels", (e) => setPanels(...e.payload));
+listen("ctrl-through", (e) => document.documentElement.classList.toggle("ctrl-through", !!e.payload));
+load();
+
+// ^ = skjulte ikoner i systemstatusfeltet (programmer som er minimert dit).
+$("btnTray").addEventListener("click", () => invoke("dock_tray").catch(() => {}));

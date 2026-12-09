@@ -1,0 +1,202 @@
+//! Privat Desktop – hovedfil.
+//!
+//! Struktur:
+//!   settings.rs        – lagring av innstillinger (JSON)
+//!   panels.rs          – oppretter/viser/skjuler panelvinduer
+//!   tray.rs            – tray-ikon og meny
+//!   modules/music/     – musikkpanelets backend (Windows-medier + YouTube Music Desktop)
+//!   modules/chat/      – AI-chat (Claude, OpenAI, Ollama)
+//!   modules/wallpaper/ – animert bakgrunn bak skrivebordsikonene + bibliotek
+//!   modules/dock/      – app-dokken nederst (med musikk/AI-knapper)
+
+mod logfile;
+mod modules;
+mod panels;
+mod passthrough;
+mod settings;
+mod tray;
+mod updater;
+
+use settings::SettingsState;
+use tauri::Manager;
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+pub fn run() {
+    logfile::init();
+    tauri::Builder::default()
+        // Starter du appen to ganger, vises bare musikkpanelet i den som kjører.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            let _ = panels::show_panel(app, "music");
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec!["--autostart"]),
+        ))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            logfile::write("oppstart: leser innstillinger");
+            let state = SettingsState::load(&handle);
+            app.manage(state);
+            app.manage(modules::music::MusicState::default());
+            app.manage(modules::chat::ChatState::default());
+            app.manage(modules::wallpaper::WallpaperState::default());
+            app.manage(modules::dock::DockState::default());
+
+            // Første gang: slå på "start med Windows".
+            let st = app.state::<SettingsState>();
+            if !st.get().autostart_initialized {
+                let _ = app.autolaunch().enable();
+                st.update(|s| s.autostart_initialized = true);
+            }
+
+            logfile::write("oppstart: tray-ikon");
+            tray::setup(&handle)?;
+            logfile::write("oppstart: hurtigtaster");
+            register_hotkeys(&handle);
+            logfile::write("oppstart: paneler");
+            panels::restore_panels(&handle);
+            logfile::write("oppstart: bakgrunn");
+            // Animert bakgrunn bak ikonene (egen tråd: skann bibliotek, pause, rotasjon).
+            modules::wallpaper::start(&handle);
+            // App-dokken på venstre side (erstatter skrivebordsikonene).
+            logfile::write("oppstart: app-dokk");
+            modules::dock::start(&handle);
+            logfile::write("oppstart: røde vinduskanter");
+            modules::borders::start(&handle);
+            passthrough::start(&handle);
+            updater::start(&handle);
+            logfile::watchdog(&handle);
+            logfile::write("oppstart: ferdig");
+
+            // Lagre flytting/størrelse på vinduer hvert 2. sekund ved behov.
+            let h = handle.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                h.state::<SettingsState>().save_if_dirty();
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            settings::get_settings,
+            settings::get_panel_settings,
+            settings::save_panel_settings,
+            settings::get_chat_settings,
+            settings::save_chat_settings,
+            panels::panel_hide,
+            modules::music::music_get_state,
+            modules::music::music_command,
+            modules::music::music_list_sources,
+            modules::music::music_set_source,
+            modules::music::ytmd_request_code,
+            modules::music::ytmd_request_token,
+            modules::music::ytmd_disconnect,
+            modules::chat::chat_send,
+            modules::chat::chat_cancel,
+            modules::chat::chat_list_models,
+            modules::chat::chat_key_status,
+            modules::chat::chat_set_key,
+            modules::chat::chat_delete_key,
+            modules::chat::chat_history_load,
+            modules::chat::chat_history_save,
+            modules::wallpaper::wallpaper_library,
+            modules::wallpaper::wallpaper_status,
+            modules::wallpaper::wallpaper_view,
+            modules::wallpaper::wallpaper_get_config,
+            modules::wallpaper::wallpaper_save_config,
+            modules::wallpaper::wallpaper_set,
+            modules::wallpaper::wallpaper_next,
+            modules::wallpaper::wallpaper_favorite,
+            modules::wallpaper::wallpaper_toggle_pause,
+            modules::wallpaper::wallpaper_save_thumb,
+            modules::wallpaper::wallpaper_pick_folder,
+            modules::wallpaper::wallpaper_open_folder,
+            modules::wallpaper::wallpaper_create_folder,
+            modules::dock::dock_get,
+            modules::dock::dock_save_apps,
+            modules::chat::chat_transcribe,
+            modules::sysmon::sysmon_read,
+            modules::borders::accent_get,
+            modules::borders::accent_set,
+            modules::chat::chat_open_url,
+            modules::dock::dock_launch,
+            modules::dock::dock_focus,
+            modules::dock::dock_pin,
+            modules::dock::dock_tray,
+            modules::dock::dock_open_location,
+            modules::dock::dock_icon,
+            modules::dock::dock_add_apps,
+            modules::dock::dock_import_desktop,
+            modules::dock::dock_set_hide_icons,
+            modules::dock::dock_toggle_panel,
+            modules::dock::dock_set_hide_taskbar,
+            modules::dock::dock_set_width,
+            modules::dock::dock_running,
+            modules::dock::dock_import_taskbar,
+            modules::dock::dock_volume,
+            modules::dock::dock_keys,
+            modules::dock::dock_quit,
+            modules::borders::borders_get,
+            modules::borders::borders_set,
+            modules::dock::dock_hide,
+        ])
+        .build(tauri::generate_context!())
+        .expect("Klarte ikke å starte Privat Desktop")
+        .run(|_app, event| match event {
+            // Appen skal leve i tray selv om ingen vinduer er åpne (f.eks. når
+            // bakgrunnen slås av eller Utforsker starter på nytt). Bare "Avslutt"
+            // i menyen (som gir en exit-kode) avslutter.
+            tauri::RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+            // Uansett hvordan appen avsluttes: vis Windows sin vanlige bakgrunn igjen.
+            tauri::RunEvent::Exit => {
+                modules::dock::shutdown(_app);
+                modules::borders::shutdown();
+                modules::wallpaper::desktop::refresh_desktop();
+            }
+            _ => {}
+        });
+}
+
+fn register_hotkeys(app: &tauri::AppHandle) {
+    let hk = app.state::<SettingsState>().get().hotkeys;
+    let gs = app.global_shortcut();
+    for (keys, label) in [
+        (hk.toggle_music, "music"),
+        (hk.toggle_chat, "chat"),
+        (hk.toggle_wallpapers, "wallpapers"),
+        (hk.toggle_claude, "claude"),
+        (hk.toggle_sysmon, "sysmon"),
+    ] {
+        let res = gs.on_shortcut(keys.as_str(), move |app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                let _ = panels::toggle_panel(app, label);
+            }
+        });
+        if let Err(e) = res {
+            log::warn!("Kunne ikke registrere hurtigtast {keys}: {e}");
+        }
+    }
+    // Hold inne = snakk til AI-chatten, slipp = tekst inn (og send).
+    if !hk.voice.trim().is_empty() {
+        let keys = hk.voice.clone();
+        let res = gs.on_shortcut(keys.as_str(), move |app, _shortcut, event| {
+            use tauri::Emitter;
+            match event.state {
+                ShortcutState::Pressed => {
+                    let _ = panels::show_panel(app, "chat");
+                    let _ = app.emit_to("chat", "voice", "start");
+                }
+                ShortcutState::Released => {
+                    let _ = app.emit_to("chat", "voice", "stop");
+                }
+            }
+        });
+        if let Err(e) = res {
+            log::warn!("Kunne ikke registrere hurtigtast {keys}: {e}");
+        }
+    }
+}

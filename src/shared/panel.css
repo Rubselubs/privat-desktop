@@ -1,0 +1,268 @@
+/* Felles utseende for alle paneler (musikk, og senere AI-chat osv.) */
+:root {
+  /* Standard: rødt "HUD"-tema. Mørk/Svart/Lys i chatten bytter disse ut. */
+  --bg: rgba(14, 3, 6, 0.86);
+  --bg-2: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.10);
+  --bg-3: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.20);
+  --text: hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 96%);
+  --muted: hsl(var(--jh, 354deg) calc(33% * var(--js, 1)) 65%);
+  --accent: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60%);
+  --accent-2: hsl(calc(var(--jh, 354deg) + -4deg) calc(85% * var(--js, 1)) 42%);
+  --danger: #ff6b6b;
+  --ok: #ff8a5c;
+  --line: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.38);
+  --glow: hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 56% / 0.45);
+  --radius: 3px;
+  --font: "Bahnschrift", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent; /* vinduet er gjennomsiktig */
+  color: var(--text);
+  font: 13px/1.35 var(--font);
+  overflow: hidden;
+  user-select: none;
+}
+
+.panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: opacity 0.35s ease;
+}
+
+/* Topplinje: dra i den for å flytte vinduet */
+.panel-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 4px 0 10px;
+  background: var(--bg-2);
+  cursor: grab;
+}
+.panel-title {
+  flex: 1;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.icon-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  width: 22px;
+  height: 20px;
+  border-radius: 5px;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.icon-btn:hover { background: var(--bg-3); color: var(--text); }
+.icon-btn.close:hover { background: var(--danger); color: #fff; }
+.icon-btn.active { color: var(--accent); }
+
+.panel-body { flex: 1; min-height: 0; position: relative; }
+.view { position: absolute; inset: 0; }
+.hidden { display: none !important; }
+
+/* Innstillinger */
+.settings {
+  overflow-y: auto;
+  padding: 10px 12px 14px;
+  user-select: text;
+}
+.settings h3 {
+  margin: 14px 0 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+.settings h3:first-child { margin-top: 0; }
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 0;
+}
+.row label { color: var(--text); }
+.row .val { color: var(--muted); min-width: 36px; text-align: right; }
+.hint { color: var(--muted); font-size: 11.5px; margin: 4px 0 8px; }
+.code {
+  font: 600 20px/1.2 Consolas, monospace;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+}
+
+input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
+input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
+input[type="number"], select {
+  background: var(--bg-3);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font: inherit;
+}
+input[type="number"] { width: 70px; }
+select { flex: 1; min-width: 0; }
+.btn {
+  background: var(--accent-2);
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.btn:hover { filter: brightness(1.12); }
+.btn.secondary { background: var(--bg-3); color: var(--text); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.status-ok { color: var(--ok); }
+.status-err { color: var(--danger); }
+
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 4px; }
+
+/* ================= HUD-pynt (bare i standardtemaet) ================= */
+html:not([data-theme]) .panel, html[data-theme="jarvis"] .panel {
+  position: relative;
+  /* Myk rødfyll i flere styrker: sterkest oppe til venstre, svakere mot midten */
+  background:
+    radial-gradient(90% 70% at 0% 0%, hsl(calc(var(--jh, 354deg) + -3deg) calc(83% * var(--js, 1)) 47% / 0.38), transparent 70%),
+    radial-gradient(80% 60% at 100% 100%, hsl(calc(var(--jh, 354deg) + -3deg) calc(89% * var(--js, 1)) 37% / 0.30), transparent 70%),
+    radial-gradient(60% 50% at 100% 0%, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.14), transparent 70%),
+    linear-gradient(160deg, hsl(calc(var(--jh, 354deg) + -3deg) calc(88% * var(--js, 1)) 19% / 0.55), hsl(calc(var(--jh, 354deg) + -3deg) calc(90% * var(--js, 1)) 8% / 0.35) 50%, hsl(calc(var(--jh, 354deg) + -3deg) calc(86% * var(--js, 1)) 23% / 0.5)),
+    var(--bg);
+  box-shadow: inset 0 0 18px hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 56% / 0.18), inset 0 0 1px var(--accent);
+  backdrop-filter: blur(6px);
+}
+/* Hjørneklammer */
+html:not([data-theme]) .panel::before, html[data-theme="jarvis"] .panel::before,
+html:not([data-theme]) .panel::after, html[data-theme="jarvis"] .panel::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 5;
+  border: 2px solid var(--accent);
+  filter: drop-shadow(0 0 3px var(--glow));
+}
+html:not([data-theme]) .panel::before, html[data-theme="jarvis"] .panel::before {
+  top: 0; left: 0; border-right: 0; border-bottom: 0;
+}
+html:not([data-theme]) .panel::after, html[data-theme="jarvis"] .panel::after {
+  bottom: 0; right: 0; border-left: 0; border-top: 0;
+}
+html:not([data-theme]) .panel-header, html[data-theme="jarvis"] .panel-header {
+  position: relative;
+  background: linear-gradient(90deg, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.30), hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.12) 60%, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.05));
+  border-bottom: 1px solid var(--line);
+}
+html:not([data-theme]) .panel-header::after, html[data-theme="jarvis"] .panel-header::after {
+  /* lysstripe som glir langs linja */
+  content: "";
+  position: absolute;
+  left: 0; bottom: -1px;
+  width: 30%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: hud-sweep 5s linear infinite;
+  pointer-events: none;
+}
+@keyframes hud-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+html:not([data-theme]) .panel-title, html[data-theme="jarvis"] .panel-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: var(--accent);
+  text-shadow: 0 0 6px var(--glow);
+}
+html:not([data-theme]) .panel-title::before, html[data-theme="jarvis"] .panel-title::before {
+  content: "";
+  display: inline-block;
+  width: 6px; height: 6px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+  animation: hud-pulse 2.4s ease-in-out infinite;
+}
+@keyframes hud-pulse { 50% { opacity: 0.35; } }
+html:not([data-theme]) .icon-btn, html[data-theme="jarvis"] .icon-btn { border-radius: 2px; }
+html:not([data-theme]) .icon-btn:hover, html[data-theme="jarvis"] .icon-btn:hover {
+  color: var(--accent);
+  background: var(--bg-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+html:not([data-theme]) .icon-btn.close:hover, html[data-theme="jarvis"] .icon-btn.close:hover {
+  background: var(--accent-2); color: #fff;
+}
+html:not([data-theme]) .settings h3, html[data-theme="jarvis"] .settings h3 {
+  letter-spacing: 0.2em;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  text-shadow: 0 0 6px var(--glow);
+}
+/* Knapper med skrå hjørner */
+html:not([data-theme]) .btn, html[data-theme="jarvis"] .btn {
+  border-radius: 0;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  background: linear-gradient(180deg, hsl(calc(var(--jh, 354deg) + -4deg) calc(80% * var(--js, 1)) 49%), var(--accent-2));
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11.5px;
+  padding: 6px 12px;
+}
+html:not([data-theme]) .btn.secondary, html[data-theme="jarvis"] .btn.secondary {
+  background: var(--bg-3);
+  color: var(--text);
+}
+html:not([data-theme]) input[type="number"], html[data-theme="jarvis"] input[type="number"],
+html:not([data-theme]) select, html[data-theme="jarvis"] select {
+  border-radius: 2px;
+  border-color: var(--line);
+  background: hsl(calc(var(--jh, 354deg) + -2deg) calc(85% * var(--js, 1)) 25% / 0.35);
+}
+html:not([data-theme]) select:focus, html[data-theme="jarvis"] select:focus,
+html:not([data-theme]) input:focus, html[data-theme="jarvis"] input:focus {
+  outline: 1px solid var(--accent);
+  box-shadow: 0 0 6px var(--glow);
+}
+html:not([data-theme]) ::-webkit-scrollbar-thumb, html[data-theme="jarvis"] ::-webkit-scrollbar-thumb {
+  background: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.35);
+  border-radius: 0;
+}
+
+/* Hold inne Ctrl = klikk gjennom panelet: dempet så du ser at det er aktivt */
+body { transition: opacity 0.12s; }
+html.ctrl-through body { opacity: 0.35; }
+
+/* Jarvis-farge */
+.accent-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.accent-row .swatch {
+  width: 22px; height: 22px; padding: 0; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 50%;
+}
+.accent-row .swatch.on { outline: 2px solid #fff; outline-offset: 2px; }
+.accent-row input[type="color"] { width: 30px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }

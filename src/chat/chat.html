@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="no" data-theme="jarvis">
+<head>
+  <meta charset="utf-8" />
+  <title>AI-chat</title>
+  <link rel="stylesheet" href="../shared/panel.css" />
+  <link rel="stylesheet" href="chat.css" />
+  <script src="../shared/accent.js"></script>
+</head>
+<body>
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">AI-chat</span>
+      <button class="icon-btn" data-action="settings" title="Innstillinger"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="icon-btn close" data-action="close" title="Skjul (Ctrl+Alt+C viser igjen)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <div class="panel-body">
+      <!-- Chat -->
+      <div class="view chat" data-view="main">
+        <div class="tabs" id="tabs">
+          <div class="tab-list" id="tabList"></div>
+          <button class="icon-btn" id="newTab" title="Ny samtale (Ctrl+T)">＋</button>
+        </div>
+
+        <div class="toolbar">
+          <select id="provider" title="Hvem du snakker med">
+            <option value="groq">Groq (rask)</option>
+            <option value="gemini">Gemini (Google)</option>
+          </select>
+          <select id="model" title="Modell"></select>
+          <button class="icon-btn" id="refreshModels" title="Hent modell-lista på nytt"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+        </div>
+
+        <div class="messages" id="messages"></div>
+
+        <div class="composer">
+          <textarea id="input" rows="1" placeholder="Skriv en melding …"></textarea>
+          <button class="mic" id="mic" title="Snakk (klikk for å starte og stoppe, eller hold Ctrl+Alt+V)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <button class="send" id="send" title="Send"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 20l18-8L3 4v6l12 2-12 2z" fill="currentColor"/></svg></button>
+          <button class="send stop hidden" id="stop" title="Stopp svaret"><svg viewBox="0 0 24 24" width="14" height="14"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
+        </div>
+      </div>
+
+      <!-- Innstillinger -->
+      <div class="view settings hidden" data-view="settings">
+        <h3>API-nøkler</h3>
+        <p class="hint">Lagres i Windows sin Legitimasjonsbehandling (kryptert for din brukerkonto), ikke i en vanlig fil.</p>
+        <div class="key-row" data-provider="groq">
+          <label>Groq</label>
+          <span class="key-status" data-status></span>
+          <input type="password" placeholder="gsk_…" data-key autocomplete="off" spellcheck="false" />
+          <button class="btn" data-save>Lagre</button>
+          <button class="btn secondary hidden" data-remove>Fjern</button>
+        </div>
+        <p class="hint">Gratis: gå til <b>console.groq.com</b>, logg inn (f.eks. med Google), velg <b>API Keys → Create API Key</b> og lim den inn her. Ikke noe kort trengs. Veldig raske svar, og søker alltid på nettet først.</p>
+        <div class="key-row" data-provider="gemini">
+          <label>Gemini</label>
+          <span class="key-status" data-status></span>
+          <input type="password" placeholder="AIza…" data-key autocomplete="off" spellcheck="false" />
+          <button class="btn" data-save>Lagre</button>
+          <button class="btn secondary hidden" data-remove>Fjern</button>
+        </div>
+        <p class="hint">Gratis: gå til <b>aistudio.google.com</b>, logg inn med Google-kontoen, trykk <b>Get API key → Create API key</b> og lim den inn her. Gratisnivået har et daglig tak per modell, og Google-søk er ofte ikke med gratis. Da svarer Gemini uten nettet og sier fra under svaret.</p>
+
+        <h3>Chat</h3>
+        <div class="row"><label>Standard for nye faner</label>
+          <select id="defaultProvider">
+            <option value="groq">Groq</option>
+            <option value="gemini">Gemini</option>
+          </select></div>
+        <div class="row"><label>Enter sender</label><input type="checkbox" id="enterSends" /></div>
+        <div class="row"><label>Send med en gang etter tale</label><input type="checkbox" id="voiceAutosend" /></div>
+        <p class="hint">Tale: trykk 🎤 ved meldingsfeltet, eller hold inne <b>Ctrl + Alt + V</b> (også i spill) og slipp når du er ferdig. Bruker Groq-nøkkelen, og forstår både norsk og engelsk.</p>
+        <label class="block-label">Fast instruks til AI-en</label>
+        <textarea id="systemPrompt" rows="3" spellcheck="false"></textarea>
+
+        <h3>Utseende</h3>
+        <div class="row"><label>Tema</label>
+          <select id="theme">
+            <option value="jarvis">Rød HUD (standard)</option>
+            <option value="dark">Mørk lilla</option>
+            <option value="black">Svart</option>
+            <option value="light">Lys</option>
+          </select></div>
+        <div class="row"><label>Skriftstørrelse</label>
+          <input type="range" id="fontSize" min="10" max="24" step="1" /><span class="val" id="fontSizeVal"></span></div>
+
+        <div data-common-settings></div>
+
+        <h3>Historikk</h3>
+        <div class="row"><span class="hint" style="margin:0">Alle samtaler lagres på PC-en din.</span>
+          <button class="btn secondary" id="clearAll">Slett alle</button></div>
+
+        <h3>Hurtigtaster</h3>
+        <p class="hint"><b>Ctrl + Alt + C</b> viser og skjuler chatten, også midt i et spill.<br />
+          <b>Ctrl + T</b> ny fane · <b>Ctrl + W</b> lukk fane · <b>Ctrl + Tab</b> neste fane · <b>Esc</b> stopp svaret</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/panel.js"></script>
+  <script src="markdown.js"></script>
+  <script src="chat.js"></script>
+</body>
+</html>

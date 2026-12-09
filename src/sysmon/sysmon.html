@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8" />
+  <title>System</title>
+  <link rel="stylesheet" href="../shared/panel.css" />
+  <link rel="stylesheet" href="sysmon.css" />
+  <script src="../shared/accent.js"></script>
+</head>
+<body>
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">System</span>
+      <button class="icon-btn" data-action="settings" title="Innstillinger"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="icon-btn close" data-action="close" title="Skjul (Ctrl+Alt+S viser igjen)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <div class="panel-body">
+      <div class="view meters" data-view="main">
+        <div class="meter" id="m-cpu">
+          <div class="m-head"><span class="m-label">CPU</span><span class="m-sub" id="cpuSub"></span><b class="m-val" id="cpuVal">–</b></div>
+          <div class="m-bar"><i id="cpuBar"></i><svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><polyline id="cpuSpark" /></svg></div>
+        </div>
+        <div class="meter" id="m-gpu">
+          <div class="m-head"><span class="m-label">GPU</span><span class="m-sub" id="gpuSub"></span><b class="m-val" id="gpuVal">–</b></div>
+          <div class="m-bar"><i id="gpuBar"></i><svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><polyline id="gpuSpark" /></svg></div>
+        </div>
+        <div class="meter" id="m-vram">
+          <div class="m-head"><span class="m-label">VRAM</span><span class="m-sub" id="vramSub"></span><b class="m-val" id="vramVal">–</b></div>
+          <div class="m-bar"><i id="vramBar"></i></div>
+        </div>
+        <div class="meter" id="m-ram">
+          <div class="m-head"><span class="m-label">RAM</span><span class="m-sub" id="ramSub"></span><b class="m-val" id="ramVal">–</b></div>
+          <div class="m-bar"><i id="ramBar"></i></div>
+        </div>
+        <div class="m-note hidden" id="noGpu">Fant ikke NVIDIA-driveren, så GPU vises ikke.</div>
+      </div>
+
+      <div class="view settings hidden" data-view="settings">
+        <div data-common-settings></div>
+        <h3>Hurtigtast</h3>
+        <p class="hint"><b>Ctrl + Alt + S</b> viser og skjuler måleren, også midt i et spill. Hold <b>Ctrl</b> for å klikke gjennom den.</p>
+        <p class="hint">Tallene kommer fra Windows og NVIDIA-driveren (samme som Oppgavebehandling), ikke fra spillene. CPU-temperatur kan Windows ikke gi uten administrator-rettigheter, så den er ikke med.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/panel.js"></script>
+  <script src="sysmon.js"></script>
+</body>
+</html>

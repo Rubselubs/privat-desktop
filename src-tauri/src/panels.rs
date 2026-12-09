@@ -1,0 +1,325 @@
+//! Panelvinduer. Hvert panel er et eget, vanlig vindu uten ramme.
+//!
+//! For å legge til et nytt panel:
+//!   1. Legg en ny `PanelDef` i `PANELS` under.
+//!   2. Lag HTML-fila i `src/` (se `src/chat/chat.html` som eksempel).
+//!   3. Legg den til i tray-menyen i `tray.rs`.
+//!
+//! (Selve bakgrunnsvinduene bak ikonene er IKKE paneler; de lages i
+//! `modules/wallpaper/mod.rs`. Bakgrunnsbiblioteket er et vanlig panel.)
+
+use crate::settings::SettingsState;
+use tauri::{
+    AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
+};
+
+pub struct PanelDef {
+    /// Intern ID, brukes også som nøkkel i settings.json.
+    pub label: &'static str,
+    pub title: &'static str,
+    /// HTML-fil relativt til `src/`-mappen.
+    pub url: &'static str,
+    pub min_width: f64,
+    pub min_height: f64,
+    /// Størrelse og synlighet første gang panelet brukes.
+    pub default_width: f64,
+    pub default_height: f64,
+    pub default_visible: bool,
+    /// Om panelet skal ligge over andre vinduer første gang.
+    pub default_on_top: bool,
+}
+
+pub const PANELS: &[PanelDef] = &[
+    PanelDef {
+        label: "music",
+        title: "Musikk",
+        url: "music/music.html",
+        min_width: 260.0,
+        min_height: 110.0,
+        default_width: 380.0,
+        default_height: 150.0,
+        default_visible: true,
+        default_on_top: true,
+    },
+    PanelDef {
+        label: "chat",
+        title: "AI-chat",
+        url: "chat/chat.html",
+        min_width: 320.0,
+        min_height: 300.0,
+        default_width: 440.0,
+        default_height: 600.0,
+        // Chatten åpnes med Ctrl+Alt+C eller fra tray-menyen.
+        default_visible: false,
+        default_on_top: true,
+    },
+    PanelDef {
+        label: "claude",
+        title: "Claude",
+        // Nettside, ikke en fil i src/: vises i et eget vindu med Windows-tittellinje.
+        url: "https://claude.ai/new",
+        min_width: 340.0,
+        min_height: 400.0,
+        default_width: 440.0,
+        default_height: 640.0,
+        default_visible: false,
+        default_on_top: true,
+    },
+    PanelDef {
+        label: "sysmon",
+        title: "System",
+        url: "sysmon/sysmon.html",
+        min_width: 200.0,
+        min_height: 120.0,
+        default_width: 250.0,
+        default_height: 200.0,
+        // Åpnes med Ctrl+Alt+S eller fra dokken.
+        default_visible: false,
+        default_on_top: true,
+    },
+    PanelDef {
+        label: "wallpapers",
+        title: "Bakgrunner",
+        url: "wallpaper/library.html",
+        min_width: 560.0,
+        min_height: 400.0,
+        default_width: 920.0,
+        default_height: 640.0,
+        // Biblioteket åpnes fra tray-menyen eller med Ctrl+Alt+B.
+        default_visible: false,
+        // Et vanlig vindu, ikke et overlegg.
+        default_on_top: false,
+    },
+];
+
+/// Sørger for at hvert panel har en oppføring i settings.json med riktige
+/// standardverdier (størrelse/synlighet) før det brukes første gang.
+pub fn ensure_defaults(app: &AppHandle) {
+    let state = app.state::<SettingsState>();
+    let missing: Vec<&PanelDef> = {
+        let s = state.get();
+        PANELS.iter().filter(|p| !s.panels.contains_key(p.label)).collect()
+    };
+    if missing.is_empty() {
+        return;
+    }
+    state.update(|s| {
+        for p in missing {
+            s.panels.insert(
+                p.label.to_string(),
+                crate::settings::PanelSettings {
+                    visible: p.default_visible,
+                    width: p.default_width,
+                    height: p.default_height,
+                    always_on_top: p.default_on_top,
+                    opacity: if p.default_on_top { 90 } else { 100 },
+                    ..Default::default()
+                },
+            );
+        }
+    });
+}
+
+fn def(label: &str) -> Option<&'static PanelDef> {
+    PANELS.iter().find(|p| p.label == label)
+}
+
+/// Lager vinduet hvis det ikke finnes, og viser det.
+pub fn show_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    let state = app.state::<SettingsState>();
+    if let Some(win) = app.get_webview_window(label) {
+        win.show()?;
+        win.set_focus()?;
+    } else {
+        create_panel(app, label)?;
+    }
+    state.update(|s| s.panels.entry(label.to_string()).or_default().visible = true);
+    crate::modules::dock::panel_changed(app);
+    Ok(())
+}
+
+pub fn hide_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    if let Some(win) = app.get_webview_window(label) {
+        win.hide()?;
+    }
+    let state = app.state::<SettingsState>();
+    state.update(|s| s.panels.entry(label.to_string()).or_default().visible = false);
+    crate::modules::dock::panel_changed(app);
+    Ok(())
+}
+
+pub fn toggle_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    let visible = app
+        .get_webview_window(label)
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false);
+    if visible {
+        hide_panel(app, label)
+    } else {
+        show_panel(app, label)
+    }
+}
+
+/// Åpner alle paneler som var synlige sist appen ble lukket.
+pub fn restore_panels(app: &AppHandle) {
+    ensure_defaults(app);
+    let settings = app.state::<SettingsState>().get();
+    for p in PANELS {
+        if settings.panel(p.label).visible {
+            if let Err(e) = create_panel(app, p.label) {
+                log::error!("Kunne ikke åpne panel {}: {e}", p.label);
+            }
+        }
+    }
+}
+
+fn create_panel(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
+    let d = def(label).expect("ukjent panel");
+    let ps = app.state::<SettingsState>().get().panel(label);
+    if d.url.starts_with("https://") {
+        return create_web_panel(app, d, &ps);
+    }
+
+    let mut builder = WebviewWindowBuilder::new(app, d.label, WebviewUrl::App(d.url.into()))
+        .title(d.title)
+        // Vanlig vindu uten Windows-ramme: vi tegner vår egen topplinje.
+        .decorations(false)
+        // Gjennomsiktig bakgrunn, slik at opacity-innstillingen virker.
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(ps.always_on_top)
+        // Vises ikke på oppgavelinja; bruk tray-ikonet eller hurtigtasten.
+        .skip_taskbar(true)
+        .resizable(true)
+        .min_inner_size(d.min_width, d.min_height)
+        .inner_size(ps.width.max(d.min_width), ps.height.max(d.min_height));
+
+    builder = match (ps.x, ps.y) {
+        (Some(x), Some(y)) => builder.position(x, y),
+        _ => builder.center(),
+    };
+
+    // Chatten får bruke mikrofonen (tale-input) uten at WebView2 spør hver gang.
+    if label == "chat" {
+        builder = builder.on_permission_request(|_, kind| {
+            use tauri::webview::{PermissionKind, PermissionResponse};
+            if matches!(kind, PermissionKind::Microphone) {
+                PermissionResponse::Allow
+            } else {
+                PermissionResponse::Default
+            }
+        });
+    }
+
+    let win = builder.build()?;
+
+    // Husk posisjon og størrelse når brukeren flytter/endrer vinduet.
+    let w = win.clone();
+    let lbl = label.to_string();
+    win.on_window_event(move |event| match event {
+        WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+            let scale = w.scale_factor().unwrap_or(1.0);
+            let pos: Option<LogicalPosition<f64>> =
+                w.outer_position().ok().map(|p| p.to_logical(scale));
+            let size: Option<LogicalSize<f64>> =
+                w.inner_size().ok().map(|s| s.to_logical(scale));
+            let minimized = w.is_minimized().unwrap_or(false);
+            if minimized {
+                return;
+            }
+            w.state::<SettingsState>().update_later(|s| {
+                let p = s.panels.entry(lbl.clone()).or_default();
+                if let Some(pos) = pos {
+                    p.x = Some(pos.x);
+                    p.y = Some(pos.y);
+                }
+                if let Some(size) = size {
+                    p.width = size.width;
+                    p.height = size.height;
+                }
+            });
+        }
+        // Alt+F4 / lukk: bare skjul vinduet, appen fortsetter i tray.
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            let _ = hide_panel(w.app_handle(), &lbl);
+        }
+        _ => {}
+    });
+
+    Ok(win)
+}
+
+/// Claude.ai i et lite vindu. Du logger inn én gang med ditt eget abonnement;
+/// innloggingen lagres av WebView2 i en egen mappe på PC-en (appen leser den ikke).
+/// Siden får ingen tilgang til appens funksjoner (ingen IPC for eksterne sider).
+fn create_web_panel(
+    app: &AppHandle,
+    d: &PanelDef,
+    ps: &crate::settings::PanelSettings,
+) -> tauri::Result<WebviewWindow> {
+    let url: tauri::Url = d.url.parse().expect("gyldig adresse");
+    let data_dir = app
+        .path()
+        .app_local_data_dir()
+        .unwrap_or_else(|_| std::path::PathBuf::from("."))
+        .join(format!("{}-webview", d.label));
+    let mut builder = WebviewWindowBuilder::new(app, d.label, WebviewUrl::External(url))
+        .title(d.title)
+        // Vanlig Windows-tittellinje (farget rød under), så du kan flytte, minimere og lukke.
+        .decorations(true)
+        .always_on_top(ps.always_on_top)
+        .skip_taskbar(false)
+        .resizable(true)
+        .data_directory(data_dir)
+        // Innlogging med Google o.l. åpner et lite vindu: tillat det.
+        .on_new_window(|_url, _features| tauri::webview::NewWindowResponse::Allow)
+        .min_inner_size(d.min_width, d.min_height)
+        .inner_size(ps.width.max(d.min_width), ps.height.max(d.min_height));
+    builder = match (ps.x, ps.y) {
+        (Some(x), Some(y)) => builder.position(x, y),
+        _ => builder.center(),
+    };
+    let win = builder.build()?;
+    #[cfg(windows)]
+    if let Ok(h) = win.hwnd() {
+        crate::modules::borders::style_own_window(h.0 as isize);
+    }
+    let w = win.clone();
+    let lbl = d.label.to_string();
+    win.on_window_event(move |event| match event {
+        WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+            if w.is_minimized().unwrap_or(false) {
+                return;
+            }
+            let scale = w.scale_factor().unwrap_or(1.0);
+            let pos: Option<LogicalPosition<f64>> = w.outer_position().ok().map(|p| p.to_logical(scale));
+            let size: Option<LogicalSize<f64>> = w.inner_size().ok().map(|s| s.to_logical(scale));
+            w.state::<SettingsState>().update_later(|s| {
+                let p = s.panels.entry(lbl.clone()).or_default();
+                if let Some(pos) = pos {
+                    p.x = Some(pos.x);
+                    p.y = Some(pos.y);
+                }
+                if let Some(size) = size {
+                    p.width = size.width;
+                    p.height = size.height;
+                }
+            });
+        }
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            let _ = hide_panel(w.app_handle(), &lbl);
+        }
+        _ => {}
+    });
+    Ok(win)
+}
+
+// ---------- Kommandoer for frontend ----------
+
+#[tauri::command]
+pub fn panel_hide(app: AppHandle, label: String) -> Result<(), String> {
+    hide_panel(&app, &label).map_err(|e| e.to_string())
+}

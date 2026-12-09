@@ -1,0 +1,46 @@
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  cursor: default;
+}
+#stage { position: absolute; inset: 0; overflow: hidden; }
+#frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Rød glød på innsiden av boksen, så bakgrunnen glir over i rammen */
+#boxfx {
+  position: absolute;
+  pointer-events: none;
+  box-shadow: inset 0 0 60px 8px hsl(calc(var(--jh, 354deg) + -2deg) calc(90% * var(--js, 1)) 41% / 0.55), inset 0 0 0 1px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 62% / 0.6);
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.layer.instant { transition: none; }
+.layer.show { opacity: 1; }
+.layer > video, .layer > img, .layer > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--fit, cover);
+  object-position: center;
+}
+.msg {
+  position: absolute;
+  left: 50%;
+  bottom: 60px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #ddd;
+  font: 13px "Segoe UI", system-ui, sans-serif;
+  max-width: 70%;
+  text-align: center;
+}
+.hidden { display: none; }

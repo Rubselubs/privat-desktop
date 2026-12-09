@@ -70,6 +70,7 @@ pub fn run() {
             modules::borders::start(&handle);
             passthrough::start(&handle);
             updater::start(&handle);
+            modules::audioviz::start(&handle);
             logfile::watchdog(&handle);
             logfile::write("oppstart: ferdig");
 

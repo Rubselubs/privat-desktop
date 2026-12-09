@@ -50,7 +50,19 @@
     let t = 0, last = 0, lastDraw = 0;
     const FRAME_MS = 1000 / 30;
     const rand = rng(7);
-    const bars = Array.from({ length: 18 }, () => ({ v: rand(), target: rand() }));
+    const bars = Array.from({ length: 18 }, () => ({ v: rand() * 0.2, target: rand() * 0.2 }));
+    let waveLevel = 0.12;
+    let waveLast = performance.now();
+    const waveDt = () => {
+      const n = performance.now(), d = Math.min(0.1, (n - waveLast) / 1000);
+      waveLast = n;
+      return d;
+    };
+    // Siste lyd fra PC-en (se wallpaper.js / audioviz.rs), eller null når det er stille.
+    const audio = () => {
+      const a = window.AudioViz;
+      return a && performance.now() - a.at < 500 && a.level > 0.003 ? a : null;
+    };
     const blips = Array.from({ length: 7 }, () => ({ a: rand() * TAU, r: 0.25 + rand() * 0.6, life: rand() }));
     const hexes = Array.from({ length: 14 }, (_, i) => ({ i, on: rand() > 0.5, next: rand() * 4 }));
 
@@ -402,11 +414,19 @@
       const n = bars.length;
       const bw = 10 * u, gap = 6 * u;
       const x0 = xRight - n * (bw + gap);
-      if (bh > 50 * u) text("SYS.LOAD", x0, y0 - bh - 16 * u, 12, 0.6);
+      if (bh > 50 * u) text("AUDIO.EQ", x0, y0 - bh - 16 * u, 12, 0.6);
       for (let i = 0; i < n; i++) {
         const b = bars[i];
-        b.v += (b.target - b.v) * Math.min(1, dt * 2.5);
-        if (Math.abs(b.target - b.v) < 0.02) b.target = 0.15 + rand() * 0.85;
+        const a = audio();
+        if (a) {
+          // Musikk spiller: følg lyden (raskt opp, litt roligere ned).
+          const tgt = 0.04 + a.bars[i] * 0.96;
+          b.v += (tgt - b.v) * Math.min(1, dt * (tgt > b.v ? 22 : 9));
+        } else {
+          // Stille: rolige, lave stolper.
+          b.v += (b.target - b.v) * Math.min(1, dt * 1.5);
+          if (Math.abs(b.target - b.v) < 0.02) b.target = 0.05 + rand() * 0.2;
+        }
         const h = b.v * bh;
         const x = x0 + i * (bw + gap);
         const gr = ctx.createLinearGradient(0, y0 - h, 0, y0);
@@ -421,11 +441,23 @@
 
     // ---------- Bølgelinje langs bunnen ----------
     function drawWave(t, x0 = W * 0.14, x1 = W * 0.6, y0 = H - 100 * u, amp = 16, label = true) {
+      const a = audio();
+      // Mykt nivå: bølgen blir høyere når musikken er høy, nesten flat når det er stille.
+      waveLevel += ((a ? 0.35 + a.level * 1.6 : 0.12) - waveLevel) * Math.min(1, waveDt() * 8);
       ctx.beginPath();
       for (let x = x0; x <= x1; x += 4 * u) {
         const k = (x - x0) / (x1 - x0);
         const env = Math.sin(k * Math.PI);
-        const y = y0 + env * amp * u * (Math.sin(k * 38 + t * 3) * 0.6 + Math.sin(k * 91 - t * 5) * 0.4);
+        let v;
+        if (a && a.wave.length) {
+          // Ekte lydbølge, glattet litt mellom punktene.
+          const p = k * (a.wave.length - 1), i = Math.floor(p), f = p - i;
+          const w0 = a.wave[i], w1 = a.wave[Math.min(i + 1, a.wave.length - 1)];
+          v = (w0 + (w1 - w0) * f) * 1.3;
+        } else {
+          v = Math.sin(k * 38 + t * 3) * 0.6 + Math.sin(k * 91 - t * 5) * 0.4;
+        }
+        const y = y0 + env * amp * 1.6 * u * waveLevel * v;
         x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       }
       glowStroke(1.5 * u, 0.6);

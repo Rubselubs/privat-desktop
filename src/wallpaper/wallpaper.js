@@ -326,6 +326,11 @@ async function refresh() {
 }
 
 listen("wallpaper-changed", refresh);
+// Lyden fra PC-en (stolper + bølge) til Jarvis-scenen.
+listen("audio-viz", (e) => {
+  window.AudioViz = e.payload;
+  window.AudioViz.at = performance.now();
+});
 // Vent på Jarvis-fargen før første bilde; tegn alt på nytt når fargen byttes.
 (window.Accent?.ready || Promise.resolve()).then(refresh);
 window.addEventListener("accent", () => location.reload());

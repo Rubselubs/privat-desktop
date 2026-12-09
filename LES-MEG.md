@@ -97,7 +97,7 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
 ## Nytt i 0.9.1: Automatiske oppdateringer
 
 - Appen sjekker selv etter nye versjoner (ved oppstart og hvert 30. minutt) på
-  github.com/Rubselubs/privat-desktop → Releases. Ny versjon lastes ned, installeres stille,
+  github.com/Rubselubs/privat-desktop (grenen «updates»). Ny versjon lastes ned, installeres stille,
   og appen starter på nytt av seg selv. Du trenger ikke laste ned zip-filer lenger.
 - Oppdateringene er signert, så appen godtar bare versjoner laget for dette prosjektet.
 - Loggen (`%APPDATA%\com.privatdesktop.app\privat-desktop.log`) viser «Oppdatering: …» hvis noe går galt.

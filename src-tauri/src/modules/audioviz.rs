@@ -99,13 +99,14 @@ impl Analyzer {
         }
         // Automatisk forsterkning: følger det høyeste nivået, slipper sakte.
         let peak = raw.iter().cloned().fold(0.0, f32::max);
-        self.gain = if peak > self.gain { peak } else { self.gain * 0.995 + peak * 0.005 };
+        self.gain = if peak > self.gain { peak } else { self.gain * 0.99 + peak * 0.01 };
         let g = self.gain.max(1e-3);
         for b in 0..BANDS {
-            let v = (raw[b] / g).clamp(0.0, 1.0).powf(0.7);
-            // Rask opp, rolig ned.
+            // Litt "gulv" trekkes fra, så stolpene spretter mer opp og ned i takt.
+            let v = (((raw[b] / g).clamp(0.0, 1.0) - 0.12) / 0.88).max(0.0).powf(1.15);
+            // Rask opp, ganske rask ned.
             let old = self.smooth[b];
-            self.smooth[b] = if v > old { old + (v - old) * 0.7 } else { old * 0.82 + v * 0.18 };
+            self.smooth[b] = if v > old { old + (v - old) * 0.85 } else { old * 0.6 + v * 0.4 };
         }
         let amp = s.iter().fold(0.0f32, |m, x| m.max(x.abs())).max(1e-4);
         let norm = 1.0 / amp.max(0.05);

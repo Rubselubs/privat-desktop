@@ -11,6 +11,7 @@ const el = {
   ytmdCodeBox: $("ytmdCodeBox"), ytmdCode: $("ytmdCode"),
 };
 
+const seek = { drag: null, hover: null, to: 0, at: 0, until: 0 };
 let state = null;           // siste status fra Rust
 let lastPoll = 0;           // når vi sist fikk status
 let volumeBusyUntil = 0;    // ikke overskriv volum-slideren mens du drar i den
@@ -88,7 +89,12 @@ function renderProgress() {
   }
   let pos = s.position;
   if (s.playing) pos += (performance.now() - lastPoll) / 1000;
-  el.progress.style.width = Math.min(100, (pos / s.duration) * 100) + "%";
+  if (seek.drag != null) pos = seek.drag * s.duration;
+  else if (seek.until > performance.now()) pos = seek.to + (s.playing ? (performance.now() - seek.at) / 1000 : 0);
+  const pct = Math.min(100, (pos / s.duration) * 100);
+  el.progress.style.width = pct + "%";
+  $("progressKnob").style.left = pct + "%";
+  if (seek.hover == null && seek.drag == null) setTimeLabel(pct / 100, s.duration, pos);
 }
 
 function setVolIcon(v) {
@@ -205,4 +211,64 @@ let panel;
     if (document.visibilityState === "visible") poll();
   }, 1000);
   setInterval(renderProgress, 250);
+})();
+
+// ---------- Dra i tidslinja for å hoppe i sangen ----------
+const fmt = (t) => {
+  t = Math.max(0, Math.round(t));
+  const m = Math.floor(t / 60), s = t % 60;
+  return m + ":" + String(s).padStart(2, "0");
+};
+function setTimeLabel(frac, dur, pos) {
+  const tl = $("progressTime");
+  tl.textContent = `${fmt(pos)} / ${fmt(dur)}`;
+  tl.style.left = Math.min(85, Math.max(15, frac * 100)) + "%";
+}
+(function () {
+  const bar = $("progressBar");
+  const frac = (e) => {
+    const r = bar.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  };
+  bar.addEventListener("pointermove", (e) => {
+    if (!state?.duration) return;
+    const f = frac(e);
+    seek.hover = f;
+    if (seek.drag != null) seek.drag = f;
+    setTimeLabel(f, state.duration, f * state.duration);
+    renderProgress();
+  });
+  bar.addEventListener("pointerleave", () => {
+    seek.hover = null;
+  });
+  bar.addEventListener("pointerdown", (e) => {
+    if (!state?.duration) return;
+    bar.setPointerCapture(e.pointerId);
+    seek.drag = frac(e);
+    bar.classList.add("dragging");
+    renderProgress();
+  });
+  const done = async (e) => {
+    if (seek.drag == null) return;
+    const to = frac(e) * state.duration;
+    seek.drag = null;
+    bar.classList.remove("dragging");
+    // Vis det nye stedet med en gang, selv om spilleren bruker litt tid.
+    seek.to = to;
+    seek.at = performance.now();
+    seek.until = performance.now() + 2500;
+    renderProgress();
+    try {
+      await invoke("music_command", { cmd: "seek", value: to });
+    } catch (err) {
+      seek.until = 0;
+      showError(String(err));
+      setTimeout(() => showError(""), 3000);
+    }
+  };
+  bar.addEventListener("pointerup", done);
+  bar.addEventListener("pointercancel", () => {
+    seek.drag = null;
+    bar.classList.remove("dragging");
+  });
 })();

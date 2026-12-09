@@ -177,7 +177,7 @@ pub async fn music_get_state(
     Ok(st)
 }
 
-/// cmd: "playPause", "next", "previous", "volume" (value 0–100)
+/// cmd: "playPause", "next", "previous", "volume" (value 0–100), "seek" (value = sekunder)
 #[tauri::command]
 pub async fn music_command(
     cmd: String,
@@ -194,6 +194,7 @@ pub async fn music_command(
                     let v = value.unwrap_or(50.0).round().clamp(0.0, 100.0) as i64;
                     client.command("setVolume", Some(serde_json::json!(v))).await
                 }
+                "seek" => client.command("seekTo", Some(serde_json::json!(value.unwrap_or(0.0).max(0.0)))).await,
                 other => client.command(other, None).await,
             }
         }
@@ -201,6 +202,7 @@ pub async fn music_command(
         Target::Smtc(Some(id)) => {
             blocking(move || match cmd.as_str() {
                 "volume" => volume::set(&id, value.unwrap_or(50.0).round().clamp(0.0, 100.0) as u8),
+                "seek" => smtc::seek(Some(&id), value.unwrap_or(0.0)),
                 other => smtc::command(Some(&id), other),
             })
             .await

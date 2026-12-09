@@ -36,12 +36,29 @@
 .title { font-size: 14px; font-weight: 600; }
 .artist { color: var(--muted); font-size: 12px; }
 .progress {
+  position: relative;
   height: 3px;
   background: var(--bg-3);
   border-radius: 2px;
   margin: 5px 0 4px;
-  overflow: hidden;
+  cursor: pointer;
 }
+/* Større område å treffe med musa enn selve streken. */
+.progress::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
+.progress:hover, .progress.dragging { height: 5px; margin: 4px 0 3px; }
+.progress-knob {
+  position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px;
+  border-radius: 50%; background: var(--text); box-shadow: 0 0 8px var(--accent);
+  opacity: 0; transition: opacity 0.15s; pointer-events: none;
+}
+.progress:hover .progress-knob, .progress.dragging .progress-knob { opacity: 1; }
+.progress-time {
+  position: absolute; bottom: 10px; transform: translateX(-50%);
+  font-size: 11px; padding: 1px 5px; background: var(--bg); border: 1px solid var(--line);
+  white-space: nowrap; opacity: 0; pointer-events: none;
+}
+.progress:hover .progress-time, .progress.dragging .progress-time { opacity: 1; }
+.progress.dragging .progress-fill { transition: none; }
 .progress-fill {
   height: 100%;
   width: 0;

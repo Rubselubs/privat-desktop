@@ -52,6 +52,7 @@
     const rand = rng(7);
     const bars = Array.from({ length: 18 }, () => ({ v: rand() * 0.2, target: rand() * 0.2 }));
     let waveLevel = 0.12;
+    const waveBands = [0.5, 0.5, 0.5];
     let waveLast = performance.now();
     const waveDt = () => {
       const n = performance.now(), d = Math.min(0.1, (n - waveLast) / 1000);
@@ -420,8 +421,8 @@
         const a = audio();
         if (a) {
           // Musikk spiller: følg lyden (raskt opp, litt roligere ned).
-          const tgt = 0.04 + a.bars[i] * 0.96;
-          b.v += (tgt - b.v) * Math.min(1, dt * (tgt > b.v ? 22 : 9));
+          const tgt = 0.03 + Math.min(1, a.bars[i] * 1.08) * 0.97;
+          b.v += (tgt - b.v) * Math.min(1, dt * (tgt > b.v ? 35 : 16));
         } else {
           // Stille: rolige, lave stolper.
           b.v += (b.target - b.v) * Math.min(1, dt * 1.5);
@@ -443,21 +444,28 @@
     function drawWave(t, x0 = W * 0.14, x1 = W * 0.6, y0 = H - 100 * u, amp = 16, label = true) {
       const a = audio();
       // Mykt nivå: bølgen blir høyere når musikken er høy, nesten flat når det er stille.
-      waveLevel += ((a ? 0.35 + a.level * 1.6 : 0.12) - waveLevel) * Math.min(1, waveDt() * 8);
+      const wdt = waveDt();
+      waveLevel += ((a ? 0.25 + a.level * 0.9 : 0.12) - waveLevel) * Math.min(1, wdt * 5);
+      // Bass, mellomtone og diskant (glattet), styrer tre rolige bølger i stedet for den rå lyden.
+      if (a) {
+        const avg = (i0, i1) => a.bars.slice(i0, i1).reduce((x, y) => x + y, 0) / (i1 - i0);
+        const k = Math.min(1, wdt * 6);
+        waveBands[0] += (avg(0, 4) - waveBands[0]) * k;
+        waveBands[1] += (avg(4, 11) - waveBands[1]) * k;
+        waveBands[2] += (avg(11, 18) - waveBands[2]) * k;
+      } else {
+        for (let i = 0; i < 3; i++) waveBands[i] += (0.5 - waveBands[i]) * Math.min(1, wdt * 2);
+      }
+      const [wb, wm, wh] = waveBands;
       ctx.beginPath();
       for (let x = x0; x <= x1; x += 4 * u) {
         const k = (x - x0) / (x1 - x0);
         const env = Math.sin(k * Math.PI);
-        let v;
-        if (a && a.wave.length) {
-          // Ekte lydbølge, glattet litt mellom punktene.
-          const p = k * (a.wave.length - 1), i = Math.floor(p), f = p - i;
-          const w0 = a.wave[i], w1 = a.wave[Math.min(i + 1, a.wave.length - 1)];
-          v = (w0 + (w1 - w0) * f) * 1.3;
-        } else {
-          v = Math.sin(k * 38 + t * 3) * 0.6 + Math.sin(k * 91 - t * 5) * 0.4;
-        }
-        const y = y0 + env * amp * 1.6 * u * waveLevel * v;
+        const v =
+          Math.sin(k * 14 + t * 2.2) * (0.25 + wb * 0.75) * 0.6 +
+          Math.sin(k * 38 - t * 3.4) * (0.2 + wm * 0.8) * 0.3 +
+          Math.sin(k * 91 + t * 5) * (0.15 + wh * 0.85) * 0.15;
+        const y = y0 + env * amp * 2.2 * u * waveLevel * v;
         x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       }
       glowStroke(1.5 * u, 0.6);

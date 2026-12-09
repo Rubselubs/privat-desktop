@@ -501,6 +501,11 @@ fn system_with_search(system: &str, search: bool) -> String {
 
 /// Tale til tekst (Groq Whisper). Returnerer teksten.
 pub async fn transcribe(audio: Vec<u8>, mime: &str) -> Result<String, String> {
+    transcribe_with(audio, mime, None).await
+}
+
+/// Som `transcribe`, men med et hint om ord som kan dukke opp (stavemåte).
+pub async fn transcribe_with(audio: Vec<u8>, mime: &str, prompt: Option<&str>) -> Result<String, String> {
     let api_key = keys::get("groq").ok_or_else(|| {
         "Tale bruker Groq. Legg inn en gratis Groq-nøkkel under ⚙ → API-nøkler.".to_string()
     })?;
@@ -514,6 +519,10 @@ pub async fn transcribe(audio: Vec<u8>, mime: &str) -> Result<String, String> {
         .text("response_format", "json")
         .text("temperature", "0")
         .part("file", part);
+    let form = match prompt {
+        Some(p) => form.text("prompt", p.to_string()),
+        None => form,
+    };
     let resp = client()
         .post(format!("{GROQ_URL}/audio/transcriptions"))
         .bearer_auth(api_key)
@@ -523,6 +532,53 @@ pub async fn transcribe(audio: Vec<u8>, mime: &str) -> Result<String, String> {
         .map_err(net_err)?;
     let v: Value = check_status(resp, "Groq (tale)").await?.json().await.map_err(|e| e.to_string())?;
     Ok(v["text"].as_str().unwrap_or("").trim().to_string())
+}
+
+/// «Jarvis»: gjør en talt kommando om til JSON (handling + mål) med en rask Groq-modell.
+pub async fn jarvis_intent(system: &str, command: &str) -> Result<Value, String> {
+    let api_key = keys::get("groq").ok_or_else(|| {
+        "Jarvis bruker Groq. Legg inn en gratis Groq-nøkkel i AI-chatten under ⚙ → API-nøkler.".to_string()
+    })?;
+    let mut last = String::new();
+    for model in ["openai/gpt-oss-20b", "openai/gpt-oss-120b"] {
+        let body = json!({
+            "model": model,
+            "messages": [
+                { "role": "system", "content": system },
+                { "role": "user", "content": command },
+            ],
+            "response_format": { "type": "json_object" },
+            "reasoning_effort": "low",
+            "temperature": 0.2,
+            "max_completion_tokens": 400,
+        });
+        let resp = client()
+            .post(format!("{GROQ_URL}/chat/completions"))
+            .bearer_auth(&api_key)
+            .timeout(Duration::from_secs(20))
+            .json(&body)
+            .send()
+            .await
+            .map_err(net_err)?;
+        let resp = match check_status(resp, "Groq").await {
+            Ok(r) => r,
+            Err(e) => {
+                last = e;
+                continue;
+            }
+        };
+        let v: Value = resp.json().await.map_err(|e| e.to_string())?;
+        let text = v["choices"][0]["message"]["content"].as_str().unwrap_or("").to_string();
+        // Plukk ut {...} selv om modellen skulle skrive noe rundt.
+        let (a, b) = (text.find('{'), text.rfind('}'));
+        if let (Some(a), Some(b)) = (a, b) {
+            if let Ok(j) = serde_json::from_str::<Value>(&text[a..=b]) {
+                return Ok(j);
+            }
+        }
+        last = "Groq ga et svar Jarvis ikke forsto".into();
+    }
+    Err(last)
 }
 
 // ---------------- Google Gemini ----------------

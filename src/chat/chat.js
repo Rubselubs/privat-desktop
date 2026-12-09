@@ -567,6 +567,8 @@ function setupSettings() {
   bind("defaultProvider", "provider");
   bind("enterSends", "enter_sends", { type: "bool" });
   bind("voiceAutosend", "voice_autosend", { type: "bool" });
+  invoke("jarvis_get").then((j) => ($("jarvisOn").checked = j.enabled)).catch(() => {});
+  $("jarvisOn").addEventListener("change", () => invoke("jarvis_set_enabled", { on: $("jarvisOn").checked }).catch(() => {}));
   bind("systemPrompt", "system_prompt");
   bind("theme", "theme", { after: applyLook });
   bind("fontSize", "font_size", {
@@ -730,6 +732,14 @@ window.__TAURI__.event.listen("voice", (e) => {
     if (mic.rec) micStop();
     else setTimeout(() => mic.rec && micStop(), 600);
   }
+});
+
+// «Jarvis, …»-spørsmål: legg det i feltet og send.
+window.__TAURI__.event.listen("chat-ask", (e) => {
+  if (!e.payload) return;
+  el.input.value = String(e.payload);
+  autoGrow();
+  send();
 });
 
 // Lenker (i svar og under «Kilder») åpnes i nettleseren din.

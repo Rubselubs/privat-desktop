@@ -304,7 +304,8 @@ function appMenu(i) {
   ]);
 }
 
-function dockMenu() {
+async function dockMenu() {
+  const jarvis = await invoke("jarvis_get").catch(() => ({ enabled: false }));
   popup([
     { id: "add", text: "Legg til app …", action: addApps },
     {
@@ -350,6 +351,12 @@ function dockMenu() {
           action: () => window.Accent.set(c),
         })),
       ],
+    },
+    {
+      id: "jarvis",
+      text: "«Jarvis»-stemmekommandoer",
+      checked: !!jarvis.enabled,
+      action: () => invoke("jarvis_set_enabled", { on: !jarvis.enabled }),
     },
     {
       id: "icons",

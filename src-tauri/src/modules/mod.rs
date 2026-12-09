@@ -2,6 +2,7 @@
 pub mod borders;
 pub mod chat;
 pub mod dock;
+pub mod jarvis;
 pub mod music;
 pub mod audioviz;
 pub mod sysmon;

@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.9.6"
+version = "0.10.0"
 description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 
@@ -29,6 +29,8 @@ base64 = "0.22"
 log = "0.4"
 
 [target.'cfg(windows)'.dependencies]
+# WinRT-lister (ordliste til talegjenkjenningen)
+windows-collections = "0.2"
 windows = { version = "0.61", features = [
   "Foundation",
   "Foundation_Collections",
@@ -67,6 +69,11 @@ windows = { version = "0.61", features = [
   "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_Shell_Common",
   "Win32_Storage_EnhancedStorage",
+  # «Jarvis»: lokal gjenkjenning av vekkeordet + Steam-mappa i registeret
+  "Media_SpeechRecognition",
+  "Globalization",
+  "Storage",
+  "Win32_System_Registry",
 ] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]

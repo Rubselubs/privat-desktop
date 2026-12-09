@@ -71,6 +71,8 @@ pub fn run() {
             passthrough::start(&handle);
             updater::start(&handle);
             modules::audioviz::start(&handle);
+            logfile::write("oppstart: Jarvis");
+            modules::jarvis::start(&handle);
             logfile::watchdog(&handle);
             logfile::write("oppstart: ferdig");
 
@@ -150,6 +152,9 @@ pub fn run() {
             modules::borders::borders_get,
             modules::borders::borders_set,
             modules::dock::dock_hide,
+            modules::jarvis::jarvis_get,
+            modules::jarvis::jarvis_set_enabled,
+            modules::jarvis::jarvis_status,
         ])
         .build(tauri::generate_context!())
         .expect("Klarte ikke å starte Privat Desktop")

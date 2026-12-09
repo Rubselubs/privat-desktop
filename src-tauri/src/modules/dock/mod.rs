@@ -463,6 +463,11 @@ pub async fn dock_launch(path: String) -> Result<(), String> {
         .map_err(|e| e.to_string())?
 }
 
+/// For «Jarvis»: start (eller hent fram) et program fra en snarvei/sti.
+pub fn launch_path(path: &str) -> Result<(), String> {
+    win::launch_or_focus(path)
+}
+
 /// Henter frem et bestemt åpent vindu (fra listen over andre åpne programmer).
 #[tauri::command]
 pub async fn dock_focus(hwnd: isize) -> bool {

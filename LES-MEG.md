@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.9.6_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.10.0_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
@@ -93,6 +93,24 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   Claude-vinduet og dokken til det som ligger under (f.eks. spillet). Panelene blir svakere så du ser det.
 - **Pause**: standard er nå bare når et spill/program er i **fullskjerm** (ikke når f.eks. Discord er maksimert),
   og bare på skjermen der programmet er.
+
+## Nytt i 0.10.0: «Jarvis»-stemmekommandoer
+
+- Si **«Jarvis»** og hva du vil, gjerne i samme slengen:
+  «Jarvis, åpne Arena Breakout», «Jarvis, jeg vil se på CaseOh», «Jarvis, neste sang»,
+  «Jarvis, søk etter patch notes for Tarkov», «Jarvis, hvor mye er klokka i Tokyo?».
+  Du kan også si «Jarvis», vente til feltet **Lytter …** dukker opp øverst på skjermen, og så si kommandoen.
+- Jarvis kan: starte **Steam-spill** (finner alle installerte spill selv), programmer i **Start-menyen** og i **dokken**,
+  åpne en **YouTube-kanal** eller et YouTube-søk, åpne **nettsider**, **Google-søk**, styre **musikken**
+  (spill/pause, neste, forrige) og sende spørsmål til **AI-chatten**.
+- **Personvern:** ordet «Jarvis» høres **lokalt** av Windows sin egen talegjenkjenning. Ingenting sendes
+  før du har sagt «Jarvis». Da sendes bare den korte kommandoen til Groq (samme gratis nøkkel som chatten).
+  Mikrofonen holdes i et kort minne på ca. 12 sekunder i RAM, aldri på disk, så kommandoen etter «Jarvis» kommer med.
+  Windows viser mikrofon-ikonet ved klokka så lenge Jarvis er på.
+- **Discord** virker som før: Windows deler mikrofonen. Bruker du headset, hører ikke Jarvis det vennene dine sier.
+- **Av/på:** ⚙ i dokken → *«Jarvis»-stemmekommandoer*, eller ⚙ i AI-chatten.
+- **Krever** engelsk talegjenkjenning i Windows (følger med de fleste PC-er). Mangler den, sier feltet fra:
+  Innstillinger → Tid og språk → Språk og område → legg til *English (United States)* med *Talegjenkjenning*.
 
 ## Nytt i 0.9.5: Jarvis-farge som følger bakgrunnen
 

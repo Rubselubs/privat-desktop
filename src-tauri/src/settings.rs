@@ -307,6 +307,8 @@ pub struct Settings {
     pub accent: String,
     /// Jarvis-fargen følger hovedfargen i bakgrunnen.
     pub accent_auto: bool,
+    /// «Jarvis»-stemmekommandoer slått av (standard: på).
+    pub jarvis_off: bool,
 }
 
 impl Settings {

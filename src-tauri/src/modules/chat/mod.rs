@@ -9,7 +9,7 @@
 
 mod history;
 mod keys;
-mod providers;
+pub mod providers;
 
 use crate::settings::SettingsState;
 use serde::{Deserialize, Serialize};

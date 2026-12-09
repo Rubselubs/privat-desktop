@@ -268,11 +268,12 @@ pub fn start(app: &AppHandle) {
                 win::show_dock(hwnd, !full);
             });
             // Skjermoppsett/oppgavelinje kan endres: plasser på nytt av og til.
+            // Oppgavelinja holdes skjult hele tiden (sjekkes hvert halve sekund, billig).
+            if h.state::<DockState>().we_hid_taskbar.load(Ordering::Relaxed) {
+                win::ensure_taskbar_hidden();
+            }
             if tick % 6 == 0 {
                 let _ = place(&h, &w);
-                if h.state::<DockState>().we_hid_taskbar.load(Ordering::Relaxed) {
-                    win::ensure_taskbar_hidden();
-                }
             }
             // Utforsker kan glemme plassen (f.eks. etter omstart): be om den igjen.
             if tick % 60 == 0 {
@@ -488,10 +489,29 @@ pub async fn dock_pin(app: AppHandle, path: String, name: String) -> bool {
     added
 }
 
-/// Viser de skjulte ikonene i systemstatusfeltet (^), f.eks. Black Desert.
+/// Viser de skjulte ikonene i systemstatusfeltet (^) ved å vise oppgavelinja et øyeblikk.
+/// Brukes bare hvis lista under ikke virker.
 #[tauri::command]
 pub async fn dock_tray() {
     let _ = tauri::async_runtime::spawn_blocking(win::tray_peek).await;
+}
+
+/// Ikonene i systemstatusfeltet (navn), så dokken kan vise dem i sin egen meny.
+#[tauri::command]
+pub async fn dock_tray_list() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(win::tray_list).await.unwrap_or_default()
+}
+
+/// Klikker på et ikon i systemstatusfeltet uten å vise oppgavelinja.
+#[tauri::command]
+pub async fn dock_tray_click(name: String) -> bool {
+    tauri::async_runtime::spawn_blocking(move || win::tray_click(&name)).await.unwrap_or(false)
+}
+
+/// Språket du skriver på nå (f.eks. "NOR").
+#[tauri::command]
+pub async fn dock_lang() -> String {
+    tauri::async_runtime::spawn_blocking(win::input_lang).await.unwrap_or_default()
 }
 
 #[tauri::command]

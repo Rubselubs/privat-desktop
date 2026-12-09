@@ -27,6 +27,15 @@ mod stub {
         false
     }
     pub fn tray_peek() {}
+    pub fn tray_list() -> Vec<String> {
+        Vec::new()
+    }
+    pub fn tray_click(_name: &str) -> bool {
+        false
+    }
+    pub fn input_lang() -> String {
+        String::new()
+    }
     pub fn tray_peek_active() -> bool {
         false
     }
@@ -553,6 +562,7 @@ mod imp {
             "search" => Some(b'S'),
             "quick" => Some(b'A'),
             "notif" => Some(b'N'),
+            "lang" => Some(b' '),
             _ => None,
         };
         let mut v = vec![key(VK_LWIN, false)];
@@ -564,6 +574,107 @@ mod imp {
         unsafe {
             SendInput(&v, std::mem::size_of::<INPUT>() as i32);
         }
+    }
+
+    // ---------- Språk (tastaturoppsett) ----------
+
+    /// Språket til vinduet du skriver i nå, f.eks. "NOR" eller "ENG".
+    pub fn input_lang() -> String {
+        use windows::Win32::Globalization::{GetLocaleInfoEx, LCIDToLocaleName};
+        use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
+        unsafe {
+            let fg = GetForegroundWindow();
+            let tid = GetWindowThreadProcessId(fg, None);
+            let hkl = GetKeyboardLayout(tid);
+            let lcid = (hkl.0 as usize & 0xFFFF) as u32;
+            let mut name = [0u16; 85];
+            if LCIDToLocaleName(lcid, Some(&mut name), 0) == 0 {
+                return String::new();
+            }
+            let mut ab = [0u16; 16];
+            // LOCALE_SABBREVLANGNAME = 3 → "NOR", "ENU" …
+            let n = GetLocaleInfoEx(PCWSTR(name.as_ptr()), 3, Some(&mut ab));
+            if n <= 1 {
+                return String::new();
+            }
+            let s = String::from_utf16_lossy(&ab[..(n - 1) as usize]).to_uppercase();
+            // "ENU"/"ENG" → "ENG", "NOR"/"NON" → "NOR"
+            match &s[..s.len().min(2)] {
+                "EN" => "ENG".into(),
+                "NO" => "NOR".into(),
+                _ => s,
+            }
+        }
+    }
+
+    // ---------- Systemstatusfeltet (tray) uten oppgavelinja ----------
+    // Windows har ikke noe vanlig API for å lese andres tray-ikoner. Vi bruker
+    // UI Automation (samme som skjermlesere) til å finne knappene i feltet og
+    // "trykke" på dem, uten å vise oppgavelinja.
+
+    fn tray_buttons() -> Vec<(String, windows::Win32::UI::Accessibility::IUIAutomationElement)> {
+        use windows::Win32::System::Variant::VARIANT;
+        use windows::Win32::UI::Accessibility::*;
+        let mut out = Vec::new();
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let Ok(ua) = CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER) else {
+                return out;
+            };
+            let id = VARIANT::from(windows::core::BSTR::from("NotifyItemIcon"));
+            let cls = VARIANT::from(windows::core::BSTR::from("SystemTray.NormalButton"));
+            let (Ok(c1), Ok(c2)) = (
+                ua.CreatePropertyCondition(UIA_AutomationIdPropertyId, &id),
+                ua.CreatePropertyCondition(UIA_ClassNamePropertyId, &cls),
+            ) else {
+                return out;
+            };
+            let Ok(cond) = ua.CreateOrCondition(&c1, &c2) else { return out };
+            let mut roots: Vec<HWND> = Vec::new();
+            if let Ok(t) = FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) {
+                roots.push(t);
+            }
+            for cls in [w!("TopLevelWindowForOverflowXamlIsland"), w!("NotifyIconOverflowWindow")] {
+                if let Ok(h) = FindWindowW(cls, PCWSTR::null()) {
+                    roots.push(h);
+                }
+            }
+            let mut seen = HashSet::new();
+            for r in roots {
+                let Ok(root) = ua.ElementFromHandle(r) else { continue };
+                let Ok(arr) = root.FindAll(TreeScope_Descendants, &cond) else { continue };
+                for i in 0..arr.Length().unwrap_or(0) {
+                    let Ok(e) = arr.GetElement(i) else { continue };
+                    let name = e.CurrentName().map(|b| b.to_string()).unwrap_or_default();
+                    let name = name.trim().to_string();
+                    if name.is_empty() || !seen.insert(name.clone()) {
+                        continue;
+                    }
+                    out.push((name, e));
+                }
+            }
+        }
+        out
+    }
+
+    /// Navnene på ikonene i systemstatusfeltet (det samme som står når du holder musa over).
+    pub fn tray_list() -> Vec<String> {
+        tray_buttons().into_iter().map(|(n, _)| n).collect()
+    }
+
+    /// "Klikker" på et tray-ikon (som et vanlig venstreklikk).
+    pub fn tray_click(name: &str) -> bool {
+        use windows::Win32::UI::Accessibility::*;
+        for (n, e) in tray_buttons() {
+            if n == name {
+                unsafe {
+                    if let Ok(p) = e.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId) {
+                        return p.Invoke().is_ok();
+                    }
+                }
+            }
+        }
+        false
     }
 
     // ---------- Skjul oppgavelinja helt ----------

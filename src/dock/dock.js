@@ -456,4 +456,37 @@ listen("ctrl-through", (e) => document.documentElement.classList.toggle("ctrl-th
 load();
 
 // ^ = skjulte ikoner i systemstatusfeltet (programmer som er minimert dit).
-$("btnTray").addEventListener("click", () => invoke("dock_tray").catch(() => {}));
+// Henter ikonene fra Windows sitt systemstatusfelt og viser dem i en egen meny,
+// så oppgavelinja kan være helt borte. Klikk = som et vanlig klikk på ikonet.
+$("btnTray").addEventListener("click", async () => {
+  let names = [];
+  try {
+    names = await invoke("dock_tray_list");
+  } catch {}
+  const items = names.map((n, i) => ({
+    id: "tray-" + i,
+    text: n.length > 60 ? n.slice(0, 58) + "…" : n,
+    action: async () => {
+      const ok = await invoke("dock_tray_click", { name: n }).catch(() => false);
+      if (!ok) invoke("dock_tray").catch(() => {});
+    },
+  }));
+  if (!items.length) items.push({ id: "tray-none", text: "Fant ingen ikoner her", enabled: false });
+  items.push({ item: "Separator" });
+  items.push({ id: "tray-peek", text: "Vis Windows sitt felt (høyreklikk på ikoner)", action: () => invoke("dock_tray").catch(() => {}) });
+  popup(items);
+});
+
+// ---------- Språk ----------
+async function checkLang() {
+  try {
+    const l = await invoke("dock_lang");
+    if (l) $("btnLang").textContent = l;
+  } catch {}
+}
+$("btnLang").addEventListener("click", async () => {
+  await invoke("dock_keys", { combo: "lang" });
+  setTimeout(checkLang, 400);
+});
+setInterval(checkLang, 1500);
+checkLang();

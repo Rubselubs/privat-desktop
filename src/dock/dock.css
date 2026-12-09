@@ -111,6 +111,17 @@ html, body { background: transparent; overflow: hidden; }
 .clock span { font-size: 11px; color: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 91%); }
 .clock:hover b { color: hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 96%); }
 
+.lang {
+  border: 0;
+  background: transparent;
+  color: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 91%);
+  font: 600 11.5px var(--font);
+  letter-spacing: 0.08em;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.lang:hover { color: #fff; }
+
 /* ---------- Én app ---------- */
 .app {
   --s: 1;

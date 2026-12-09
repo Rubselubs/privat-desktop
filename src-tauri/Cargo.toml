@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.9.1"
+version = "0.9.2"
 description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 
@@ -56,6 +56,11 @@ windows = { version = "0.61", features = [
   "Win32_System_LibraryLoader",
   # Systemmåler (RAM)
   "Win32_System_SystemInformation",
+  # Systemstatusfeltet i dokken (UI Automation) og språk
+  "Win32_UI_Accessibility",
+  "Win32_System_Ole",
+  "Win32_Globalization",
+  "Win32_UI_TextServices",
   # Hold Ctrl = klikk gjennom panelene
   "Win32_UI_Input_KeyboardAndMouse",
   # Gruppering av vinduer som oppgavelinja (AppUserModelID)

@@ -29,16 +29,45 @@
     return [f(h + 1 / 3), f(h), f(h - 1 / 3)].map((x) => Math.round(x * 255));
   }
 
-  function apply(hex) {
-    if (!/^#[0-9a-fA-F]{6}$/.test(hex || "")) hex = "#ff3347";
-    const c = hexToHsl(hex);
-    A.hex = hex.toLowerCase();
-    A.h = c.h;
-    // Grå/hvit valgt: lite metning. Ellers full metning (lysheten beholdes per element).
-    A.s = Math.min(1, c.s < 0.25 ? c.s : 1);
+  A.ver = 0;
+  function setVars() {
     const st = document.documentElement.style;
     st.setProperty("--jh", A.h.toFixed(1) + "deg");
     st.setProperty("--js", A.s.toFixed(2));
+    A.ver++;
+  }
+  function target(hex) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(hex || "")) hex = "#ff3347";
+    const c = hexToHsl(hex);
+    // Grå/hvit valgt: lite metning. Ellers full metning (lysheten beholdes per element).
+    return { hex: hex.toLowerCase(), h: c.h, s: Math.min(1, c.s < 0.25 ? c.s : 1) };
+  }
+  function apply(hex) {
+    const t = target(hex);
+    A.hex = t.hex;
+    A.h = t.h;
+    A.s = t.s;
+    setVars();
+  }
+  // Myk overgang til ny farge (korteste vei rundt fargehjulet).
+  let anim = 0;
+  function animateTo(hex, ms = 1800) {
+    const t = target(hex);
+    const h0 = A.h, s0 = A.s;
+    const dh = ((t.h - h0 + 540) % 360) - 180;
+    const t0 = performance.now();
+    A.hex = t.hex;
+    cancelAnimationFrame(anim);
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms);
+      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      A.h = (h0 + dh * e + 360) % 360;
+      A.s = s0 + (t.s - s0) * e;
+      setVars();
+      if (k < 1) anim = requestAnimationFrame(step);
+      else window.dispatchEvent(new CustomEvent("accent-done", { detail: A.hex }));
+    };
+    anim = requestAnimationFrame(step);
   }
 
   /** Gjør om en rød farge (r, g, b) til samme farge i valgt Jarvis-farge. Gir "r, g, b". */
@@ -53,14 +82,23 @@
     ? T.core.invoke("accent_get").then(apply).catch(() => {})
     : Promise.resolve();
   A.set = (hex) => {
-    apply(hex);
+    A.auto = false;
+    animateTo(hex, 600);
     return T?.core.invoke("accent_set", { color: hex });
   };
+  A.auto = false;
+  T?.core.invoke("accent_auto_get").then((v) => (A.auto = !!v)).catch(() => {});
+  A.setAuto = (on) => {
+    A.auto = on;
+    return T?.core.invoke("accent_auto_set", { on });
+  };
   T?.event?.listen("accent-changed", (e) => {
-    const changed = e.payload !== A.hex;
-    apply(e.payload);
-    if (changed) window.dispatchEvent(new CustomEvent("accent", { detail: A.hex }));
+    if (e.payload !== A.hex) {
+      animateTo(e.payload);
+      window.dispatchEvent(new CustomEvent("accent", { detail: e.payload }));
+    }
   });
+  T?.event?.listen("accent-auto", (e) => (A.auto = !!e.payload));
 
   A.PRESETS = [
     ["Rød", "#ff3347"], ["Oransje", "#ff8a1f"], ["Gull", "#ffc61a"], ["Grønn", "#2bff88"],

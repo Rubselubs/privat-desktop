@@ -305,6 +305,8 @@ pub struct Settings {
     pub autostart_initialized: bool,
     /// Jarvis-fargen, f.eks. "#ff3347" (tom = standard rød).
     pub accent: String,
+    /// Jarvis-fargen følger hovedfargen i bakgrunnen.
+    pub accent_auto: bool,
 }
 
 impl Settings {

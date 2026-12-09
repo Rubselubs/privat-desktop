@@ -93,6 +93,7 @@ const Panel = {
           <input type="range" min="0" max="100" step="5" data-k="auto_hide_opacity"><span class="val" data-v="auto_hide_opacity"></span></div>
         <h3>Jarvis-farge</h3>
         <div class="accent-row" data-accent></div>
+        <div class="row"><label>Følg bakgrunnen (bytter farge mykt)</label><input type="checkbox" data-accent-auto></div>
         <p class="hint">Gjelder hele appen: dokken, panelene, bakgrunnen og vinduskantene.</p>
         <h3>Oppstart</h3>
         <div class="row"><label>Start når Windows starter</label><input type="checkbox" data-autostart></div>
@@ -123,10 +124,13 @@ const Panel = {
       }
       const acc = box.querySelector("[data-accent]");
       if (acc && window.Accent) {
+        const autoBox = box.querySelector("[data-accent-auto]");
         const mark = () => {
-          for (const b of acc.querySelectorAll("button")) b.classList.toggle("on", b.dataset.c === Accent.hex);
+          for (const b of acc.querySelectorAll("button")) b.classList.toggle("on", !Accent.auto && b.dataset.c === Accent.hex);
           pick.value = Accent.hex;
+          autoBox.checked = !!Accent.auto;
         };
+        autoBox.addEventListener("change", async () => { await Accent.setAuto(autoBox.checked); mark(); });
         for (const [name, c] of Accent.PRESETS) {
           const b = document.createElement("button");
           b.className = "swatch";

@@ -19,7 +19,8 @@
   const S = (c) => {
     const A = window.Accent;
     if (!A) return c;
-    const k = A.hex + c;
+    const k = Math.round(A.h) + "/" + A.s.toFixed(2) + c;
+    if (cache.size > 4000) cache.clear();
     if (!cache.has(k)) cache.set(k, A.shift(...c.split(",").map(Number)));
     return cache.get(k);
   };
@@ -571,7 +572,15 @@
       }
     }
 
+    let colorVer = -1, colorAt = 0;
     function frame(now, dt) {
+      // Jarvis-fargen endret seg (f.eks. myk overgang): tegn det faste laget på nytt av og til.
+      const A = window.Accent;
+      if (A && A.ver !== colorVer && (performance.now() - colorAt > 120 || !dt)) {
+        colorVer = A.ver;
+        colorAt = performance.now();
+        if (W && H) buildStatic();
+      }
       ctx.drawImage(staticLayer, 0, 0);
       if (box) {
         frameMode(now, t, dt);

@@ -47,10 +47,58 @@ pub async fn accent_set(app: AppHandle, color: String) -> Result<(), String> {
         return Err("Ugyldig farge".into());
     }
     let color = color.to_ascii_lowercase();
-    app.state::<SettingsState>().update(|s| s.accent = color.clone());
+    let was_auto = app.state::<SettingsState>().get().accent_auto;
+    app.state::<SettingsState>().update(|s| {
+        s.accent = color.clone();
+        s.accent_auto = false;
+    });
+    if was_auto {
+        let _ = tauri::Emitter::emit(&app, "accent-auto", false);
+    }
     set_accent(&app, &color);
     let _ = tauri::Emitter::emit(&app, "accent-changed", color);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn accent_auto_get(app: AppHandle) -> bool {
+    app.state::<SettingsState>().get().accent_auto
+}
+
+#[tauri::command]
+pub async fn accent_auto_set(app: AppHandle, on: bool) {
+    app.state::<SettingsState>().update(|s| s.accent_auto = on);
+    let _ = tauri::Emitter::emit(&app, "accent-auto", on);
+}
+
+fn hue(hex: &str) -> f32 {
+    let v = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0);
+    let (r, g, b) = (((v >> 16) & 255) as f32, ((v >> 8) & 255) as f32, (v & 255) as f32);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    if max == min {
+        return 0.0;
+    }
+    let c = max - min;
+    let h = if max == r { ((g - b) / c).rem_euclid(6.0) } else if max == g { (b - r) / c + 2.0 } else { (r - g) / c + 4.0 };
+    h * 60.0
+}
+
+/// Bakgrunnsvinduet melder hovedfargen i bakgrunnen ("Følg bakgrunnen").
+#[tauri::command]
+pub async fn accent_auto_report(app: AppHandle, color: String) {
+    let s = app.state::<SettingsState>().get();
+    if !s.accent_auto || color.len() != 7 || !color.starts_with('#') || u32::from_str_radix(&color[1..], 16).is_err() {
+        return;
+    }
+    // Små endringer (video som skifter litt) ignoreres, så fargen ikke vandrer hele tiden.
+    let d = (hue(&color) - hue(&s.accent)).rem_euclid(360.0);
+    if !s.accent.is_empty() && d.min(360.0 - d) < 12.0 {
+        return;
+    }
+    let color = color.to_ascii_lowercase();
+    app.state::<SettingsState>().update(|x| x.accent = color.clone());
+    set_accent(&app, &color);
+    let _ = tauri::Emitter::emit(&app, "accent-changed", color);
 }
 
 pub fn start(app: &AppHandle) {

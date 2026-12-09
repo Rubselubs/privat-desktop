@@ -488,6 +488,3 @@ $("search").addEventListener("input", (e) => {
   listen("wallpaper-changed", () => loadStatus());
   listen("wallpaper-library-changed", () => loadLibrary(false));
 })();
-
-// Jarvis-fargen byttet: tegn forhåndsvisningene på nytt.
-window.addEventListener("accent", () => location.reload());

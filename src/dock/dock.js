@@ -335,12 +335,21 @@ function dockMenu() {
     {
       id: "accent",
       text: "Jarvis-farge",
-      items: (window.Accent?.PRESETS || []).map(([name, c]) => ({
-        id: "acc-" + c,
-        text: name,
-        checked: window.Accent.hex === c,
-        action: () => window.Accent.set(c),
-      })),
+      items: [
+        {
+          id: "acc-auto",
+          text: "Følg bakgrunnen",
+          checked: !!window.Accent?.auto,
+          action: () => window.Accent.setAuto(!window.Accent.auto),
+        },
+        { item: "Separator" },
+        ...(window.Accent?.PRESETS || []).map(([name, c]) => ({
+          id: "acc-" + c,
+          text: name,
+          checked: !window.Accent.auto && window.Accent.hex === c,
+          action: () => window.Accent.set(c),
+        })),
+      ],
     },
     {
       id: "icons",

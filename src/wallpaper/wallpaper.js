@@ -121,6 +121,7 @@ function applyMediaProps(L) {
 function startVideo(L) {
   if (L.video || L.dead) return;
   const v = document.createElement("video");
+  v.crossOrigin = "anonymous";
   v.muted = true;
   v.loop = true;
   v.playsInline = true;
@@ -157,6 +158,7 @@ function freezeVideo(L) {
   if (L.canvas) return;
   // Ingen stillbilde ennå (animasjon av fra start): hent første bilde.
   const v = document.createElement("video");
+  v.crossOrigin = "anonymous";
   v.muted = true;
   v.preload = "auto";
   v.src = L.url;
@@ -178,6 +180,7 @@ function showImg(L) {
   if (L.img) return;
   removeCanvas(L);
   const img = new Image();
+  img.crossOrigin = "anonymous";
   img.decoding = "async";
   img.addEventListener("load", () => L.markReady());
   img.addEventListener("error", () => {
@@ -333,4 +336,71 @@ listen("audio-viz", (e) => {
 });
 // Vent på Jarvis-fargen før første bilde; tegn alt på nytt når fargen byttes.
 (window.Accent?.ready || Promise.resolve()).then(refresh);
-window.addEventListener("accent", () => location.reload());
+// Ny Jarvis-farge: scenene farger seg selv om; tegn stoppede scener på nytt etterpå.
+window.addEventListener("accent-done", () => {
+  try { cur?.scene?.drawOnce(); } catch {}
+  try { frameScene?.drawOnce(); } catch {}
+});
+
+// ---------- «Følg bakgrunnen»: finn hovedfargen i bakgrunnen ----------
+// Bare skjerm 1 gjør dette. Tegner bakgrunnen i liten størrelse og finner den
+// fargetonen som dekker mest (grå/svart/hvit telles ikke).
+const sampleCanvas = document.createElement("canvas");
+sampleCanvas.width = 64;
+sampleCanvas.height = 36;
+function dominantColor() {
+  const L = cur;
+  if (!L || L.item.kind === "builtin") return null;
+  const src = L.video && L.video.readyState >= 2 ? L.video : L.img && L.img.complete && L.img.naturalWidth ? L.img : L.canvas;
+  if (!src) return null;
+  const g = sampleCanvas.getContext("2d", { willReadFrequently: true });
+  let d;
+  try {
+    g.drawImage(src, 0, 0, 64, 36);
+    d = g.getImageData(0, 0, 64, 36).data;
+  } catch {
+    return null;
+  }
+  const B = 36, w = new Float32Array(B), sx = new Float32Array(B), sy = new Float32Array(B);
+  let total = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
+    const max = Math.max(r, gg, b), min = Math.min(r, gg, b), c = max - min;
+    if (max < 0.18 || c < 0.12) continue;
+    const sat = c / max;
+    let h = max === r ? ((gg - b) / c) % 6 : max === gg ? (b - r) / c + 2 : (r - gg) / c + 4;
+    h = (h * 60 + 360) % 360;
+    const wt = sat * sat * max;
+    const k = Math.floor(h / 10) % B;
+    w[k] += wt;
+    sx[k] += Math.cos((h * Math.PI) / 180) * wt;
+    sy[k] += Math.sin((h * Math.PI) / 180) * wt;
+    total += wt;
+  }
+  if (total < 1.5) return null; // nesten bare grått: behold fargen du har
+  let best = 0, bestW = -1;
+  for (let k = 0; k < B; k++) {
+    const s3 = w[(k + B - 1) % B] + w[k] + w[(k + 1) % B];
+    if (s3 > bestW) { bestW = s3; best = k; }
+  }
+  let x = 0, y = 0;
+  for (const k of [(best + B - 1) % B, best, (best + 1) % B]) { x += sx[k]; y += sy[k]; }
+  const hue = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  // Full metning, samme lyshet som standard-rødt.
+  const f = (n) => {
+    const k = (n + hue / 30) % 12, a = 1 * Math.min(0.6, 0.4);
+    return Math.round(255 * (0.6 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return "#" + [f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+if (isFirstMonitor) {
+  let lastSent = "";
+  setInterval(() => {
+    if (!window.Accent?.auto || document.hidden) return;
+    const hex = dominantColor();
+    if (hex && hex !== lastSent) {
+      lastSent = hex;
+      invoke("accent_auto_report", { color: hex }).catch(() => {});
+    }
+  }, 4000);
+}

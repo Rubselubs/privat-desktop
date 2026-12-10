@@ -9,8 +9,8 @@
   const { invoke, convertFileSrc } = window.__TAURI__.core;
   const { listen } = window.__TAURI__.event;
   const $ = (id) => document.getElementById(id);
-  const FX = window.LiveScene.EFFECTS; // water, fall, drift, sway, glow
-  const FX_COLOR = { water: "#38bdf8", fall: "#a78bfa", drift: "#e5e7eb", sway: "#4ade80", glow: "#fbbf24" };
+  const FX = window.LiveScene.EFFECTS; // water, fall, drift, sway, glow, energy
+  const FX_COLOR = { water: "#38bdf8", fall: "#a78bfa", drift: "#e5e7eb", sway: "#4ade80", glow: "#fbbf24", energy: "#60a5fa" };
   const MASK_W = 1024;
 
   const st = {

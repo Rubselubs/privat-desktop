@@ -14,7 +14,7 @@
 //! første gang) henger hele appen på Windows. Det var feilen i 0.4.0.
 
 mod tray;
-mod win;
+pub(crate) mod win;
 
 use crate::panels;
 use crate::settings::{DockApp, SettingsState};
@@ -824,7 +824,15 @@ pub async fn dock_icon(app: AppHandle, path: String) -> Option<Icon> {
         return i.clone();
     }
     let p = path.clone();
-    let icon = tauri::async_runtime::spawn_blocking(move || win::icon_rgba(&p))
+    let icon = tauri::async_runtime::spawn_blocking(move || {
+        win::icon_rgba(&p).or_else(|| {
+            let r = win::icon_source(&p).iter().find_map(|alt| win::icon_rgba(alt));
+            if r.is_none() {
+                crate::logfile::write(&format!("ikon: fant ikke ikon for {p}"));
+            }
+            r
+        })
+    })
         .await
         .ok()
         .flatten()
@@ -832,7 +840,10 @@ pub async fn dock_icon(app: AppHandle, path: String) -> Option<Icon> {
             use base64::Engine;
             Icon { w, h, rgba: base64::engine::general_purpose::STANDARD.encode(px) }
         });
-    app.state::<DockState>().icons.lock().unwrap().insert(path, icon.clone());
+    // Husk bare treff, så et ikon som ikke fantes ved oppstart kan dukke opp senere.
+    if icon.is_some() {
+        app.state::<DockState>().icons.lock().unwrap().insert(path, icon.clone());
+    }
     icon
 }
 

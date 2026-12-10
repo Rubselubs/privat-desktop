@@ -137,7 +137,10 @@ fn browser_apps() -> Vec<DockApp> {
 }
 
 fn exists(path: &str) -> bool {
-    path.to_ascii_lowercase().starts_with("shell:") || std::path::Path::new(path).exists()
+    if path.to_ascii_lowercase().starts_with("shell:") {
+        return crate::modules::dock::win::shell_item_ok(path);
+    }
+    std::path::Path::new(path).exists()
 }
 
 /// Etter ny Windows/ny bruker: snarveiene i innstillingene kan peke til gamle stier.
@@ -178,7 +181,8 @@ pub fn repair(app: &AppHandle) {
     app.state::<SettingsState>().update(|x| {
         for a in x.bubble.apps.iter_mut().chain(x.dock.apps.iter_mut()) {
             if !exists(&a.path) {
-                if let Some(p) = find_again(&a.path, &a.name, &menu) {
+                let alt = || crate::modules::dock::win::icon_source(&a.path).into_iter().find(|p| exists(p));
+                if let Some(p) = find_again(&a.path, &a.name, &menu).or_else(alt) {
                     a.path = p;
                     fixed += 1;
                 }

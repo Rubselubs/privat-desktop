@@ -4,11 +4,11 @@
 // Scene-format (lagres som <bilde>.live.json ved siden av bildet):
 //   { v: 1, strength: 0..2, camera: bool,
 //     particles: "none"|"dust"|"snow"|"embers"|"rain"|"petals", eller flere med + (f.eks. "petals+rain"),
-//     masks: { water, fall, drift, sway, glow }   // PNG data-URL-er (gjennomsiktig = står stille)
+//     masks: { water, fall, drift, sway, glow, energy }  (energy = lysstriper som flyter og gnistrer)   // PNG data-URL-er (gjennomsiktig = står stille)
 //   }
 
 (function () {
-  const EFFECTS = ["water", "fall", "drift", "sway", "glow"];
+  const EFFECTS = ["water", "fall", "drift", "sway", "glow", "energy"];
 
   const VS = `
 attribute vec2 p;
@@ -18,7 +18,7 @@ void main() { vUv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p
   const FS = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D uImg, uWater, uFall, uDrift, uSway, uGlow;
+uniform sampler2D uImg, uWater, uFall, uDrift, uSway, uGlow, uEnergy;
 uniform float uT, uStr, uCam;
 uniform vec2 uScale;     // tilpasning (cover/contain)
 uniform float uOutside;  // 1 = utenfor bildet (contain) blir svart
@@ -58,6 +58,7 @@ void main() {
   float md = texture2D(uDrift, uv).a;
   float ms = texture2D(uSway, uv).a;
   float mg = texture2D(uGlow, uv).a;
+  float me = texture2D(uEnergy, uv).a;
 
   vec2 off = vec2(0.0);
   // Vann: små bølger og krusninger.
@@ -67,6 +68,9 @@ void main() {
   // Vind: gress, trær, hår og tøy svaier.
   float gust = 0.65 + 0.35 * sin(uT * 0.37 + uv.x * 2.0);
   off += ms * s * gust * vec2(0.0045 * sin(uT * 1.4 + uv.x * 4.0 + uv.y * 3.0), 0.0016 * sin(uT * 1.1 + uv.x * 5.0));
+
+  // Energi: striper som skjelver litt.
+  off += me * s * 0.0011 * vec2(sin(uv.y * 70.0 + uT * 4.3), cos(uv.x * 63.0 + uT * 3.7));
 
   vec2 duv = clamp(uv + off, 0.0, 1.0);
   vec3 col = texture2D(uImg, duv).rgb;
@@ -81,6 +85,15 @@ void main() {
   float pulse = 0.16 + 0.16 * sin(uT * 1.8 + uv.x * 3.0 + uv.y * 2.0) + 0.06 * sin(uT * 11.0 + uv.y * 23.0) * noise(uv * 30.0 + uT);
   col *= 1.0 + mg * s * pulse;
   col += mg * s * pulse * 0.08;
+
+  // Energi: lyse bølger som kryper langs stripene + gnister.
+  if (me > 0.003) {
+    float f1 = noise(uv * vec2(38.0, 52.0) + vec2(-uT * 1.6, uT * 0.5));
+    float f2 = noise(uv * 120.0 + vec2(uT * 2.4, -uT * 1.9));
+    float e = pow(f1, 3.0) * 1.6 + pow(f2, 4.0) * 0.9 + 0.12 * sin(uT * 2.6 + uv.x * 9.0);
+    vec3 tint = vec3(0.55, 0.8, 1.0);
+    col += me * s * e * tint * 0.55;
+  }
 
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -215,9 +228,9 @@ void main() {
       const loc = gl.getAttribLocation(pr, "p");
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      for (const u of ["uT", "uStr", "uCam", "uScale", "uOutside", "uImg", "uWater", "uFall", "uDrift", "uSway", "uGlow"])
+      for (const u of ["uT", "uStr", "uCam", "uScale", "uOutside", "uImg", "uWater", "uFall", "uDrift", "uSway", "uGlow", "uEnergy"])
         S.uni[u] = gl.getUniformLocation(pr, u);
-      ["uImg", "uWater", "uFall", "uDrift", "uSway", "uGlow"].forEach((u, i) => gl.uniform1i(S.uni[u], i));
+      ["uImg", "uWater", "uFall", "uDrift", "uSway", "uGlow", "uEnergy"].forEach((u, i) => gl.uniform1i(S.uni[u], i));
       for (const e of EFFECTS) S.tex[e] = makeTex(null);
     }
 

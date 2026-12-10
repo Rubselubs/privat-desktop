@@ -150,6 +150,20 @@ pub fn show_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
 pub fn hide_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
     if let Some(win) = app.get_webview_window(label) {
         win.hide()?;
+        // Skjulte paneler bruker minne (Claude-panelet en hel nettleser). Har det vært
+        // skjult i 5 minutter, lukkes det helt; neste gang lages det på nytt.
+        // (Chatten beholdes: Jarvis sender spørsmål dit.)
+        if ["music", "sysmon", "wallpapers", "claude"].contains(&label) {
+            let (a, l) = (app.clone(), label.to_string());
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(300));
+                if let Some(w) = a.get_webview_window(&l) {
+                    if !w.is_visible().unwrap_or(true) {
+                        let _ = w.destroy();
+                    }
+                }
+            });
+        }
     }
     let state = app.state::<SettingsState>();
     state.update(|s| s.panels.entry(label.to_string()).or_default().visible = false);
@@ -206,6 +220,8 @@ fn create_panel(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
 
     let mut builder = WebviewWindowBuilder::new(app, d.label, WebviewUrl::App(d.url.into()))
         .title(d.title)
+        .data_directory(crate::shared_webview::dir(app))
+        .additional_browser_args(crate::shared_webview::ARGS)
         // Vanlig vindu uten Windows-ramme: vi tegner vår egen topplinje.
         .decorations(false)
         // Gjennomsiktig bakgrunn, slik at opacity-innstillingen virker.

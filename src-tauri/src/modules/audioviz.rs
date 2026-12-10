@@ -128,6 +128,10 @@ mod imp {
 
     fn emit(app: &AppHandle, f: &Frame) {
         // Tauri sender bare til vinduer som lytter (bakgrunnsvinduene).
+        // Ingen vits i å sende 30 ganger i sekundet når bakgrunnen står stille.
+        if crate::modules::wallpaper::all_paused(app) && f.level > 0.0 {
+            return;
+        }
         let _ = app.emit("audio-viz", f);
     }
 

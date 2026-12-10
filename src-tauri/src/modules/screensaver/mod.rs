@@ -22,7 +22,6 @@ mod win;
 use crate::modules::wallpaper::library::Item;
 use crate::settings::SettingsState;
 use serde::Serialize;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -217,11 +216,6 @@ fn create_window(
         return Ok(());
     }
     // Samme WebView2-oppsett (mappe + flagg) som bakgrunnen, så de deler nettleserprosess.
-    let data_dir = app
-        .path()
-        .app_local_data_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
-        .join("wallpaper-webview");
     let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("screensaver/screensaver.html".into()))
         .title("Privat Desktop – skjermsparer")
         .decorations(false)
@@ -234,11 +228,8 @@ fn create_window(
         .inner_size(m.width as f64, m.height as f64)
         .background_color(tauri::window::Color(0, 0, 0, 255))
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
-        .data_directory(data_dir)
-        .additional_browser_args(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
-             --autoplay-policy=no-user-gesture-required",
-        )
+        .data_directory(crate::shared_webview::dir(app))
+        .additional_browser_args(crate::shared_webview::ARGS)
         .build()?;
     #[cfg(windows)]
     {

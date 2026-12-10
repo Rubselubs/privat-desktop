@@ -298,6 +298,8 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
     };
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("dock/dock.html".into()))
         .title("Privat Desktop – apper")
+        .data_directory(crate::shared_webview::dir(app))
+        .additional_browser_args(crate::shared_webview::ARGS)
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -762,6 +764,8 @@ pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), Stri
         None => {
             let w = WebviewWindowBuilder::new(&app, TRAY, WebviewUrl::App("dock/tray.html".into()))
                 .title("Systemstatusfelt")
+                .data_directory(crate::shared_webview::dir(&app))
+                .additional_browser_args(crate::shared_webview::ARGS)
                 .decorations(false)
                 .transparent(true)
                 .shadow(false)

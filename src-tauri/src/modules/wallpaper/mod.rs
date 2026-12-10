@@ -27,6 +27,17 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, Windo
 /// Hendelse som sendes til alle vinduer når noe endres (bakgrunn, pause, innstillinger).
 pub const EVT_CHANGED: &str = "wallpaper-changed";
 /// Hendelse når biblioteket har fått nye/fjernede filer.
+/// Står alle bakgrunnene stille (spill i fullskjerm, pause …)? Da trengs ikke lyddata.
+pub fn all_paused(app: &AppHandle) -> bool {
+    match app.try_state::<WallpaperState>() {
+        Some(st) => {
+            let rt = st.rt.lock().unwrap();
+            rt.attached.is_empty() || rt.manual_pause || (!rt.paused.is_empty() && rt.paused.iter().all(|p| p.is_some()))
+        }
+        None => true,
+    }
+}
+
 pub const EVT_LIBRARY: &str = "wallpaper-library-changed";
 
 #[derive(Default)]
@@ -276,11 +287,6 @@ fn ensure_windows(app: &AppHandle) {
 fn create_window(app: &AppHandle, i: usize, m: &Monitor) -> tauri::Result<()> {
     // Eget WebView2-oppsett for bakgrunnen, så vi kan slå av at Edge/WebView2
     // stopper videoen fordi den tror vinduet er skjult bak noe.
-    let data_dir = app
-        .path()
-        .app_local_data_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
-        .join("wallpaper-webview");
     let win = WebviewWindowBuilder::new(app, label(i), WebviewUrl::App("wallpaper/wallpaper.html".into()))
         .title("Privat Desktop – bakgrunn")
         .decorations(false)
@@ -292,11 +298,8 @@ fn create_window(app: &AppHandle, i: usize, m: &Monitor) -> tauri::Result<()> {
         .inner_size(m.width as f64, m.height as f64)
         .background_color(tauri::window::Color(0, 0, 0, 255))
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
-        .data_directory(data_dir)
-        .additional_browser_args(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
-             --autoplay-policy=no-user-gesture-required",
-        )
+        .data_directory(crate::shared_webview::dir(app))
+        .additional_browser_args(crate::shared_webview::ARGS)
         .build()?;
 
     let w = win.clone();

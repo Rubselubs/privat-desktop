@@ -244,6 +244,8 @@ fn ensure_window(app: &AppHandle) -> tauri::Result<()> {
     }
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("voice/voice.html".into()))
         .title("Jarvis")
+        .data_directory(crate::shared_webview::dir(app))
+        .additional_browser_args(crate::shared_webview::ARGS)
         .decorations(false)
         .transparent(true)
         .shadow(false)

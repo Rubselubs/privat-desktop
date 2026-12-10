@@ -12,6 +12,7 @@
 mod logfile;
 mod modules;
 mod panels;
+mod shared_webview;
 mod passthrough;
 mod settings;
 mod tray;

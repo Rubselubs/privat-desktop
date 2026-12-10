@@ -78,18 +78,9 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         .inner_size(W, H)
         // Boblen ligger under alle vinduer. Da kan WebView2 tro at den er dekket til og
         // slutte å tegne/svare (ikonene blir grå og kan ikke klikkes). Slå av den sjekken,
-        // Egen mappe: deling med bakgrunnsvinduene kunne krasje oppstarten (0.13.2).
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
-        .data_directory(
-            app.path()
-                .app_local_data_dir()
-                .unwrap_or_else(|_| PathBuf::from("."))
-                .join("bubble-webview"),
-        )
-        .additional_browser_args(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
-             --autoplay-policy=no-user-gesture-required",
-        )
+        .data_directory(crate::shared_webview::dir(app))
+        .additional_browser_args(crate::shared_webview::ARGS)
         .build()?;
     if let Some(m) = app.primary_monitor()?.or(win.current_monitor()?) {
         let scale = m.scale_factor();

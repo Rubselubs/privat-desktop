@@ -16,4 +16,7 @@ Vil du heller bruke BetterDiscord: installer det fra betterdiscord.app, og kjør
 
 Temaet ligger i `%APPDATA%\Vencord\themes` (eller `%APPDATA%\BetterDiscord\themes`).
 Forsvinner det etter en Discord-oppdatering: kjør skriptet på nytt.
+
+## Discord henger på «Starter...»
+Dobbeltklikk `Reparer-Discord.bat`. Den tar ut Vencord og tømmer cache. Hjelper ikke det (eller du kjører den igjen innen 30 min), installerer den Discord helt på nytt. Til slutt legges Jarvis-temaet inn igjen, og henger Discord da, tas Vencord ut så du har vanlig Discord. Kan kjøres på nytt så ofte du vil.
 Tilbake til vanlig Discord: Innstillinger → Vencord → Themes → skru av Jarvis.

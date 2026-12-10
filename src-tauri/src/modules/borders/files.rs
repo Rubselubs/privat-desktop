@@ -13,9 +13,60 @@ use std::time::Duration;
 
 static PENDING: Mutex<Option<String>> = Mutex::new(None);
 
+fn base() -> Option<PathBuf> {
+    Some(PathBuf::from(std::env::var("LOCALAPPDATA").ok()?).join("PrivatDesktop"))
+}
+
+/// Files sin innstillingsfil: LocalState\settings\user_settings.json i pakkemappa
+/// (winget/files.community: Files_…, Store: …FilesUWP_…). Den sist brukte vinner.
+fn find_settings() -> Option<PathBuf> {
+    let pk = PathBuf::from(std::env::var("LOCALAPPDATA").ok()?).join("Packages");
+    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+    for e in std::fs::read_dir(&pk).ok()?.flatten() {
+        let n = e.file_name().to_string_lossy().to_lowercase();
+        let ok = n.starts_with("files_") || n.starts_with("filesstable_") || n.starts_with("filespreview_") || n.contains(".filesuwp_");
+        if !ok || !e.path().join("LocalState").is_dir() {
+            continue;
+        }
+        let f = e.path().join("LocalState").join("settings").join("user_settings.json");
+        let t = std::fs::metadata(&f).and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
+        if best.as_ref().map_or(true, |(bt, _)| t > *bt) {
+            best = Some((t, f));
+        }
+    }
+    best.map(|(_, f)| f)
+}
+
+/// Mappa med sti.txt, bilde og kopi. Finnes den ikke, men Files er installert, settes den opp her
+/// (med kopi av Files sine gamle innstillinger). Ikke hvis Angre-skriptet har skrudd det av.
 fn dir() -> Option<PathBuf> {
-    let d = PathBuf::from(std::env::var("LOCALAPPDATA").ok()?).join("PrivatDesktop").join("Files-Jarvis");
-    d.is_dir().then_some(d)
+    let b = base()?;
+    let d = b.join("Files-Jarvis");
+    if d.join("sti.txt").is_file() {
+        // Stien kan bli gammel (Files installert på nytt / Store-versjon): finn den på nytt.
+        let old = std::fs::read_to_string(d.join("sti.txt")).unwrap_or_default();
+        let old = PathBuf::from(old.trim_start_matches('\u{feff}').trim());
+        if !old.parent().and_then(|p| p.parent()).map_or(false, |p| p.is_dir()) {
+            if let Some(f) = find_settings() {
+                let _ = std::fs::write(d.join("sti.txt"), f.to_string_lossy().as_bytes());
+                log::info!("Files-tema: ny sti {}", f.display());
+            }
+        }
+        return Some(d);
+    }
+    if b.join("Files-Jarvis.av").exists() {
+        return None;
+    }
+    let f = find_settings()?;
+    std::fs::create_dir_all(&d).ok()?;
+    if f.is_file() {
+        let _ = std::fs::copy(&f, d.join("user_settings.original.json"));
+    } else {
+        let _ = std::fs::write(d.join("user_settings.fantes-ikke"), "Files hadde ingen innstillingsfil.");
+    }
+    std::fs::write(d.join("sti.txt"), f.to_string_lossy().as_bytes()).ok()?;
+    log::info!("Files-tema: satt opp for {}", f.display());
+    Some(d)
 }
 
 fn hsl(h: f64, s: f64, l: f64) -> [u8; 3] {
@@ -161,9 +212,16 @@ fn apply(hex: &str) -> bool {
     let Some(d) = dir() else { return true };
     let Ok(sti) = std::fs::read_to_string(d.join("sti.txt")) else { return true };
     let file = PathBuf::from(sti.trim_start_matches('\u{feff}').trim());
-    let Ok(text) = std::fs::read_to_string(&file) else { return true };
-    if imp::files_running() {
-        return false;
+    let text = std::fs::read_to_string(&file).unwrap_or_else(|_| "{}".into());
+    // Files leser fila bare når den starter og skriver over den mens den kjører.
+    // Ligger den bare i bakgrunnen (ingen vinduer), lukkes den, så neste mappe åpnes med ny farge.
+    match imp::files_state() {
+        imp::Files::Windows => {
+            log::debug!("Files-tema: venter til Files-vinduene er lukket");
+            return false;
+        }
+        imp::Files::Background => imp::close_files(),
+        imp::Files::NotRunning => {}
     }
     let name = format!("bakgrunn-{}.png", hex.trim_start_matches('#').to_lowercase());
     let img = d.join(&name);
@@ -182,8 +240,11 @@ fn apply(hex: &str) -> bool {
         }
     }
     if let Some(new) = patch(&text, hex, &img.to_string_lossy()) {
+        if let Some(p) = file.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
         match std::fs::write(&file, new) {
-            Ok(_) => log::info!("Files-tema: farge {hex}"),
+            Ok(_) => log::info!("Files-tema: farge {hex} skrevet til {}", file.display()),
             Err(e) => log::warn!("Files-tema: kunne ikke skrive {}: {e}", file.display()),
         }
     }
@@ -212,34 +273,89 @@ pub fn start() {
 
 #[cfg(windows)]
 mod imp {
-    use windows::Win32::Foundation::CloseHandle;
+    use std::collections::HashSet;
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
     use windows::Win32::System::Diagnostics::ToolHelp::*;
+    use windows::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible};
 
-    pub fn files_running() -> bool {
+    pub enum Files {
+        NotRunning,
+        Background,
+        Windows,
+    }
+
+    fn pids() -> HashSet<u32> {
+        let mut set = HashSet::new();
         unsafe {
-            let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return true };
+            let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return set };
             let mut pe = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
             let mut ok = Process32FirstW(snap, &mut pe).is_ok();
-            let mut found = false;
             while ok {
                 let n = pe.szExeFile.iter().position(|c| *c == 0).unwrap_or(pe.szExeFile.len());
-                if String::from_utf16_lossy(&pe.szExeFile[..n]).eq_ignore_ascii_case("files.exe") {
-                    found = true;
-                    break;
+                let name = String::from_utf16_lossy(&pe.szExeFile[..n]).to_lowercase();
+                if name == "files.exe" || name == "files.app.server.exe" {
+                    set.insert(pe.th32ProcessID);
                 }
                 ok = Process32NextW(snap, &mut pe).is_ok();
             }
             let _ = CloseHandle(snap);
-            found
         }
+        set
+    }
+
+    unsafe extern "system" fn visit(h: HWND, l: LPARAM) -> BOOL {
+        let st = &mut *(l.0 as *mut (HashSet<u32>, bool));
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        if st.0.contains(&pid) && IsWindowVisible(h).as_bool() {
+            st.1 = true;
+            return BOOL(0);
+        }
+        BOOL(1)
+    }
+
+    pub fn files_state() -> Files {
+        let p = pids();
+        if p.is_empty() {
+            return Files::NotRunning;
+        }
+        let mut st = (p, false);
+        unsafe {
+            let _ = EnumWindows(Some(visit), LPARAM(&mut st as *mut _ as isize));
+        }
+        if st.1 { Files::Windows } else { Files::Background }
+    }
+
+    /// Bare når Files ikke har noen synlige vinduer (ligger i systemstatusfeltet).
+    pub fn close_files() {
+        for pid in pids() {
+            unsafe {
+                if let Ok(h) = OpenProcess(PROCESS_TERMINATE, false, pid) {
+                    let _ = TerminateProcess(h, 0);
+                    let _ = CloseHandle(h);
+                }
+            }
+        }
+        log::info!("Files-tema: lukket Files i bakgrunnen for å bytte farge");
+        std::thread::sleep(std::time::Duration::from_millis(1500));
     }
 }
 
 #[cfg(not(windows))]
 mod imp {
-    pub fn files_running() -> bool {
-        false
+    pub enum Files {
+        NotRunning,
+        #[allow(dead_code)]
+        Background,
+        #[allow(dead_code)]
+        Windows,
     }
+    pub fn files_state() -> Files {
+        Files::NotRunning
+    }
+    pub fn close_files() {}
 }
 
 #[cfg(test)]

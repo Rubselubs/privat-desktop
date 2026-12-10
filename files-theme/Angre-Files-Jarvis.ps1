@@ -42,6 +42,9 @@ foreach ($k in $nokler) {
 if ($fjernet) { Skriv "Filutforsker er standard igjen." Green } else { Skriv "Files var ikke satt som standard. Filutforsker er standard." Green }
 
 # 2) Innstillingene i Files tilbake
+# Si fra til Privat Desktop at Files ikke skal få Jarvis-stil igjen (Installer-skriptet fjerner dette).
+New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA "PrivatDesktop") | Out-Null
+[IO.File]::WriteAllText((Join-Path $env:LOCALAPPDATA "PrivatDesktop\Files-Jarvis.av"), "av", $utf8)
 $mappe = Join-Path $env:LOCALAPPDATA "PrivatDesktop\Files-Jarvis"
 if (Test-Path $mappe) {
     $innstFil = $null
@@ -54,8 +57,8 @@ if (Test-Path $mappe) {
         }
     }
     Remove-Item $mappe -Recurse -Force -ErrorAction SilentlyContinue
-    Skriv "Files har vanlige farger igjen, og Privat Desktop endrer ikke Files lenger." Green
 }
+Skriv "Files har vanlige farger igjen, og Privat Desktop endrer ikke Files lenger." Green
 
 # 3) Avinstallere?
 if ($pkg) {

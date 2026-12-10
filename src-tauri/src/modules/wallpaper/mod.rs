@@ -11,6 +11,7 @@
 
 pub mod desktop;
 pub mod library;
+pub mod studio;
 
 use crate::settings::{SettingsState, WallpaperSettings};
 use base64::Engine;

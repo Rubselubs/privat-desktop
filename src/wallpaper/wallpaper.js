@@ -231,6 +231,39 @@ function showBuiltin(L, anim) {
   else L.scene.stop();
 }
 
+// ---------- Levende bilder fra bakgrunnsstudioet (se live.js) ----------
+
+function showLive(L, anim) {
+  if (!L.scene) {
+    const c = document.createElement("canvas");
+    c.className = "live";
+    L.el.appendChild(c);
+    L.scene = { start() {}, stop() {}, drawOnce() {}, destroy() {} }; // til den er lastet
+    fetch(convertFileSrc(L.item.path + ".live.json"))
+      .then((r) => r.json())
+      .catch(() => ({}))
+      .then((sc) => {
+        if (L.dead) return;
+        const s = window.LiveScene.create(c, { url: L.url, scene: sc, fit: view?.fit || "cover" });
+        L.scene = s;
+        return s.ready.then(() => {
+          L.img = s.img; // brukes av «Følg bakgrunnen»
+          L.markReady();
+          applyPlayState(L);
+        });
+      })
+      .catch((e) => {
+        console.error(e);
+        showMsg(`Kan ikke vise «${L.item.name}».`);
+        L.markReady();
+      });
+    return;
+  }
+  L.scene.setFit?.(view?.fit || "cover");
+  if (anim) L.scene.start(view.speed || 1);
+  else L.scene.stop();
+}
+
 // ---------- Jarvis-ramme rundt din egen bakgrunn ----------
 // Velger du en video/et bilde og har "Jarvis-ramme" på, vises den i en boks i
 // midten (tilpasset automatisk), med rød HUD og glød rundt.
@@ -266,6 +299,10 @@ function applyPlayState(L) {
   const anim = wantsAnimation();
   if (L.item.kind === "builtin") {
     showBuiltin(L, anim);
+    return;
+  }
+  if (L.item.kind === "live") {
+    showLive(L, anim);
     return;
   }
   if (L.item.kind === "video") {

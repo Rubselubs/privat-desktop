@@ -4,8 +4,8 @@ const { listen } = window.__TAURI__.event;
 const { convertFileSrc } = window.__TAURI__.core;
 
 const $ = (id) => document.getElementById(id);
-const KIND = { video: "VIDEO", gif: "GIF", image: "BILDE", builtin: "LIVE" };
-const ICON = { video: "▶", gif: "◎", image: "▣", builtin: "◈" };
+const KIND = { video: "VIDEO", gif: "GIF", image: "BILDE", builtin: "LIVE", live: "LEVENDE" };
+const ICON = { video: "▶", gif: "◎", image: "▣", builtin: "◈", live: "≈" };
 
 let lib = { items: [], folders: [] };
 let cfg = null;
@@ -177,9 +177,14 @@ function renderGrid() {
         <span class="now hidden">Vises nå</span>
       </div>
       <button class="fav ${it.favorite ? "on" : ""}" title="Favoritt">${it.favorite ? "★" : "☆"}</button>
+      ${it.kind === "image" || it.kind === "live" ? `<button class="fav edit" title="Åpne i «Lag ny» (endre, 4K, animer)">✦</button>` : ""}
       <div class="meta"><div class="name">${esc(it.name)}</div>
         <div class="sub">${esc(it.category)} · ${it.kind === "builtin" ? "tegnes live, lett for GPU" : fmtSize(it.size)}</div></div>`;
     card.addEventListener("click", () => choose(it));
+    card.querySelector(".edit")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      window.Studio?.openFromLibrary(it);
+    });
     card.querySelector(".fav").addEventListener("click", async (e) => {
       e.stopPropagation();
       it.favorite = await invoke("wallpaper_favorite", { path: it.path });
@@ -190,7 +195,7 @@ function renderGrid() {
       if (filterCat === "__fav") renderGrid();
     });
     // Forhåndsvisning: video spilles av (uten lyd) når musa er over kortet.
-    if (it.kind === "video" || it.kind === "gif" || it.kind === "builtin") {
+    if (it.kind === "video" || it.kind === "gif" || it.kind === "builtin" || it.kind === "live") {
       card.addEventListener("mouseenter", () => startPreview(card, it));
       card.addEventListener("mouseleave", () => stopPreview(card));
     }
@@ -215,6 +220,20 @@ function startPreview(card, it) {
     box.appendChild(el);
     el._scene = BuiltinScenes.create(it.path.replace(/^builtin:/, ""), el, { stillClock: false });
     el._scene?.start(1);
+    return;
+  }
+  if (it.kind === "live") {
+    el = document.createElement("canvas");
+    el.className = "preview";
+    box.appendChild(el);
+    fetch(convertFileSrc(it.path + ".live.json"))
+      .then((r) => r.json())
+      .then((sc) => {
+        if (!el.isConnected) return;
+        el._scene = LiveScene.create(el, { url: convertFileSrc(it.path), scene: sc, maxW: 640 });
+        el._scene.ready.then(() => el.isConnected && el._scene.start(1)).catch(() => {});
+      })
+      .catch(() => {});
     return;
   }
   if (it.kind === "video") {
@@ -436,11 +455,13 @@ $("btnAddFolder").addEventListener("click", async () => {
 
 // ---------- Knapper og faner ----------
 
+function showTab(name) {
+  for (const x of document.querySelectorAll(".tab")) x.classList.toggle("active", x.dataset.tab === name);
+  for (const p of document.querySelectorAll(".pane")) p.classList.toggle("hidden", p.dataset.pane !== name);
+  window.dispatchEvent(new CustomEvent("tab-shown", { detail: name }));
+}
 for (const t of document.querySelectorAll(".tab")) {
-  t.addEventListener("click", () => {
-    for (const x of document.querySelectorAll(".tab")) x.classList.toggle("active", x === t);
-    for (const p of document.querySelectorAll(".pane")) p.classList.toggle("hidden", p.dataset.pane !== t.dataset.tab);
-  });
+  t.addEventListener("click", () => showTab(t.dataset.tab));
 }
 $("btnPause").addEventListener("click", async () => {
   await invoke("wallpaper_toggle_pause");

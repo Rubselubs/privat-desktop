@@ -21,6 +21,7 @@
         <div class="topbar">
           <div class="tabs">
             <button class="tab active" data-tab="library">Bibliotek</button>
+            <button class="tab" data-tab="studio" title="Lag en ny bakgrunn med Gemini">✦ Lag ny</button>
             <button class="tab" data-tab="options">Innstillinger</button>
           </div>
           <div class="status" id="status"><span class="dot"></span><span id="statusText">…</span></div>
@@ -44,6 +45,98 @@
             <div class="empty hidden" id="empty"></div>
             <div class="grid" id="grid"></div>
           </section>
+        </div>
+
+        <!-- Bakgrunnsstudio: lag med Gemini → 4K → animer → lagre (studio.js) -->
+        <div class="pane studio hidden" data-pane="studio">
+          <div class="st-main">
+            <section class="st-stage" id="stStage">
+              <div class="st-empty" id="stEmpty">
+                <div class="st-big">✦</div>
+                Beskriv bakgrunnen du vil ha til høyre, så lager Gemini den.<br>
+                Du kan endre den så mange ganger du vil før du går videre.<br>
+                <button class="btn secondary small" id="stOpenFile">Eller start med et bilde du har …</button>
+              </div>
+              <img id="stImg" class="hidden" alt="" />
+              <canvas id="stLive" class="hidden"></canvas>
+              <canvas id="stPaint" class="hidden"></canvas>
+              <div class="st-busy hidden" id="stBusy"><span class="spin"></span><span id="stBusyText"></span></div>
+            </section>
+            <div class="st-versions" id="stVersions"></div>
+          </div>
+          <aside class="st-side">
+            <div class="st-steps" id="stSteps">
+              <button data-step="1" class="on">1 Bilde</button>
+              <button data-step="2">2 4K</button>
+              <button data-step="3">3 Animer</button>
+              <button data-step="4">4 Lagre</button>
+            </div>
+
+            <div class="st-step" data-step="1">
+              <textarea id="stPrompt" rows="5" spellcheck="false"
+                placeholder="F.eks. «Japansk fjellandsby om natta, lanterner, snø, foss i bakgrunnen, filmatisk lys»"></textarea>
+              <button class="btn" id="stGo">✦ Lag bilde</button>
+              <p class="hint" id="stCost">Gemini lager bildet (ca. 50 øre per bilde eller endring). Neste melding endrer bildet du ser.</p>
+              <p class="st-note hidden" id="stNote"></p>
+              <div class="st-row">
+                <button class="btn secondary small" id="stNew">Start på nytt</button>
+                <button class="btn small" id="stTo2" disabled>Neste: 4K →</button>
+              </div>
+            </div>
+
+            <div class="st-step hidden" data-step="2">
+              <p>Bildet er nå <b id="stRes">–</b>.</p>
+              <button class="btn" id="stUp">⇱ Skaler til 4K</button>
+              <p class="hint">Skjer på ditt eget skjermkort med Real-ESRGAN, gratis. Første gang lastes verktøyet ned (45 MB).</p>
+              <div class="st-row">
+                <button class="btn secondary small" data-goto="1">← Tilbake</button>
+                <button class="btn small" id="stTo3">Neste: animer →</button>
+              </div>
+            </div>
+
+            <div class="st-step hidden" data-step="3">
+              <p class="hint">Velg hva som skal bevege seg, og mal over det i bildet. Det du ikke maler, står stille.</p>
+              <div class="st-fx" id="stFx">
+                <button data-fx="water" style="--c:#38bdf8">≈ Vann, bølger</button>
+                <button data-fx="fall" style="--c:#a78bfa">⇣ Foss, elv</button>
+                <button data-fx="drift" style="--c:#e5e7eb">☁ Skyer, røyk, tåke</button>
+                <button data-fx="sway" style="--c:#4ade80">❦ Vind (gress, trær, hår)</button>
+                <button data-fx="glow" style="--c:#fbbf24">✺ Lys som pulserer</button>
+                <button data-fx="erase" style="--c:#f87171">⌫ Visk ut</button>
+              </div>
+              <div class="row"><label>Penselstørrelse</label><input type="range" id="stBrush" min="1" max="15" step="0.5" value="5" /></div>
+              <div class="row"><label>Styrke</label><input type="range" id="stStr" min="0.2" max="2" step="0.1" value="1" /></div>
+              <div class="row"><label>Partikler i hele bildet</label>
+                <select id="stParticles">
+                  <option value="none">Ingen</option>
+                  <option value="dust">Svevende støv/lys</option>
+                  <option value="snow">Snø</option>
+                  <option value="rain">Regn</option>
+                  <option value="embers">Gnister/glør</option>
+                </select></div>
+              <div class="row"><label>Rolig kamerabevegelse</label><input type="checkbox" id="stCam" /></div>
+              <div class="row"><label>Vis det jeg har malt</label><input type="checkbox" id="stShowPaint" checked /></div>
+              <div class="st-row">
+                <button class="btn secondary small" id="stClearFx">Tøm valgt effekt</button>
+              </div>
+              <div class="st-row">
+                <button class="btn secondary small" data-goto="2">← Tilbake</button>
+                <button class="btn small" id="stTo4">Neste: lagre →</button>
+              </div>
+            </div>
+
+            <div class="st-step hidden" data-step="4">
+              <div class="row"><label>Navn</label><input type="text" id="stName" spellcheck="false" /></div>
+              <div class="row"><label>Kategori</label><input type="text" id="stCat" list="stCats" spellcheck="false" value="Gemini" /></div>
+              <datalist id="stCats"></datalist>
+              <div class="row"><label>Bruk som bakgrunn nå</label><input type="checkbox" id="stUse" checked /></div>
+              <p class="hint" id="stSaveInfo"></p>
+              <button class="btn" id="stSave">💾 Lagre i biblioteket</button>
+              <div class="st-row">
+                <button class="btn secondary small" data-goto="3">← Tilbake</button>
+              </div>
+            </div>
+          </aside>
         </div>
 
         <!-- Innstillinger for bakgrunnen -->
@@ -137,6 +230,8 @@
 
   <script src="../shared/panel.js"></script>
   <script src="builtin/jarvis.js"></script>
+  <script src="live.js"></script>
   <script src="library.js"></script>
+  <script src="studio.js"></script>
 </body>
 </html>

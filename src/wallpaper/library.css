@@ -205,3 +205,134 @@ code { background: var(--bg-3); padding: 0 4px; border-radius: 4px; }
 .folder { border-radius: 0; border-left: 2px solid var(--accent); }
 .sidebar { background: linear-gradient(180deg, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.12), hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.04)); }
 .thumb { background: linear-gradient(135deg, hsl(calc(var(--jh, 354deg) + -11deg) calc(75% * var(--js, 1)) 9%), #120306); }
+
+/* ================= «✦ Lag ny» (bakgrunnsstudio) ================= */
+.pane.studio { display: flex; min-height: 0; }
+.st-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 10px; gap: 8px; }
+.st-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #07090c;
+  outline: 1px solid var(--line);
+  overflow: hidden;
+}
+.st-stage > img, .st-stage > canvas { position: absolute; }
+#stPaint { cursor: none; touch-action: none; }
+.st-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.6;
+  padding: 20px;
+}
+.st-empty .btn { margin-top: 12px; }
+.st-big { font-size: 40px; color: var(--accent); text-shadow: 0 0 18px var(--glow); }
+.st-busy {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(0, 0, 0, 0.75);
+  border: 1px solid var(--line);
+  max-width: 90%;
+  z-index: 5;
+}
+.spin {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: stspin 0.8s linear infinite;
+}
+@keyframes stspin { to { transform: rotate(360deg); } }
+.st-cursor {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  z-index: 4;
+}
+.st-versions { flex: none; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.st-versions button {
+  flex: none;
+  width: 112px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--muted);
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10.5px;
+  text-align: left;
+}
+.st-versions button.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 10px var(--glow); }
+.st-versions img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.st-versions span { display: block; padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.st-side {
+  flex: none;
+  width: 290px;
+  border-left: 1px solid var(--line);
+  padding: 10px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.st-steps { display: flex; gap: 2px; }
+.st-steps button {
+  flex: 1;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  padding: 5px 2px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.st-steps button.done { color: var(--text); }
+.st-steps button.on { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.st-step { display: flex; flex-direction: column; gap: 8px; }
+.st-step p { margin: 0; }
+.st-step .row { margin: 0; }
+#stPrompt {
+  resize: vertical;
+  background: var(--bg-3);
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 7px 8px;
+  font: inherit;
+  min-height: 80px;
+}
+.st-row { display: flex; gap: 6px; justify-content: space-between; }
+.st-note { margin: 0; padding: 6px 8px; background: var(--bg-2); border-left: 2px solid var(--accent); font-size: 12px; }
+.st-note.err, .st-warn { border-left: 2px solid var(--danger); color: #ffb4b4; }
+.st-fx { display: flex; flex-direction: column; gap: 3px; }
+.st-fx button {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.st-fx button.on { background: color-mix(in srgb, var(--c) 22%, transparent); }
+#stName, #stCat { flex: 1; min-width: 0; background: var(--bg-3); color: var(--text); border: 1px solid var(--line); padding: 4px 6px; font: inherit; }
+.fav.edit { right: 34px; font-size: 13px; color: var(--accent); }

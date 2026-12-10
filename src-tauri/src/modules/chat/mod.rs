@@ -8,7 +8,7 @@
 //! slik at teksten dukker opp mens den skrives (streaming).
 
 mod history;
-mod keys;
+pub mod keys;
 pub mod providers;
 
 use crate::settings::SettingsState;

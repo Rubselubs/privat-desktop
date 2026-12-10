@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.10.1"
+version = "0.11.0"
 description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 
@@ -27,6 +27,8 @@ futures-util = "0.3"
 keyring = { version = "3", features = ["windows-native"] }
 base64 = "0.22"
 log = "0.4"
+# Bakgrunnsstudio: skalere ned etter 4K-oppskalering og lagre JPEG
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 
 [target.'cfg(windows)'.dependencies]
 # WinRT-lister (ordliste til talegjenkjenningen)

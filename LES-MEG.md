@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.10.1_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.11.0_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
@@ -93,6 +93,23 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   Claude-vinduet og dokken til det som ligger under (f.eks. spillet). Panelene blir svakere så du ser det.
 - **Pause**: standard er nå bare når et spill/program er i **fullskjerm** (ikke når f.eks. Discord er maksimert),
   og bare på skjermen der programmet er.
+
+## Nytt i 0.11.0: Lag bakgrunner med Gemini («✦ Lag ny»)
+
+Åpne **Bakgrunner** (Ctrl + Alt + B) → fanen **✦ Lag ny**. Fire steg, ingenting lagres før du sier ifra:
+
+1. **Bilde:** skriv hva du vil ha. Gemini lager bildet, og du ser det med en gang. Skriv en ny melding
+   for å endre det («gjør himmelen lilla», «fjern båten»). Alle versjoner ligger i stripa under bildet;
+   klikk en eldre for å gå tilbake og endre derfra. Eller start med et bilde du har (✦ på et bilde i biblioteket).
+2. **4K:** skalerer opp til 3840 px bredde på ditt eget skjermkort med Real-ESRGAN (gratis). Første gang
+   lastes verktøyet ned (45 MB).
+3. **Animer:** velg en effekt (vann, foss, skyer/røyk, vind, lys som pulserer) og mal over de delene som
+   skal bevege seg. Resten står stille. Valgfritt: partikler (støv, snø, regn, gnister) og rolig kamerabevegelse.
+4. **Lagre:** navn og kategori, og eventuelt bruk som bakgrunn med en gang. Bildet lagres som vanlig JPG,
+   animasjonen som en liten `.live.json` ved siden av (vises som «LEVENDE» i biblioteket).
+
+**Pris:** Gemini sine bildemodeller er ikke gratis i API-et. Du må slå på fakturering for Gemini-nøkkelen
+(aistudio.google.com). Hvert bilde eller endring koster ca. 5 cent (ca. 50 øre). 4K og animasjon er gratis.
 
 ## Nytt i 0.10.1
 

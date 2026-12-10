@@ -29,7 +29,7 @@ pub struct Item {
     /// Filnavn uten filtype.
     pub name: String,
     pub category: String,
-    /// "video", "gif", "image" eller "builtin".
+    /// "video", "gif", "image", "live" (bilde + animasjon fra studioet) eller "builtin".
     pub kind: String,
     pub size: u64,
     /// Sist endret (sekunder siden 1970).
@@ -145,7 +145,21 @@ fn walk(root: &Path, dir: &Path, root_cat: &str, depth: usize, out: &mut Vec<Ite
             walk(root, &path, root_cat, depth + 1, out);
             continue;
         }
-        let Some(kind) = kind_of(&path) else { continue };
+        let Some(mut kind) = kind_of(&path) else { continue };
+        // Bilde med animasjon fra bakgrunnsstudioet ved siden av: «levende bilde».
+        let mut live_mtime = 0;
+        if kind == "image" {
+            let side = PathBuf::from(format!("{}.live.json", path.to_string_lossy()));
+            if let Ok(m) = std::fs::metadata(&side) {
+                kind = "live";
+                live_mtime = m
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+            }
+        }
         let category = path
             .strip_prefix(root)
             .ok()
@@ -163,7 +177,7 @@ fn walk(root: &Path, dir: &Path, root_cat: &str, depth: usize, out: &mut Vec<Ite
             .map(|d| d.as_secs())
             .unwrap_or(0);
         let p = path.to_string_lossy().to_string();
-        let thumb_key = format!("{:016x}", fnv(&format!("{p}|{mtime}|{}", meta.len())));
+        let thumb_key = format!("{:016x}", fnv(&format!("{p}|{mtime}|{}|{live_mtime}", meta.len())));
         out.push(Item {
             name: path
                 .file_stem()

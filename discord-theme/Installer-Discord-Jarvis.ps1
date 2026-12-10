@@ -22,6 +22,16 @@ function Slutt($kode) { if (-not $IkkeSporr) { Read-Host "`nTrykk Enter for å l
 $discordMappe = Join-Path $env:LOCALAPPDATA "Discord"
 $discordExe = Join-Path $discordMappe "Update.exe"
 function Discord-App { Get-ChildItem $discordMappe -Directory -Filter "app-*" -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1 }
+# Discord er ferdig oppdatert når kjernemodulen finnes. Dreper man Discord før det
+# (mens den viser «Starter...»/laster ned moduler), kan den bli hengende for alltid.
+function Discord-Kjerne {
+    $app = Discord-App
+    if (-not $app) { return $false }
+    return [bool](Get-ChildItem (Join-Path $app.FullName "modules") -Recurse -Filter "core.asar" -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+function Discord-Hovedvindu {
+    return [bool](Get-Process Discord -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle -notmatch "Updater" })
+}
 
 function Stopp-Discord {
     if (-not (Get-Process Discord -ErrorAction SilentlyContinue)) { return $false }
@@ -79,13 +89,19 @@ if (-not (Test-Path $discordExe)) {
     Slutt 1
 }
 
-# Rett etter ny installasjon har ikke Discord lastet ned selve appen ennå: start den og vent.
-if (-not (Discord-App)) {
-    Skriv "Discord gjør seg ferdig første gang. Starter den og venter (logg gjerne inn imens)..." Yellow
-    Start-Discord
-    for ($i = 0; $i -lt 180 -and -not (Discord-App); $i++) { Start-Sleep -Seconds 1 }
-    Start-Sleep -Seconds 10
-    if (-not (Discord-App)) { Skriv "Discord ble ikke ferdig. Start Discord én gang, og kjør dette på nytt." Red; Slutt 1 }
+# Rett etter ny installasjon laster Discord ned resten av seg selv første gang den starter.
+# Vent til den er HELT ferdig (hovedvinduet er oppe), ellers kan den bli ødelagt når vi lukker den.
+$venterPaUpdater = (Get-Process Discord -ErrorAction SilentlyContinue) -and -not (Discord-Hovedvindu)
+if (-not (Discord-Kjerne) -or $venterPaUpdater) {
+    Skriv "Discord gjør seg ferdig. Venter til hovedvinduet er oppe (opptil 5 min, logg gjerne inn imens)..." Yellow
+    if (-not (Get-Process Discord -ErrorAction SilentlyContinue)) { Start-Discord }
+    for ($i = 0; $i -lt 300 -and -not ((Discord-Kjerne) -and (Discord-Hovedvindu)); $i++) { Start-Sleep -Seconds 1 }
+    if (-not ((Discord-Kjerne) -and (Discord-Hovedvindu))) {
+        Skriv "Discord ble ikke ferdig. Kjør Reparer-Discord.bat, eller start Discord selv og kjør dette på nytt når den er oppe." Red
+        Slutt 1
+    }
+    Skriv "Discord er klar." Green
+    Start-Sleep -Seconds 8
 }
 
 $bdMappe = Join-Path $env:APPDATA "BetterDiscord"

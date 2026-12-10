@@ -237,7 +237,13 @@ void main() {
           try { setMaskSource(e, await loadImage(masks[e])); } catch { setMaskSource(e, null); }
         })
       );
-      setParticles(scene.particles || "none");
+      setParticles(withPetals(scene));
+    }
+    // «petals: true» legger kirsebærblader til (eldre versjoner ignorerer feltet og viser bare regnet).
+    function withPetals(sc) {
+      const k = sc.particles || "none";
+      if (!sc.petals || k.includes("petals")) return k;
+      return k === "none" ? "petals" : k + "+petals";
     }
 
     function setParticles(kind) {
@@ -334,7 +340,7 @@ void main() {
       },
       setOptions(o) {
         Object.assign(scene, o);
-        if (o.particles !== undefined) setParticles(o.particles);
+        if (o.particles !== undefined || o.petals !== undefined) setParticles(withPetals(scene));
         if (!running) draw();
       },
       setFit(f) { fit = f; draw(); },

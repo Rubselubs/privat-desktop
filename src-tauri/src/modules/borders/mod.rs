@@ -8,6 +8,7 @@
 //!
 //! Virker bare på Windows 11 (på Windows 10 skjer det ingenting).
 
+mod brave;
 mod steam;
 use crate::settings::SettingsState;
 use std::time::Duration;
@@ -26,11 +27,12 @@ fn colors(hex: &str) -> (u32, u32, u32) {
 
 /// Ny Jarvis-farge: kantene males på nytt av løkka under.
 pub fn set_accent(app: &AppHandle, hex: &str) {
-    // Steam (Jarvis-tema via Millennium) følger fargen.
+    // Steam (Millennium), Discord og Brave/YT Music/Docs (Jarvis-temaer) følger fargen.
     let h = hex.to_string();
     std::thread::spawn(move || {
         steam::write(&h);
         steam::write_discord(&h);
+        brave::write(&h);
     });
     let (a, i, c) = colors(hex);
     imp::set_colors(a, i, c);

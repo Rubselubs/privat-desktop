@@ -1,0 +1,71 @@
+/* Jarvis-laget for Google Docs (Privat Desktop).
+   Selve dokumentsiden røres IKKE (hvit side, vanlig tekst). Bare rammen rundt blir Jarvis:
+   mørk rød bakgrunn rundt siden, mørk topplinje/verktøylinje med rød HUD-linje.
+   Topplinja gjøres mørk ved å snu fargene (invert), så alle ikoner og tekster blir lyse
+   uten at vi må kjenne hver knapp. Farger INNE i den snudde delen er derfor skrevet
+   "speilvendt" (lys blir mørk og omvendt). Menyer og dialoger er som vanlig. */
+
+:root {
+  --jv-a: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60%);
+  --jv-line: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.42);
+  --jv-glow: hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 56% / 0.40);
+  --jv-snu: invert(1) hue-rotate(180deg);
+}
+
+/* Bakgrunn rundt dokumentsiden: myke røde gradienter */
+html:has(#docs-editor) body {
+  background:
+    radial-gradient(1000px 600px at 92% 0%, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 46% / 0.20), transparent 62%),
+    radial-gradient(900px 560px at -4% 104%, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 42% / 0.14), transparent 60%),
+    linear-gradient(180deg, hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 8%), hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 4%))
+    fixed !important;
+}
+html:has(#docs-editor) #docs-editor,
+html:has(#docs-editor) #docs-editor-container,
+html:has(#docs-editor) .kix-appview-editor-container,
+html:has(#docs-editor) .kix-appview-editor {
+  background: transparent !important;
+}
+/* Skyggen rundt arket blir en svak rød glød */
+.kix-page-paginated {
+  box-shadow: 0 0 0 1px var(--jv-line), 0 0 34px -8px var(--jv-glow) !important;
+}
+
+/* Topplinje + verktøylinje */
+#docs-chrome:not(.docs-hub-chrome):has(#docs-toolbar-wrapper) {
+  background:
+    linear-gradient(90deg, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50% / 0.18), transparent 35%, transparent 65%, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50% / 0.12)),
+    hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 6%) !important;
+  border-bottom: 1px solid var(--jv-line) !important;
+  box-shadow: 0 2px 18px -6px var(--jv-glow) !important;
+}
+#docs-chrome:not(.docs-hub-chrome):has(#docs-toolbar-wrapper) > * {
+  filter: var(--jv-snu);
+  background-color: transparent !important;
+}
+/* Bilder (logo, profilbilde) snus tilbake så de har vanlige farger */
+#docs-chrome:not(.docs-hub-chrome):has(#docs-toolbar-wrapper) :is(img, .docs-branding-icon) {
+  filter: var(--jv-snu);
+}
+/* Verktøylinja: mørk rød "pille" med HUD-kant (speilvendte farger) */
+#docs-chrome:not(.docs-hub-chrome) #docs-toolbar-wrapper {
+  background: hsl(var(--jh, 354deg) calc(55% * var(--js, 1)) 91%) !important;
+  border: 1px solid hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 40% / 0.55) !important;
+  border-radius: 3px !important;
+}
+/* Del-knappen i Jarvis-farge (speilvendt: blir rød med lys tekst) */
+#docs-titlebar-share-client-button .jfk-button,
+#docs-titlebar-share-client-button .jfk-button.jfk-button-hover {
+  background: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50%) !important;
+  border-color: transparent !important;
+  color: #000 !important;
+}
+#docs-titlebar-share-client-button .jfk-button * {
+  color: #000 !important;
+  fill: #000 !important;
+}
+
+/* Disposisjon/faner til venstre ligger rett på den mørke bakgrunnen: snu den også */
+html:has(#docs-editor) .left-sidebar-container {
+  filter: var(--jv-snu);
+}

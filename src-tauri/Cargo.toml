@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.13.0"
+version = "0.13.1"
 description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 
@@ -81,6 +81,8 @@ windows = { version = "0.61", features = [
   # Skjermsparer: håndkontroller teller som aktivitet, låst skjerm
   "Win32_UI_Input_XboxController",
   "Win32_System_StationsAndDesktops",
+  # Låseskjermen i Jarvis-stil
+  "System_UserProfile",
 ] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]

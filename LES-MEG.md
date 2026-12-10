@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.12.3_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.13.1_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
@@ -93,6 +93,16 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   Claude-vinduet og dokken til det som ligger under (f.eks. spillet). Panelene blir svakere så du ser det.
 - **Pause**: standard er nå bare når et spill/program er i **fullskjerm** (ikke når f.eks. Discord er maksimert),
   og bare på skjermen der programmet er.
+
+## Nytt i 0.13.1: Låseskjerm i Jarvis-stil og alltid autostart
+
+- **Låseskjermen** viser bakgrunnen du har nå, med Jarvis-hjørner, linjer og reaktor-ringer i din Jarvis-farge
+  (Jarvis-scenen vises som den er). Den oppdateres når bakgrunnen eller fargen bytter.
+- **PIN-/innloggingsskjermen** bruker det samme bildet bak PIN-feltet (Windows gjør det uskarpt). Selve PIN-feltet,
+  klokka og knappene kan ikke endres av apper. Står låseskjermen på *Windows Spotlight*, tar appen over med bildet.
+- Av/på: ⚙ i dokken → *Låseskjerm i Jarvis-stil*.
+- **Start med Windows** slås nå alltid på når appen installeres eller oppdateres (også hvis den var slått av i
+  Oppgavebehandling → Oppstartsapper).
 
 ## Nytt i 0.12.3
 

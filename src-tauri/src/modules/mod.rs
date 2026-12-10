@@ -4,6 +4,7 @@ pub mod bubble;
 pub mod chat;
 pub mod dock;
 pub mod jarvis;
+pub mod lockscreen;
 pub mod music;
 pub mod screensaver;
 pub mod audioviz;

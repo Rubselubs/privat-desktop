@@ -329,6 +329,7 @@ async function swap(item) {
   // «Følg bakgrunnen»: finn fargen i det nye bildet NÅ, rett før det tones inn,
   // så Jarvis-fargen skifter samtidig med bakgrunnen (ikke opptil 4 s etter).
   reportColor(L);
+  scheduleLock();
   L.el.classList.toggle("instant", !fade);
   L.el.classList.add("show");
   if (old) {
@@ -446,4 +447,96 @@ if (isFirstMonitor) {
   setInterval(() => {
     if (!document.hidden) reportColor();
   }, 4000);
+}
+
+// ---------- Låseskjermen i Jarvis-stil ----------
+// Skjerm 1 tegner det som vises nå (bilde, video eller Jarvis-scenen) med en
+// Jarvis-ramme i din farge, og appen setter det som låseskjermbilde. Windows viser
+// det samme bildet (uskarpt) bak PIN-feltet når du logger inn.
+let lockT = 0;
+function scheduleLock(ms = 5000) {
+  if (!isFirstMonitor) return;
+  clearTimeout(lockT);
+  lockT = setTimeout(makeLock, ms);
+}
+async function makeLock() {
+  try {
+    if (!(await invoke("lockscreen_enabled"))) return;
+    const L = cur;
+    if (!L) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.round(window.innerWidth * dpr), H = Math.round(window.innerHeight * dpr);
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d");
+    g.fillStyle = "#050203";
+    g.fillRect(0, 0, W, H);
+    const builtin = L.item.kind === "builtin";
+    const src = builtin
+      ? L.el.querySelector("canvas")
+      : L.video && L.video.readyState >= 2 ? L.video : L.img && L.img.complete && L.img.naturalWidth ? L.img : L.canvas;
+    if (!src) return;
+    const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+    if (!sw || !sh) return;
+    const k = Math.max(W / sw, H / sh);
+    g.drawImage(src, (W - sw * k) / 2, (H - sh * k) / 2, sw * k, sh * k);
+    if (!builtin) {
+      const hex = window.Accent?.hex || "#ff3347";
+      const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
+      const u = Math.min(W, H) / 1000;
+      // Mørkere kanter, litt Jarvis-glød nederst.
+      const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) / 2);
+      v.addColorStop(0, "rgba(0,0,0,0)");
+      v.addColorStop(1, "rgba(0,0,0,0.6)");
+      g.fillStyle = v;
+      g.fillRect(0, 0, W, H);
+      const b = g.createLinearGradient(0, H * 0.7, 0, H);
+      b.addColorStop(0, `rgba(${rgb},0)`);
+      b.addColorStop(1, `rgba(${rgb},0.22)`);
+      g.fillStyle = b;
+      g.fillRect(0, H * 0.7, W, H * 0.3);
+      // HUD-hjørner og tynne linjer.
+      g.strokeStyle = `rgba(${rgb},0.85)`;
+      g.shadowColor = `rgba(${rgb},0.9)`;
+      g.shadowBlur = 12 * u;
+      g.lineWidth = Math.max(2, 3 * u);
+      const m = 34 * u, a = 90 * u;
+      for (const [x, y, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
+        g.beginPath();
+        g.moveTo(x, y + dy * a);
+        g.lineTo(x, y);
+        g.lineTo(x + dx * a, y);
+        g.stroke();
+      }
+      g.lineWidth = Math.max(1, 1.2 * u);
+      g.strokeStyle = `rgba(${rgb},0.45)`;
+      g.beginPath();
+      g.moveTo(m + a + 20 * u, m);
+      g.lineTo(W - m - a - 20 * u, m);
+      g.moveTo(m + a + 20 * u, H - m);
+      g.lineTo(W - m - a - 20 * u, H - m);
+      g.stroke();
+      // Reaktor-ringer nede til høyre.
+      const cx = W - m - 110 * u, cy = H - m - 110 * u;
+      for (const [r, s, e, w] of [[70, 0.2, 1.7, 2.2], [56, 2.0, 3.6, 1.4], [84, 3.9, 5.6, 1.2]]) {
+        g.lineWidth = w * u;
+        g.strokeStyle = `rgba(${rgb},0.7)`;
+        g.beginPath();
+        g.arc(cx, cy, r * u, s * Math.PI / 2, e * Math.PI / 2);
+        g.stroke();
+      }
+      g.shadowBlur = 0;
+      g.fillStyle = `rgba(${rgb},0.9)`;
+      g.font = `${Math.round(16 * u)}px Bahnschrift, Segoe UI, sans-serif`;
+      g.fillText("J.A.R.V.I.S.", m + 8 * u, H - m - 14 * u);
+    }
+    await invoke("lockscreen_set", { image: c.toDataURL("image/jpeg", 0.92) });
+  } catch (e) {
+    console.warn("Låseskjerm", e);
+  }
+}
+if (isFirstMonitor) {
+  window.addEventListener("accent-done", () => scheduleLock());
+  listen("lockscreen-enabled", (e) => e.payload && scheduleLock(500));
 }

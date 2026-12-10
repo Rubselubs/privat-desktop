@@ -336,12 +336,16 @@ pub struct Settings {
     pub hotkeys: HotkeySettings,
     /// Settes til true første gang appen har slått på autostart.
     pub autostart_initialized: bool,
+    /// Versjonen som sist slo på autostart (ny versjon = slå på igjen).
+    pub autostart_version: String,
     /// Jarvis-fargen, f.eks. "#ff3347" (tom = standard rød).
     pub accent: String,
     /// Jarvis-fargen følger hovedfargen i bakgrunnen.
     pub accent_auto: bool,
     /// «Jarvis»-stemmekommandoer slått av (standard: på).
     pub jarvis_off: bool,
+    /// Låseskjerm/innlogging følger bakgrunnen i Jarvis-stil slått av (standard: på).
+    pub lockscreen_off: bool,
 }
 
 impl Settings {

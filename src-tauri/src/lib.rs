@@ -49,9 +49,14 @@ pub fn run() {
 
             // Første gang: slå på "start med Windows".
             let st = app.state::<SettingsState>();
-            if !st.get().autostart_initialized {
+            // Ny versjon installert: slå alltid på «start med Windows» (Ruben vil ha det tvunget på).
+            let ver = app.package_info().version.to_string();
+            if !st.get().autostart_initialized || st.get().autostart_version != ver {
                 let _ = app.autolaunch().enable();
-                st.update(|s| s.autostart_initialized = true);
+                st.update(|s| {
+                    s.autostart_initialized = true;
+                    s.autostart_version = ver.clone();
+                });
             }
 
             logfile::write("oppstart: tray-ikon");
@@ -163,6 +168,9 @@ pub fn run() {
             modules::borders::borders_set,
             modules::dock::dock_hide,
             modules::dock::app_icon_png,
+            modules::lockscreen::lockscreen_enabled,
+            modules::lockscreen::lockscreen_set_enabled,
+            modules::lockscreen::lockscreen_set,
             modules::dock::dock_tray_items,
             modules::dock::dock_tray_activate,
             modules::dock::dock_tray_flyout,

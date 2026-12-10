@@ -319,6 +319,7 @@ async function dockMenu() {
   const jarvis = await invoke("jarvis_get").catch(() => ({ enabled: false }));
   const bubble = await invoke("bubble_enabled").catch(() => false);
   const ss = await invoke("screensaver_get").catch(() => null);
+  const lock = await invoke("lockscreen_enabled").catch(() => false);
   popup([
     { id: "add", text: "Legg til app …", action: addApps },
     {
@@ -371,6 +372,12 @@ async function dockMenu() {
       text: "Boble med apper på skrivebordet",
       checked: !!bubble,
       action: () => invoke("bubble_set_enabled", { on: !bubble }),
+    },
+    {
+      id: "lock",
+      text: "Låseskjerm i Jarvis-stil (følger bakgrunnen)",
+      checked: !!lock,
+      action: () => invoke("lockscreen_set_enabled", { on: !lock }),
     },
     {
       id: "jarvis",

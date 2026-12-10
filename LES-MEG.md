@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.13.1_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.13.2_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
@@ -93,6 +93,12 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   Claude-vinduet og dokken til det som ligger under (f.eks. spillet). Panelene blir svakere så du ser det.
 - **Pause**: standard er nå bare når et spill/program er i **fullskjerm** (ikke når f.eks. Discord er maksimert),
   og bare på skjermen der programmet er.
+
+## Nytt i 0.13.2
+
+- **Boblen:** fikset at app-ikonene kunne bli grå og ikke klikkbare (Windows trodde boblen var dekket til og
+  stoppet den). Snarveier som pekte til gamle stier (f.eks. etter ny Windows) finnes igjen automatisk, også i dokken.
+  Apper som ikke finnes lenger vises grå med stiplet kant: høyreklikk → *Fjern fra boblen*.
 
 ## Nytt i 0.13.1: Låseskjerm i Jarvis-stil og alltid autostart
 

@@ -316,7 +316,7 @@ pub(crate) fn steam_path() -> Option<String> {
 }
 
 /// Snarveier i Start-menyen (for alle brukere og for deg): (navn, sti).
-fn start_menu() -> Vec<(String, String)> {
+pub(crate) fn start_menu() -> Vec<(String, String)> {
     let mut roots = Vec::new();
     if let Ok(p) = std::env::var("ProgramData") {
         roots.push(format!("{p}\\Microsoft\\Windows\\Start Menu\\Programs"));

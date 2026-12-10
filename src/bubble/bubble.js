@@ -44,7 +44,7 @@ async function popup(items) {
 }
 
 function save() {
-  invoke("bubble_save", { apps }).catch(() => {});
+  invoke("bubble_save", { apps: apps.map(({ path, name }) => ({ path, name })) }).catch(() => {});
 }
 
 function move(i, to) {
@@ -67,8 +67,14 @@ function render() {
     iconFor(a.path).then((url) => {
       if (url) b.innerHTML = `<img src="${url}" alt="" />`;
     });
-    b.addEventListener("click", () => {
-      invoke("dock_launch", { path: a.path }).catch(() => {});
+    if (a.missing) {
+      b.classList.add("missing");
+      b.title = `${a.name} finnes ikke på denne PC-en lenger. Høyreklikk for å fjerne, eller legg den til på nytt.`;
+    }
+    b.addEventListener("click", async () => {
+      if (a.missing) return;
+      const ok = await invoke("dock_launch", { path: a.path }).then(() => true).catch(() => false);
+      if (!ok) b.classList.add("missing");
       close(true);
     });
     b.addEventListener("contextmenu", (e) => {

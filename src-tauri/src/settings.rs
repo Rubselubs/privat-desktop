@@ -215,6 +215,26 @@ pub struct DockApp {
     pub name: String,
 }
 
+/// Jarvis-skjermsparer (bildene i bakgrunnsbiblioteket).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScreensaverSettings {
+    /// Slått av (standard: på).
+    pub off: bool,
+    /// Minutter uten mus/tastatur/håndkontroll før den starter.
+    pub delay_min: u32,
+    /// Har sjekket Windows sin «slå av skjermen etter» én gang.
+    pub display_checked: bool,
+    /// Windows sin egen skjermsparer var på før vi slo den av (settes tilbake hvis vår slås av).
+    pub win_saver_was_on: bool,
+}
+
+impl Default for ScreensaverSettings {
+    fn default() -> Self {
+        Self { off: false, delay_min: 2, display_checked: false, win_saver_was_on: false }
+    }
+}
+
 /// Såpeboblen til venstre på skrivebordet med festede apper.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -311,6 +331,7 @@ pub struct Settings {
     pub wallpaper: WallpaperSettings,
     pub dock: DockSettings,
     pub bubble: BubbleSettings,
+    pub screensaver: ScreensaverSettings,
     pub borders: BorderSettings,
     pub hotkeys: HotkeySettings,
     /// Settes til true første gang appen har slått på autostart.

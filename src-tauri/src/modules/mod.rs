@@ -5,6 +5,7 @@ pub mod chat;
 pub mod dock;
 pub mod jarvis;
 pub mod music;
+pub mod screensaver;
 pub mod audioviz;
 pub mod sysmon;
 pub mod wallpaper;

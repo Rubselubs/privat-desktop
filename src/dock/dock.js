@@ -318,6 +318,7 @@ function appMenu(i) {
 async function dockMenu() {
   const jarvis = await invoke("jarvis_get").catch(() => ({ enabled: false }));
   const bubble = await invoke("bubble_enabled").catch(() => false);
+  const ss = await invoke("screensaver_get").catch(() => null);
   popup([
     { id: "add", text: "Legg til app …", action: addApps },
     {
@@ -330,6 +331,7 @@ async function dockMenu() {
     },
     { item: "Separator" },
     { id: "wp", text: "Bakgrunner …", action: () => invoke("dock_toggle_panel", { label: "wallpapers" }) },
+    ...(ss ? [screensaverMenu(ss)] : []),
     {
       id: "taskbar",
       text: "Skjul Windows-oppgavelinja",
@@ -386,6 +388,54 @@ async function dockMenu() {
     { id: "off", text: "Skjul dokken (slå på igjen fra ikonet ved klokka)", action: () => invoke("dock_hide") },
     { id: "quit", text: "Avslutt Privat Desktop", action: () => invoke("dock_quit") },
   ]);
+}
+
+// ⚙ → Skjermsparer: på/av, når den starter, og når Windows slår av skjermen.
+function screensaverMenu(ss) {
+  const fmt = (m) => (m >= 60 ? `${m / 60} t` : `${m} min`);
+  const offSec = ss.display_off_sec;
+  const offChoices = [5, 10, 15, 20, 30, 60, 120];
+  const offItems = offChoices.map((m) => ({
+    id: "ss-off-" + m,
+    text: fmt(m),
+    checked: offSec === m * 60,
+    action: () => invoke("screensaver_set_display_off", { minutes: m }),
+  }));
+  offItems.push({
+    id: "ss-off-0",
+    text: "Aldri",
+    checked: offSec === 0,
+    action: () => invoke("screensaver_set_display_off", { minutes: 0 }),
+  });
+  if (offSec != null && offSec !== 0 && !offChoices.some((m) => m * 60 === offSec)) {
+    const now = offSec < 60 ? `${offSec} sek` : fmt(Math.round(offSec / 60));
+    offItems.unshift({ id: "ss-off-now", text: `Nå: ${now}`, checked: true, enabled: false }, { item: "Separator" });
+  }
+  return {
+    id: "ss",
+    text: "Skjermsparer",
+    items: [
+      {
+        id: "ss-on",
+        text: "Jarvis-skjermsparer",
+        checked: !!ss.enabled,
+        action: () => invoke("screensaver_set", { enabled: !ss.enabled }),
+      },
+      {
+        id: "ss-delay",
+        text: `Starter etter (${fmt(ss.delay_min)})`,
+        items: [1, 2, 3, 5, 10, 15, 30].map((m) => ({
+          id: "ss-d-" + m,
+          text: fmt(m),
+          checked: ss.delay_min === m,
+          action: () => invoke("screensaver_set", { delayMin: m }),
+        })),
+      },
+      { id: "ss-disp", text: "Slå av skjermen etter", enabled: offSec != null, items: offItems },
+      { item: "Separator" },
+      { id: "ss-test", text: "Vis nå", action: () => invoke("screensaver_show") },
+    ],
+  };
 }
 
 async function addApps() {

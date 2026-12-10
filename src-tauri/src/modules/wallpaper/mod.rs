@@ -157,7 +157,7 @@ fn ensure_scanned(app: &AppHandle) {
     }
 }
 
-fn items(app: &AppHandle) -> Vec<Item> {
+pub(crate) fn items(app: &AppHandle) -> Vec<Item> {
     ensure_scanned(app);
     app.state::<WallpaperState>().lib.lock().unwrap().items.clone()
 }

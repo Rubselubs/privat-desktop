@@ -429,6 +429,7 @@ pub fn get_settings(state: tauri::State<SettingsState>) -> Settings {
 
 #[tauri::command]
 pub fn get_panel_settings(label: String, state: tauri::State<SettingsState>) -> PanelSettings {
+    crate::startup_ok();
     state.get().panel(&label)
 }
 

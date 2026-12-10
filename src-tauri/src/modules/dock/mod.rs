@@ -439,6 +439,7 @@ pub fn panel_changed(app: &AppHandle) {
 
 #[tauri::command]
 pub async fn dock_get(app: AppHandle) -> DockView {
+    crate::startup_ok();
     let s = app.state::<SettingsState>().get().dock;
     DockView {
         apps: s.apps,

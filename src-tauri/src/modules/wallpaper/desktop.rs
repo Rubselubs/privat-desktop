@@ -199,11 +199,65 @@ mod imp {
         );
     }
 
-    /// Henger vinduet fortsatt bak ikonene?
+    /// Henger vinduet fortsatt bak ikonene, synlig og rett under dem?
+    /// (Bytter du bakgrunnstype i Windows, f.eks. til ensfarget, lager/flytter Utforsker
+    /// sine egne lag, og vårt vindu kan havne bak dem eller bli skjult.)
     pub fn is_attached(hwnd: isize, parent: isize) -> bool {
         unsafe {
-            IsWindow(Some(h(parent))).as_bool()
-                && GetParent(h(hwnd)).map(|p| p.0 as isize == parent).unwrap_or(false)
+            let (me, par) = (h(hwnd), h(parent));
+            if !IsWindow(Some(par)).as_bool() || GetParent(me).map(|p| p != par).unwrap_or(true) {
+                return false;
+            }
+            if !IsWindowVisible(me).as_bool() || !IsWindowVisible(par).as_bool() {
+                return false;
+            }
+            if class_name(par) == "Progman" {
+                // 24H2: skal ligge rett under ikonene i Progman.
+                match find_child(Some(par), None, w!("SHELLDLL_DefView")) {
+                    Some(dv) => {
+                        if GetWindow(dv, GW_HWNDNEXT).ok() != Some(me) {
+                            return false;
+                        }
+                    }
+                    None => return false,
+                }
+            } else {
+                // Eldre: foreldre-WorkerW skal ligge rett bak vinduet med ikonene.
+                let Ok(progman) = FindWindowW(w!("Progman"), PCWSTR::null()) else { return false };
+                match find_defview(progman) {
+                    Some((host, _)) if host != par => {
+                        if find_child(None, Some(host), w!("WorkerW")) != Some(par) {
+                            return false;
+                        }
+                    }
+                    _ => return false,
+                }
+            }
+            !desktop_changed()
+        }
+    }
+
+    static LAST_SIG: std::sync::Mutex<Option<(String, u32)>> = std::sync::Mutex::new(None);
+
+    /// Har du byttet Windows-bakgrunn (bilde ↔ ensfarget ↔ lysbildefremvisning)?
+    fn desktop_changed() -> bool {
+        unsafe {
+            let mut buf = [0u16; 520];
+            let _ = SystemParametersInfoW(
+                SPI_GETDESKWALLPAPER,
+                buf.len() as u32,
+                Some(buf.as_mut_ptr() as *mut _),
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+            );
+            let n = buf.iter().position(|&c| c == 0).unwrap_or(0);
+            let sig = (
+                String::from_utf16_lossy(&buf[..n]),
+                windows::Win32::Graphics::Gdi::GetSysColor(windows::Win32::Graphics::Gdi::COLOR_BACKGROUND),
+            );
+            let mut g = LAST_SIG.lock().unwrap();
+            let changed = g.as_ref().is_some_and(|old| *old != sig);
+            *g = Some(sig);
+            changed
         }
     }
 

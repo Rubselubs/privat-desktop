@@ -22,8 +22,49 @@ use tauri::Manager;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+static SAFE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SAFE2: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Kalles når et vindu har lastet (dokken/et panel): oppstarten gikk bra.
+pub fn startup_ok() {
+    let flag = logfile::dir().join("oppstart-pagar");
+    if flag.exists() && std::fs::remove_file(&flag).is_ok() {
+        logfile::write("oppstart: vinduene lastet OK");
+    }
+}
+
 pub fn run() {
     logfile::init();
+    // Sikker modus: lastet ikke vinduene forrige gang (krasj eller heng, f.eks. når
+    // skjermkortet til Edge/WebView2 krasjer), start uten skjermkort og uten de nyeste
+    // tilleggene til en ny versjon kommer. Da kan appen alltid oppdatere seg selv.
+    {
+        let ver = env!("CARGO_PKG_VERSION");
+        let flag = logfile::dir().join("oppstart-pagar");
+        let safe_file = logfile::dir().join("sikker-modus");
+        // Innhold: "<versjon>:<nivå>". Nivå 1 = uten skjermkort og tillegg, 2 = også uten bakgrunn.
+        let read = || {
+            let t = std::fs::read_to_string(&safe_file).unwrap_or_default();
+            let (v, l) = t.trim().split_once(':').unwrap_or((t.trim(), "1"));
+            if v == ver { l.parse::<u8>().unwrap_or(1) } else { 0 }
+        };
+        let mut level = read();
+        if flag.exists() {
+            level = (level + 1).min(2);
+            let _ = std::fs::write(&safe_file, format!("{ver}:{level}"));
+        }
+        let safe = level >= 1;
+        SAFE.store(safe, std::sync::atomic::Ordering::SeqCst);
+        SAFE2.store(level >= 2, std::sync::atomic::Ordering::SeqCst);
+        let _ = std::fs::write(&flag, "");
+        if safe {
+            // Gjelder alle appens WebView2-vinduer (overstyrer valgene per vindu).
+            std::env::set_var(
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+                "--disable-gpu --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --autoplay-policy=no-user-gesture-required",
+            );
+        }
+    }
     tauri::Builder::default()
         // Starter du appen to ganger, vises bare musikkpanelet i den som kjører.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -59,23 +100,10 @@ pub fn run() {
                 });
             }
 
-            // Sikker modus: krasjet forrige oppstart (før 30 s), hopp over de nyeste
-            // tilleggene til en ny versjon kommer. Da kan appen alltid oppdatere seg selv.
-            let ver = app.package_info().version.to_string();
-            let flag = logfile::dir().join("oppstart-pagar");
-            let safe_file = logfile::dir().join("sikker-modus");
-            if flag.exists() {
-                let _ = std::fs::write(&safe_file, &ver);
-            }
-            let safe = std::fs::read_to_string(&safe_file).map(|v| v.trim() == ver).unwrap_or(false);
+            let safe = SAFE.load(std::sync::atomic::Ordering::SeqCst);
             if safe {
-                logfile::write("SIKKER MODUS: en tidligere oppstart krasjet. Hopper over boble, Jarvis, skjermsparer og lydvisualisering til neste versjon.");
+                logfile::write("SIKKER MODUS: en tidligere oppstart feilet. Uten skjermkort i appens vinduer, og uten boble, Jarvis, skjermsparer og lydvisualisering til neste versjon.");
             }
-            let _ = std::fs::write(&flag, "");
-            std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_secs(30));
-                let _ = std::fs::remove_file(&flag);
-            });
 
             logfile::write("oppstart: tray-ikon");
             tray::setup(&handle)?;
@@ -85,7 +113,11 @@ pub fn run() {
             panels::restore_panels(&handle);
             logfile::write("oppstart: bakgrunn");
             // Animert bakgrunn bak ikonene (egen tråd: skann bibliotek, pause, rotasjon).
-            modules::wallpaper::start(&handle);
+            if !SAFE2.load(std::sync::atomic::Ordering::SeqCst) {
+                modules::wallpaper::start(&handle);
+            } else {
+                logfile::write("SIKKER MODUS 2: hopper over den animerte bakgrunnen.");
+            }
             // App-dokken på venstre side (erstatter skrivebordsikonene).
             logfile::write("oppstart: app-dokk");
             modules::dock::start(&handle);

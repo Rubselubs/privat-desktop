@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.13.11_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.14.1_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
@@ -93,6 +93,13 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   Claude-vinduet og dokken til det som ligger under (f.eks. spillet). Panelene blir svakere så du ser det.
 - **Pause**: standard er nå bare når et spill/program er i **fullskjerm** (ikke når f.eks. Discord er maksimert),
   og bare på skjermen der programmet er.
+
+## Nytt i 0.14.1
+
+- **Mindre minne og færre prosesser:** alle vinduene deler nå én innebygd nettleser
+  i stedet for tre (Claude-panelet har fortsatt sin egen). Musikk-, system-, bakgrunns-
+  og Claude-panelet lukkes helt når de har vært skjult i 5 minutter. Lyddata til
+  bakgrunnen stopper mens bakgrunnen står på pause (f.eks. når du spiller).
 
 ## Nytt i 0.13.11
 

@@ -61,6 +61,9 @@ mod stub {
     pub fn icon_source(_path: &str) -> Vec<String> {
         Vec::new()
     }
+    pub fn shell_item_ok(_path: &str) -> bool {
+        true
+    }
     pub fn set_desktop_icons_visible(_visible: bool) -> bool {
         false
     }
@@ -116,7 +119,35 @@ mod imp {
                 return Ok(());
             }
         }
-        launch(path)
+        // Virker ikke den lagrede stien (gammel versjonsmappe, app-ID Windows ikke
+        // kjenner igjen …), prøv samme app via Start-menyen o.l.
+        let shell_ok = !path.to_ascii_lowercase().starts_with("shell:") || shell_item_ok(path);
+        if shell_ok {
+            if launch(path).is_ok() {
+                return Ok(());
+            }
+        }
+        for alt in icon_source(path) {
+            if alt != path && launch(&alt).is_ok() {
+                crate::logfile::write(&format!("start: {path} virket ikke, startet {alt}"));
+                return Ok(());
+            }
+        }
+        Err(format!("Kunne ikke starte {path}"))
+    }
+
+    /// Kjenner Windows igjen denne shell:AppsFolder\…-stien?
+    pub fn shell_item_ok(path: &str) -> bool {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let mut pidl: *mut windows::Win32::UI::Shell::Common::ITEMIDLIST = std::ptr::null_mut();
+            let ok = windows::Win32::UI::Shell::SHParseDisplayName(&HSTRING::from(path), None, &mut pidl, 0, None).is_ok()
+                && !pidl.is_null();
+            if !pidl.is_null() {
+                CoTaskMemFree(Some(pidl as *const _));
+            }
+            ok
+        }
     }
 
     fn launch(path: &str) -> Result<(), String> {

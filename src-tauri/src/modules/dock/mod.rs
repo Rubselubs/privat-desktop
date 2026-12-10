@@ -14,7 +14,7 @@
 //! første gang) henger hele appen på Windows. Det var feilen i 0.4.0.
 
 mod tray;
-mod win;
+pub(crate) mod win;
 
 use crate::panels;
 use crate::settings::{DockApp, SettingsState};

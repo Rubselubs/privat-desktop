@@ -202,6 +202,8 @@ pub fn run() {
             modules::borders::accent_auto_get,
             modules::borders::accent_auto_set,
             modules::borders::accent_auto_report,
+            modules::borders::winaccent::win_accent_enabled,
+            modules::borders::winaccent::win_accent_set_enabled,
             modules::chat::chat_open_url,
             modules::dock::dock_launch,
             modules::dock::dock_focus,

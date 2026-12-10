@@ -320,6 +320,7 @@ async function dockMenu() {
   const bubble = await invoke("bubble_enabled").catch(() => false);
   const ss = await invoke("screensaver_get").catch(() => null);
   const lock = await invoke("lockscreen_enabled").catch(() => false);
+  const winAcc = await invoke("win_accent_enabled").catch(() => false);
   popup([
     { id: "add", text: "Legg til app …", action: addApps },
     {
@@ -365,6 +366,13 @@ async function dockMenu() {
           checked: !window.Accent.auto && window.Accent.hex === c,
           action: () => window.Accent.set(c),
         })),
+        { item: "Separator" },
+        {
+          id: "acc-win",
+          text: "Windows-farge følger Jarvis",
+          checked: !!winAcc,
+          action: () => invoke("win_accent_set_enabled", { on: !winAcc }),
+        },
       ],
     },
     {

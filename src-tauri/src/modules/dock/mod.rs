@@ -562,8 +562,30 @@ fn ico_png(b: &[u8]) -> Option<Vec<u8>> {
     best.map(|(_, v)| v)
 }
 
+/// Ikoner vi har funnet før lagres på disk, så de overlever omstart/oppdatering
+/// selv om nettleseren en gang ikke gir dem fra seg.
+fn icon_cache_file(path: &str) -> PathBuf {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    path.to_lowercase().hash(&mut h);
+    crate::logfile::dir().join("ikon-cache").join(format!("{:016x}.png", h.finish()))
+}
+
 pub(crate) fn pwa_icon_png(path: &str) -> Option<Vec<u8>> {
+    let cache = icon_cache_file(path);
     let r = pwa_icon_inner(path);
+    if let Some(b) = &r {
+        if std::fs::read(&cache).ok().as_deref() != Some(b.as_slice()) {
+            let _ = std::fs::create_dir_all(cache.parent().unwrap());
+            let _ = std::fs::write(&cache, b);
+        }
+        return r;
+    }
+    if let Ok(b) = std::fs::read(&cache) {
+        if png_width(&b) > 0 {
+            return Some(b);
+        }
+    }
     if r.is_none() && (path.contains("_crx_") || path.to_lowercase().ends_with(".lnk")) {
         if let Some((t, id, _)) = pwa_of(path) {
             crate::logfile::write(&format!("ikon: fant ikke app-ikon for {path} ({t}, {id})"));
@@ -593,14 +615,17 @@ fn pwa_icon_inner(path: &str) -> Option<Vec<u8>> {
             let wa = prof.join("Web Applications");
             // 1) Ikonene fra nettsidens manifest (PNG opptil 512 px).
             let mut best = None;
-            best_png(&wa.join("Manifest Resources").join(&id), 0, &mut best);
+            for d in id_dirs(&wa.join("Manifest Resources"), &id, "") {
+                best_png(&d, 0, &mut best);
+            }
             if let Some((_, b)) = best {
                 return Some(b);
             }
         }
         for prof in &profiles {
             // 2) Ikonet nettleseren lagde til snarveien (.ico i _crx_<id>).
-            let Ok(rd) = std::fs::read_dir(prof.join("Web Applications").join(format!("_crx_{id}"))) else { continue };
+            for d in id_dirs(&prof.join("Web Applications"), &id, "_crx_") {
+            let Ok(rd) = std::fs::read_dir(d) else { continue };
             for e in rd.flatten() {
                 if e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("ico")) {
                     if let Some(png) = std::fs::read(e.path()).ok().and_then(|b| ico_png(&b)) {
@@ -608,9 +633,28 @@ fn pwa_icon_inner(path: &str) -> Option<Vec<u8>> {
                     }
                 }
             }
+            }
         }
     }
     None
+}
+
+/// Mapper for app-id-en. Windows-ID-en (AUMID) kan ha en forkortet id
+/// (f.eks. 26 av 32 tegn), så godta mapper som starter med den.
+fn id_dirs(parent: &Path, id: &str, prefix: &str) -> Vec<PathBuf> {
+    let exact = parent.join(format!("{prefix}{id}"));
+    if exact.is_dir() {
+        return vec![exact];
+    }
+    let want = format!("{prefix}{id}").to_lowercase();
+    std::fs::read_dir(parent)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with(&want)))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Appens originale ikon som PNG (data-URL), bare for nettleser-apper. Ellers null.

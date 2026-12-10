@@ -506,9 +506,12 @@ pub async fn transcribe(audio: Vec<u8>, mime: &str) -> Result<String, String> {
 
 /// Som `transcribe`, men med et hint om ord som kan dukke opp (stavemåte).
 pub async fn transcribe_with(audio: Vec<u8>, mime: &str, prompt: Option<&str>) -> Result<String, String> {
-    let api_key = keys::get("groq").ok_or_else(|| {
-        "Tale bruker Groq. Legg inn en gratis Groq-nøkkel under ⚙ → API-nøkler.".to_string()
-    })?;
+    let Some(api_key) = keys::get("groq") else {
+        if let Some(g) = keys::get("gemini") {
+            return gemini_transcribe(&g, audio, mime, prompt).await;
+        }
+        return Err("Tale trenger en Groq- eller Gemini-nøkkel under ⚙ → API-nøkler.".to_string());
+    };
     let ext = if mime.contains("ogg") { "ogg" } else if mime.contains("mp4") { "m4a" } else if mime.contains("wav") { "wav" } else { "webm" };
     let part = reqwest::multipart::Part::bytes(audio)
         .file_name(format!("tale.{ext}"))
@@ -536,9 +539,12 @@ pub async fn transcribe_with(audio: Vec<u8>, mime: &str, prompt: Option<&str>) -
 
 /// «Jarvis»: gjør en talt kommando om til JSON (handling + mål) med en rask Groq-modell.
 pub async fn jarvis_intent(system: &str, command: &str) -> Result<Value, String> {
-    let api_key = keys::get("groq").ok_or_else(|| {
-        "Jarvis bruker Groq. Legg inn en gratis Groq-nøkkel i AI-chatten under ⚙ → API-nøkler.".to_string()
-    })?;
+    let Some(api_key) = keys::get("groq") else {
+        if let Some(g) = keys::get("gemini") {
+            return gemini_intent(&g, system, command).await;
+        }
+        return Err("Jarvis trenger en Groq- eller Gemini-nøkkel i AI-chatten under ⚙ → API-nøkler.".to_string());
+    };
     let mut last = String::new();
     for model in ["openai/gpt-oss-20b", "openai/gpt-oss-120b"] {
         let body = json!({
@@ -582,6 +588,65 @@ pub async fn jarvis_intent(system: &str, command: &str) -> Result<Value, String>
 }
 
 // ---------------- Google Gemini ----------------
+
+/// Én ikke-strømmet Gemini-forespørsel; gir teksten i svaret.
+async fn gemini_text(api_key: &str, body: Value) -> Result<String, String> {
+    let model = crate::settings::GEMINI_DEFAULT;
+    let resp = client()
+        .post(format!("{GEMINI_URL}/models/{model}:generateContent"))
+        .header("x-goog-api-key", api_key)
+        .timeout(Duration::from_secs(30))
+        .json(&body)
+        .send()
+        .await
+        .map_err(net_err)?;
+    let v: Value = check_status(resp, "Gemini").await?.json().await.map_err(|e| e.to_string())?;
+    let mut out = String::new();
+    for p in v["candidates"][0]["content"]["parts"].as_array().into_iter().flatten() {
+        if p["thought"].as_bool() != Some(true) {
+            out.push_str(p["text"].as_str().unwrap_or(""));
+        }
+    }
+    Ok(out.trim().to_string())
+}
+
+/// Tale til tekst med Gemini (brukes når det ikke finnes noen Groq-nøkkel).
+async fn gemini_transcribe(api_key: &str, audio: Vec<u8>, mime: &str, prompt: Option<&str>) -> Result<String, String> {
+    use base64::Engine;
+    let mut ask = String::from(
+        "Transcribe this audio exactly, in the language spoken (often Norwegian or English). \
+         Reply with only the transcript, no quotes or comments. If nothing is said, reply with nothing.",
+    );
+    if let Some(p) = prompt {
+        ask.push_str(&format!(" Words that may appear: {p}"));
+    }
+    let body = json!({
+        "contents": [{ "role": "user", "parts": [
+            { "inline_data": { "mime_type": mime.split(';').next().unwrap_or("audio/webm"),
+                               "data": base64::engine::general_purpose::STANDARD.encode(&audio) } },
+            { "text": ask },
+        ]}],
+        "generationConfig": { "temperature": 0 },
+    });
+    gemini_text(api_key, body).await
+}
+
+/// «Jarvis»-kommando til JSON med Gemini (når det ikke finnes noen Groq-nøkkel).
+async fn gemini_intent(api_key: &str, system: &str, command: &str) -> Result<Value, String> {
+    let body = json!({
+        "systemInstruction": { "parts": [{ "text": system }] },
+        "contents": [{ "role": "user", "parts": [{ "text": command }] }],
+        "generationConfig": { "temperature": 0.2, "responseMimeType": "application/json" },
+    });
+    let text = gemini_text(api_key, body).await?;
+    let (a, b) = (text.find('{'), text.rfind('}'));
+    if let (Some(a), Some(b)) = (a, b) {
+        if let Ok(j) = serde_json::from_str::<Value>(&text[a..=b]) {
+            return Ok(j);
+        }
+    }
+    Err("Gemini ga et svar Jarvis ikke forsto".into())
+}
 
 async fn gemini(req: Request, on: &mut (impl FnMut(Piece) + Send)) -> Result<Option<String>, String> {
     let api_key = key("gemini", "Gemini")?;

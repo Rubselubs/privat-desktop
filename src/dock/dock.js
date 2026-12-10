@@ -489,26 +489,12 @@ listen("dock-panels", (e) => setPanels(...e.payload));
 listen("ctrl-through", (e) => document.documentElement.classList.toggle("ctrl-through", !!e.payload));
 load();
 
-// ^ = skjulte ikoner i systemstatusfeltet (programmer som er minimert dit).
-// Henter ikonene fra Windows sitt systemstatusfelt og viser dem i en egen meny,
-// så oppgavelinja kan være helt borte. Klikk = som et vanlig klikk på ikonet.
-$("btnTray").addEventListener("click", async () => {
-  let names = [];
-  try {
-    names = await invoke("dock_tray_list");
-  } catch {}
-  const items = names.map((n, i) => ({
-    id: "tray-" + i,
-    text: n.length > 60 ? n.slice(0, 58) + "…" : n,
-    action: async () => {
-      const ok = await invoke("dock_tray_click", { name: n }).catch(() => false);
-      if (!ok) invoke("dock_tray").catch(() => {});
-    },
-  }));
-  if (!items.length) items.push({ id: "tray-none", text: "Fant ingen ikoner her", enabled: false });
-  items.push({ item: "Separator" });
-  items.push({ id: "tray-peek", text: "Vis Windows sitt felt (høyreklikk på ikoner)", action: () => invoke("dock_tray").catch(() => {}) });
-  popup(items);
+// ^ = systemstatusfeltet (programmer ved klokka, f.eks. Black Desert).
+// Åpner en liten boks over knappen med de ekte ikonene, som «Vis skjulte ikoner»
+// på oppgavelinja. Klikk = åpne, høyreklikk = appens egen meny.
+$("btnTray").addEventListener("click", () => {
+  const r = $("btnTray").getBoundingClientRect();
+  invoke("dock_tray_flyout", { x: r.left + r.width / 2, y: r.top }).catch(() => invoke("dock_tray").catch(() => {}));
 });
 
 // ---------- Språk ----------

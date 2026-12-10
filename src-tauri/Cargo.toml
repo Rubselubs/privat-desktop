@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.12.1"
+version = "0.12.2"
 description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 
@@ -76,6 +76,8 @@ windows = { version = "0.61", features = [
   "Globalization",
   "Storage",
   "Win32_System_Registry",
+  # Tray i dokken: hvilke programmer kjører
+  "Win32_System_Diagnostics_ToolHelp",
 ] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]

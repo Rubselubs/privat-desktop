@@ -636,7 +636,7 @@ mod imp {
     // UI Automation (samme som skjermlesere) til å finne knappene i feltet og
     // "trykke" på dem, uten å vise oppgavelinja.
 
-    fn tray_buttons() -> Vec<(String, windows::Win32::UI::Accessibility::IUIAutomationElement)> {
+    pub fn tray_buttons() -> Vec<(String, windows::Win32::UI::Accessibility::IUIAutomationElement)> {
         use windows::Win32::System::Variant::VARIANT;
         use windows::Win32::UI::Accessibility::*;
         let mut out = Vec::new();
@@ -703,7 +703,7 @@ mod imp {
 
     // ---------- Skjul oppgavelinja helt ----------
 
-    fn taskbars() -> Vec<HWND> {
+    pub fn taskbars() -> Vec<HWND> {
         let mut v = Vec::new();
         if let Ok(t) = unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) } {
             v.push(t);
@@ -801,7 +801,7 @@ mod imp {
 
     // ---------- Systemstatusfeltet (ikonene ved klokka, f.eks. BDO) ----------
 
-    static PEEK_UNTIL: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    pub static PEEK_UNTIL: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
     /// Viser Windows-oppgavelinja et øyeblikk og åpner "Vis skjulte ikoner",
     /// så du kan klikke på ikonene der (f.eks. Black Desert). Skjules igjen etterpå.

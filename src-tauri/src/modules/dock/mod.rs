@@ -13,6 +13,7 @@
 //! på hovedtråden, og hvis den lager et nytt vindu (f.eks. åpner AI-chatten
 //! første gang) henger hele appen på Windows. Det var feilen i 0.4.0.
 
+mod tray;
 mod win;
 
 use crate::panels;
@@ -595,6 +596,98 @@ pub async fn dock_tray_list() -> Vec<String> {
 #[tauri::command]
 pub async fn dock_tray_click(name: String) -> bool {
     tauri::async_runtime::spawn_blocking(move || win::tray_click(&name)).await.unwrap_or(false)
+}
+
+// ---------- Tray-boksen over ^-knappen (som «Vis skjulte ikoner» på oppgavelinja) ----------
+
+const TRAY: &str = "trayflyout";
+static TRAY_ANCHOR: Mutex<(i32, i32)> = Mutex::new((0, 0));
+
+/// Tray-ikonene med ekte bilder.
+#[tauri::command]
+pub async fn dock_tray_items() -> Vec<tray::TrayItem> {
+    tauri::async_runtime::spawn_blocking(tray::items).await.unwrap_or_default()
+}
+
+/// Venstreklikk (åpne) eller høyreklikk (appens egen meny) på det ekte tray-ikonet.
+#[tauri::command]
+pub async fn dock_tray_activate(app: AppHandle, name: String, promoted: bool, right: bool) -> bool {
+    if let Some(w) = app.get_webview_window(TRAY) {
+        let _ = w.hide();
+    }
+    let ok = tauri::async_runtime::spawn_blocking(move || tray::activate(&name, promoted, right))
+        .await
+        .unwrap_or(false);
+    if !ok {
+        // Fant ikke ikonet: vis Windows sitt eget felt i stedet.
+        let _ = tauri::async_runtime::spawn_blocking(win::tray_peek).await;
+    }
+    ok
+}
+
+/// Åpner tray-boksen over ^-knappen. `x`/`y` = midten/toppen av knappen i dokken (logiske piksler).
+#[tauri::command]
+pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(TRAY) {
+        if w.is_visible().unwrap_or(false) {
+            let _ = w.hide();
+            return Ok(());
+        }
+    }
+    let dock = app.get_webview_window(LABEL).ok_or("ingen dokk")?;
+    let pos = dock.outer_position().map_err(|e| e.to_string())?;
+    let scale = dock.scale_factor().unwrap_or(1.0);
+    *TRAY_ANCHOR.lock().unwrap() = (pos.x + (x * scale) as i32, pos.y + ((y - 14.0) * scale) as i32);
+    match app.get_webview_window(TRAY) {
+        Some(w) => {
+            let _ = w.emit("tray-open", ());
+        }
+        None => {
+            let w = WebviewWindowBuilder::new(&app, TRAY, WebviewUrl::App("dock/tray.html".into()))
+                .title("Systemstatusfelt")
+                .decorations(false)
+                .transparent(true)
+                .shadow(false)
+                .resizable(false)
+                .skip_taskbar(true)
+                .always_on_top(true)
+                .visible(false)
+                .inner_size(240.0, 120.0)
+                .build()
+                .map_err(|e| e.to_string())?;
+            let w2 = w.clone();
+            w.on_window_event(move |e| match e {
+                WindowEvent::Focused(false) => {
+                    let _ = w2.hide();
+                }
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = w2.hide();
+                }
+                _ => {}
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Boksen vet hvor stor den blir; plasser den over ^-knappen og vis den.
+#[tauri::command]
+pub async fn tray_flyout_place(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
+    let win = app.get_webview_window(TRAY).ok_or("ingen boks")?;
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let (ax, top) = *TRAY_ANCHOR.lock().unwrap();
+    let (pw, ph) = ((w * scale) as i32, (h * scale) as i32);
+    let mut x = ax - pw / 2;
+    if let Some(m) = win.current_monitor().ok().flatten().or(app.primary_monitor().ok().flatten()) {
+        let r = m.position().x + m.size().width as i32;
+        x = x.clamp(m.position().x + 4, r - pw - 4);
+    }
+    win.set_size(PhysicalSize::new(pw as u32, ph as u32)).map_err(|e| e.to_string())?;
+    win.set_position(PhysicalPosition::new(x, top - ph)).map_err(|e| e.to_string())?;
+    win.show().map_err(|e| e.to_string())?;
+    let _ = win.set_focus();
+    Ok(())
 }
 
 /// Språket du skriver på nå (f.eks. "NOR").

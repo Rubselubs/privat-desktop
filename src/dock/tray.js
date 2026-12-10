@@ -1,0 +1,70 @@
+// Boksen over ^-knappen i dokken: ikonene i systemstatusfeltet, som på oppgavelinja.
+//   Klikk       = åpne (samme som et klikk på ikonet ved klokka)
+//   Høyreklikk  = appens egen meny (f.eks. «Avslutt»)
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const $ = (id) => document.getElementById(id);
+const COLS = 5, CELL = 40, GAP = 4, PAD = 8;
+const exeIcons = new Map();
+
+async function exeIcon(exe) {
+  if (!exe) return null;
+  if (exeIcons.has(exe)) return exeIcons.get(exe);
+  let url = null;
+  try {
+    const ic = await invoke("dock_icon", { path: exe });
+    if (ic) {
+      const bin = atob(ic.rgba);
+      const px = new Uint8ClampedArray(bin.length);
+      for (let i = 0; i < bin.length; i++) px[i] = bin.charCodeAt(i);
+      const c = document.createElement("canvas");
+      c.width = ic.w;
+      c.height = ic.h;
+      c.getContext("2d").putImageData(new ImageData(px, ic.w, ic.h), 0, 0);
+      url = c.toDataURL("image/png");
+    }
+  } catch {}
+  exeIcons.set(exe, url);
+  return url;
+}
+
+function place(n) {
+  const cols = Math.max(1, Math.min(COLS, n));
+  const rows = Math.max(1, Math.ceil(n / COLS));
+  document.documentElement.style.setProperty("--cols", cols);
+  const w = n ? cols * CELL + (cols - 1) * GAP + PAD * 2 + 2 : 170;
+  const h = n ? rows * CELL + (rows - 1) * GAP + PAD * 2 + 2 + 10 : 52;
+  return invoke("tray_flyout_place", { w, h }).catch(() => {});
+}
+
+async function load() {
+  const items = (await invoke("dock_tray_items").catch(() => [])) || [];
+  const grid = $("grid");
+  grid.innerHTML = "";
+  $("empty").hidden = items.length > 0;
+  $("empty").textContent = "Ingen ikoner ved klokka";
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.className = "it";
+    b.title = it.name;
+    b.textContent = (it.name[0] || "?").toUpperCase();
+    const setImg = (url) => url && (b.innerHTML = `<img src="${url}" alt="" />`);
+    if (it.png) setImg(it.png);
+    else exeIcon(it.exe).then(setImg);
+    const act = (right) => invoke("dock_tray_activate", { name: it.name, promoted: it.promoted, right }).catch(() => {});
+    b.addEventListener("click", () => act(false));
+    b.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      act(true);
+    });
+    grid.appendChild(b);
+  }
+  await place(items.length);
+}
+
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") window.__TAURI__.window.getCurrentWindow().hide();
+});
+listen("tray-open", load);
+load();

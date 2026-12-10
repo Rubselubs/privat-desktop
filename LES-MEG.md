@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.14.1_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.14.5_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
@@ -93,6 +93,14 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   Claude-vinduet og dokken til det som ligger under (f.eks. spillet). Panelene blir svakere så du ser det.
 - **Pause**: standard er nå bare når et spill/program er i **fullskjerm** (ikke når f.eks. Discord er maksimert),
   og bare på skjermen der programmet er.
+
+## Nytt i 0.14.5
+
+- **Minne:** alle vinduene deler nå én renderer-prosess. Bilder og levende bakgrunner
+  holdes i skjermstørrelse, ikke i full filstørrelse (et 8K-bilde tok før 130 MB).
+  Skjulte paneler og bakgrunn på pause ber WebView2 om å frigjøre minne.
+- **Tips:** 4K-videoer bruker mest minne (videodekoding). En 1440p- eller 1080p-video ser
+  nesten lik ut som bakgrunn og bruker langt mindre.
 
 ## Nytt i 0.14.1
 

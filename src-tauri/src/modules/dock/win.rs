@@ -58,6 +58,9 @@ mod stub {
     pub fn icon_rgba(_path: &str) -> Option<(u32, u32, Vec<u8>)> {
         None
     }
+    pub fn icon_source(_path: &str) -> Vec<String> {
+        Vec::new()
+    }
     pub fn set_desktop_icons_visible(_visible: bool) -> bool {
         false
     }
@@ -354,6 +357,55 @@ mod imp {
                 SHGetPropertyStoreFromParsingName(&HSTRING::from(path), None, GPS_DEFAULT).ok()?;
             prop_string(&store)
         }
+    }
+
+    /// Andre steder å hente ikonet fra når selve stien ikke gir noe
+    /// (Discord/Medal/Brave festet fra et åpent vindu, eller en gammel versjonsmappe).
+    pub fn icon_source(path: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        // 1) Et åpent vindu med samme app-ID: bruk exe-en det kjører fra.
+        let k = key_of(path);
+        if let Some(w) = app_windows().into_iter().find(|w| matches(&k, w)) {
+            out.push(w.exe.clone());
+        }
+        // 2) Squirrel-apper (Discord, Medal …): exe i en gammel app-x.y.z-mappe.
+        let pb = std::path::Path::new(path);
+        if !path.to_ascii_lowercase().starts_with("shell:") && !pb.exists() {
+            if let (Some(name), Some(ver)) = (pb.file_name(), pb.parent()) {
+                if let Some(root) = ver.parent() {
+                    let mut dirs: Vec<_> = std::fs::read_dir(root)
+                        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| {
+                            p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("app-")) && p.join(name).is_file()
+                        }).collect())
+                        .unwrap_or_default();
+                    dirs.sort();
+                    if let Some(d) = dirs.last() {
+                        out.push(d.join(name).to_string_lossy().to_string());
+                    }
+                }
+            }
+        }
+        // 3) Start-menyen: snarvei med samme app-ID, ellers samme navn.
+        let id = aumid_of_path(path).unwrap_or_default();
+        let last = id.rsplit(['.', '\\']).next().unwrap_or("").to_lowercase();
+        let stem = pb.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let menu = crate::modules::jarvis::actions::start_menu();
+        if !id.is_empty() {
+            for (_, lnk) in &menu {
+                if lnk.to_lowercase().ends_with(".lnk") && aumid_of_path(lnk).is_some_and(|a| a.eq_ignore_ascii_case(&id)) {
+                    out.push(lnk.clone());
+                }
+            }
+        }
+        for want in [last, stem] {
+            if want.len() >= 3 {
+                if let Some((_, lnk)) = menu.iter().find(|(n, _)| n.to_lowercase() == want) {
+                    out.push(lnk.clone());
+                }
+            }
+        }
+        out.dedup();
+        out
     }
 
     /// Alle vinduer som oppgavelinja ville vist.

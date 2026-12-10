@@ -34,7 +34,7 @@ async function iconFor(path) {
       url = c.toDataURL("image/png");
     }
   } catch {}
-  iconCache.set(path, url);
+  if (url) iconCache.set(path, url); // ikke husk bommer: prøv igjen neste gang
   return url;
 }
 

@@ -4,6 +4,7 @@
 // Scene-format (lagres som <bilde>.live.json ved siden av bildet):
 //   { v: 1, strength: 0..2, camera: bool,
 //     particles: "none"|"dust"|"snow"|"embers"|"rain"|"petals", eller flere med + (f.eks. "petals+rain"),
+//     petals: bool (legger til blader), density: 0.05..2 (antall partikler, standard 1),
 //     masks: { water, fall, drift, sway, glow, energy }  (energy = lysstriper som flyter og gnistrer)   // PNG data-URL-er (gjennomsiktig = står stille)
 //   }
 
@@ -278,11 +279,15 @@ void main() {
       return k === "none" ? "petals" : k + "+petals";
     }
 
+    // «density» (0.05–2, standard 1) gir færre eller flere partikler.
     function setParticles(kind) {
-      if (kind === partKind) return;
-      partKind = kind;
+      const dens = Math.min(2, Math.max(0.05, Number(scene.density) || 1));
+      const key = kind + "@" + dens;
+      if (key === partKind) return;
+      partKind = key;
       const N = { none: 0, dust: 70, snow: 160, embers: 70, rain: 220, petals: 90 };
-      groups = String(kind || "none").split("+").filter((k) => N[k]).map((k) => ({ kind: k, P: makeParticles(k, N[k]) }));
+      groups = String(kind || "none").split("+").filter((k) => N[k])
+        .map((k) => ({ kind: k, P: makeParticles(k, Math.max(1, Math.round(N[k] * dens))) }));
       pctx.clearRect(0, 0, part.width, part.height);
     }
 
@@ -372,7 +377,7 @@ void main() {
       },
       setOptions(o) {
         Object.assign(scene, o);
-        if (o.particles !== undefined || o.petals !== undefined) setParticles(withPetals(scene));
+        if (o.particles !== undefined || o.petals !== undefined || o.density !== undefined) setParticles(withPetals(scene));
         if (!running) draw();
       },
       setFit(f) { fit = f; draw(); },

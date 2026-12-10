@@ -62,7 +62,7 @@ pub fn run() {
             // Gjelder alle appens WebView2-vinduer (overstyrer valgene per vindu).
             std::env::set_var(
                 "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-                "--disable-gpu --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --autoplay-policy=no-user-gesture-required",
+                &format!("--disable-gpu {}", crate::shared_webview::ARGS),
             );
         }
     }

@@ -23,6 +23,21 @@ function showMsg(text) {
   msg.classList.toggle("hidden", !text);
 }
 
+// Største bredde vi trenger å holde et bilde i: skjermen (med skalering), maks 4K.
+// Et 8K-bilde dekodet i full størrelse tar 130 MB; i skjermstørrelse en brøkdel.
+function maxPixels() {
+  const dpr = window.devicePixelRatio || 1;
+  return {
+    w: Math.min(3840, Math.round((screen.width || 1920) * dpr)),
+    h: Math.min(2160, Math.round((screen.height || 1080) * dpr)),
+  };
+}
+function capSize(w, h) {
+  const m = maxPixels();
+  const k = Math.min(1, Math.max(m.w / w, m.h / h)); // dekk skjermen (cover), aldri større
+  return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
+}
+
 function fitValue(fit) {
   return { cover: "cover", contain: "contain", fill: "fill", center: "none" }[fit] || "cover";
 }
@@ -75,6 +90,7 @@ function releaseVideo(L) {
 
 function drawToCanvas(L, source, w, h) {
   if (!w || !h) return false;
+  [w, h] = capSize(w, h);
   const c = L.canvas || document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -182,7 +198,21 @@ function showImg(L) {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.decoding = "async";
-  img.addEventListener("load", () => L.markReady());
+  img.addEventListener("load", () => {
+    // Stillbilder større enn skjermen: hold bare en kopi i skjermstørrelse.
+    if (L.item.kind === "image" && !L.dead) {
+      const [w, h] = capSize(img.naturalWidth, img.naturalHeight);
+      if (w < img.naturalWidth && drawToCanvas(L, img, img.naturalWidth, img.naturalHeight)) {
+        L.canvas.naturalWidth = w; // så «Følg bakgrunnen» og låseskjermen kan bruke den
+        L.canvas.naturalHeight = h;
+        L.canvas.complete = true;
+        img.remove();
+        img.src = "";
+        L.img = L.canvas;
+      }
+    }
+    L.markReady();
+  });
   img.addEventListener("error", () => {
     L.markReady();
     showMsg(`Kan ikke vise «${L.item.name}».`);

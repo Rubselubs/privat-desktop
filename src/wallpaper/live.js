@@ -109,6 +109,25 @@ void main() {
     });
   }
 
+  // Bilder større enn skjermen skaleres ned før de lastes opp til GPU-en,
+  // så verken det dekodede bildet eller teksturen blir større enn nødvendig.
+  function shrink(img) {
+    const dpr = window.devicePixelRatio || 1;
+    const mw = Math.min(3840, Math.round((screen.width || 1920) * dpr));
+    const mh = Math.min(2160, Math.round((screen.height || 1080) * dpr));
+    const k = Math.min(1, Math.max(mw / img.naturalWidth, mh / img.naturalHeight));
+    if (k >= 0.999) return img;
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k);
+    c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    c.naturalWidth = c.width;
+    c.naturalHeight = c.height;
+    c.complete = true;
+    img.src = "";
+    return c;
+  }
+
   // ---------- Partikler (egen 2D-canvas oppå) ----------
   function makeParticles(kind, n) {
     const P = [];
@@ -362,7 +381,7 @@ void main() {
     api.ready = (async () => {
       if (!gl) throw new Error("WebGL virker ikke her");
       setup();
-      img = await loadImage(opts.url);
+      img = shrink(await loadImage(opts.url));
       api.img = img;
       S.tex.img = makeTex(img);
       await loadScene(scene);

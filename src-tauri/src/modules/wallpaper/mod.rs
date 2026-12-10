@@ -524,11 +524,17 @@ fn update_pause(app: &AppHandle, c: &WallpaperSettings) {
     let changed = {
         let mut rt = st.rt.lock().unwrap();
         let changed = rt.paused != reasons;
-        rt.paused = reasons;
+        rt.paused = reasons.clone();
         changed
     };
     if changed {
         notify(app);
+        // Pauset (f.eks. spill i fullskjerm): be WebView2 frigjøre det den kan.
+        for (i, r) in reasons.iter().enumerate() {
+            if let Some(w) = app.get_webview_window(&label(i)) {
+                crate::shared_webview::set_low_memory(&w, r.is_some());
+            }
+        }
     }
 }
 

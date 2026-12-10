@@ -133,6 +133,7 @@ pub fn show_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
             win.unminimize()?;
         }
         win.show()?;
+        crate::shared_webview::set_low_memory(&win, false);
         if state.get().panel(label).always_on_top {
             // Windows kan glemme "alltid øverst"; sett det på nytt.
             let _ = win.set_always_on_top(false);
@@ -150,6 +151,7 @@ pub fn show_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
 pub fn hide_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
     if let Some(win) = app.get_webview_window(label) {
         win.hide()?;
+        crate::shared_webview::set_low_memory(&win, true);
         // Skjulte paneler bruker minne (Claude-panelet en hel nettleser). Har det vært
         // skjult i 5 minutter, lukkes det helt; neste gang lages det på nytt.
         // (Chatten beholdes: Jarvis sender spørsmål dit.)

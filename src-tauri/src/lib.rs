@@ -59,6 +59,24 @@ pub fn run() {
                 });
             }
 
+            // Sikker modus: krasjet forrige oppstart (før 30 s), hopp over de nyeste
+            // tilleggene til en ny versjon kommer. Da kan appen alltid oppdatere seg selv.
+            let ver = app.package_info().version.to_string();
+            let flag = logfile::dir().join("oppstart-pagar");
+            let safe_file = logfile::dir().join("sikker-modus");
+            if flag.exists() {
+                let _ = std::fs::write(&safe_file, &ver);
+            }
+            let safe = std::fs::read_to_string(&safe_file).map(|v| v.trim() == ver).unwrap_or(false);
+            if safe {
+                logfile::write("SIKKER MODUS: en tidligere oppstart krasjet. Hopper over boble, Jarvis, skjermsparer og lydvisualisering til neste versjon.");
+            }
+            let _ = std::fs::write(&flag, "");
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(30));
+                let _ = std::fs::remove_file(&flag);
+            });
+
             logfile::write("oppstart: tray-ikon");
             tray::setup(&handle)?;
             logfile::write("oppstart: hurtigtaster");
@@ -75,13 +93,18 @@ pub fn run() {
             modules::borders::start(&handle);
             passthrough::start(&handle);
             updater::start(&handle);
-            modules::audioviz::start(&handle);
-            logfile::write("oppstart: boble");
-            modules::bubble::start(&handle);
-            logfile::write("oppstart: Jarvis");
-            modules::jarvis::start(&handle);
-            logfile::write("oppstart: skjermsparer");
-            modules::screensaver::start(&handle);
+            if !safe {
+                modules::audioviz::start(&handle);
+                logfile::write("oppstart: boble");
+                modules::bubble::start(&handle);
+                logfile::write("oppstart: Jarvis");
+                modules::jarvis::start(&handle);
+                logfile::write("oppstart: skjermsparer");
+                modules::screensaver::start(&handle);
+            } else {
+                // Kommandoene trenger tilstanden selv om modulene står av.
+                app.manage(modules::jarvis::JarvisState::default());
+            }
             logfile::watchdog(&handle);
             logfile::write("oppstart: ferdig");
 

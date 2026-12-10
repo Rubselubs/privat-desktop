@@ -20,7 +20,13 @@ pub const W: f64 = 96.0;
 pub const H: f64 = 96.0;
 
 pub fn start(app: &AppHandle) {
-    repair(app);
+    // Reparer gamle stier i bakgrunnen (aldri krasj oppstarten for dette).
+    let a = app.clone();
+    std::thread::spawn(move || {
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| repair(&a))).is_ok() {
+            let _ = a.emit(EVT, ());
+        }
+    });
     let s = app.state::<SettingsState>().get().bubble;
     if !s.imported {
         let found = browser_apps();
@@ -72,13 +78,13 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         .inner_size(W, H)
         // Boblen ligger under alle vinduer. Da kan WebView2 tro at den er dekket til og
         // slutte å tegne/svare (ikonene blir grå og kan ikke klikkes). Slå av den sjekken,
-        // samme oppsett (og mappe) som bakgrunnsvinduene.
+        // Egen mappe: deling med bakgrunnsvinduene kunne krasje oppstarten (0.13.2).
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .data_directory(
             app.path()
                 .app_local_data_dir()
                 .unwrap_or_else(|_| PathBuf::from("."))
-                .join("wallpaper-webview"),
+                .join("bubble-webview"),
         )
         .additional_browser_args(
             "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \

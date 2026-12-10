@@ -23,11 +23,9 @@ $stilMappe = Join-Path $mal "Stil"
 $stilFiler = "manifest.json", "bakgrunn.js", "jarvis.js", "ytmusic-base.css", "ytmusic.css", "docs.css", "LICENSE-catppuccin.txt"
 $github = "https://raw.githubusercontent.com/Rubselubs/privat-desktop/main/brave-theme/stil"
 
-$braveExe = @(
-    (Join-Path $env:LOCALAPPDATA "BraveSoftware\Brave-Browser\Application\brave.exe"),
-    (Join-Path $env:ProgramFiles "BraveSoftware\Brave-Browser\Application\brave.exe"),
-    (Join-Path ${env:ProgramFiles(x86)} "BraveSoftware\Brave-Browser\Application\brave.exe")
-) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+$braveExe = @($env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } |
+    ForEach-Object { Join-Path $_ "BraveSoftware\Brave-Browser\Application\brave.exe" } |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
 $braveData = Join-Path $env:LOCALAPPDATA "BraveSoftware\Brave-Browser\User Data"
 
 # Jarvis-fargen (#rrggbb) -> fargetone h og metning js, samme regel som Privat Desktop
@@ -96,6 +94,13 @@ $($linjer -join ",`n")
   }
 }
 "@
+}
+
+# Vinduet skal aldri bare forsvinne: vis feilen og vent på Enter
+trap {
+    Skriv "`nNoe gikk galt: $($_.Exception.Message)" Red
+    Skriv "(linje $($_.InvocationInfo.ScriptLineNumber))" DarkGray
+    Slutt 1
 }
 
 # ---------------------------------------------------------------------------

@@ -9,7 +9,7 @@ Gir Brave, YouTube Music og Google Docs samme røde Jarvis-HUD som Privat Deskto
 - Bare utseende. Utvidelsen leser ingenting fra sidene og sender ingenting noe sted.
 
 ## Installer
-Høyreklikk `Installer-Brave-Jarvis.ps1` → *Kjør med PowerShell*. Filene legges i `%LOCALAPPDATA%\PrivatDesktop\Brave-Jarvis`.
+Dobbeltklikk `Installer-Brave-Jarvis.bat`. Filene legges i `%LOCALAPPDATA%\PrivatDesktop\Brave-Jarvis`.
 
 Brave lar ikke skript legge inn utvidelser selv, så du gjør to klikk i `brave://extensions` (skriptet åpner siden og viser stegene):
 1. Skru på *Utviklermodus* oppe til høyre.

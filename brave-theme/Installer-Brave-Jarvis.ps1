@@ -136,7 +136,10 @@ if ($gammel -ne $manifest) {
     # Brave lagrer temaet ferdig bygget her; slettes, så nye farger brukes ved neste start
     Remove-Item (Join-Path $temaMappe "Cached Theme.pak") -Force -ErrorAction SilentlyContinue
 }
-Skriv "Filene ligger i $mal" Green
+foreach ($m in $temaMappe, $stilMappe) {
+    if (-not (Test-Path (Join-Path $m "manifest.json"))) { throw "Mappa $m ble ikke laget riktig. Kjør skriptet på nytt." }
+}
+Skriv "Filene ligger i $mal (mappene Tema og Stil)" Green
 
 # Er de lastet inn i Brave fra før?
 $innlest = ""

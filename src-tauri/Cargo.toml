@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.11.0"
+version = "0.12.0"
 description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 

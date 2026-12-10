@@ -1,5 +1,6 @@
 //! Én mappe per funksjon.
 pub mod borders;
+pub mod bubble;
 pub mod chat;
 pub mod dock;
 pub mod jarvis;

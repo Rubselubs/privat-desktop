@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.11.0_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.12.0_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
@@ -93,6 +93,18 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   Claude-vinduet og dokken til det som ligger under (f.eks. spillet). Panelene blir svakere så du ser det.
 - **Pause**: standard er nå bare når et spill/program er i **fullskjerm** (ikke når f.eks. Discord er maksimert),
   og bare på skjermen der programmet er.
+
+## Nytt i 0.12.0: Såpeboble med apper på skrivebordet
+
+- En liten, roterende **såpeboble** til venstre på skrivebordet. Den ligger bare på skrivebordet:
+  alle åpne vinduer og spill dekker den.
+- **Hold musa over boblen**, så vokser en loddrett linje ut nedover med appene dine. Klikk for å starte.
+- Første gang hentes nettleser-appene dine automatisk (f.eks. **YouTube Music** og **Google Dokumenter**
+  installert som apper i Brave). Mangler noen: installer siden som app i Brave
+  (meny → *Lagre og del* → *Installer side som app*), og høyreklikk boblen → *Legg til app …*.
+- **Legg til flere:** høyreklikk en app i dokken → *Legg i boblen på skrivebordet*, slipp en snarvei på boblen,
+  eller høyreklikk boblen → *Legg til app …*. Høyreklikk en app i boblen for å flytte eller fjerne den.
+- **Av/på:** ⚙ i dokken → *Boble med apper på skrivebordet*.
 
 ## Nytt i 0.11.0: Lag bakgrunner med Gemini («✦ Lag ny»)
 

@@ -215,6 +215,17 @@ pub struct DockApp {
     pub name: String,
 }
 
+/// Såpeboblen til venstre på skrivebordet med festede apper.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BubbleSettings {
+    /// Slått av (standard: på).
+    pub off: bool,
+    pub apps: Vec<DockApp>,
+    /// Har hentet nettleser-apper (YouTube Music, Google Dokumenter …) første gang.
+    pub imported: bool,
+}
+
 /// App-dokken nederst på skjermen.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -299,6 +310,7 @@ pub struct Settings {
     pub chat: ChatSettings,
     pub wallpaper: WallpaperSettings,
     pub dock: DockSettings,
+    pub bubble: BubbleSettings,
     pub borders: BorderSettings,
     pub hotkeys: HotkeySettings,
     /// Settes til true første gang appen har slått på autostart.

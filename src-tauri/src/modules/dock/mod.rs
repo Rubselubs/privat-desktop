@@ -105,7 +105,7 @@ pub struct DockView {
 
 const EXTS: &[&str] = &["lnk", "url", "exe", "appref-ms", "bat", "cmd"];
 
-fn is_app_file(p: &Path) -> bool {
+pub(crate) fn is_app_file(p: &Path) -> bool {
     p.extension()
         .and_then(|e| e.to_str())
         .map(|e| EXTS.contains(&e.to_ascii_lowercase().as_str()))
@@ -113,7 +113,7 @@ fn is_app_file(p: &Path) -> bool {
 }
 
 /// "Discord - Snarvei.lnk" → "Discord"
-fn nice_name(p: &Path) -> String {
+pub(crate) fn nice_name(p: &Path) -> String {
     let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let mut n = stem.as_str();
     for suf in [" - Snarvei", " - Shortcut", " – Snarvei", " – Shortcut"] {
@@ -124,7 +124,7 @@ fn nice_name(p: &Path) -> String {
     n.trim().to_string()
 }
 
-fn app_entry(path: &Path) -> DockApp {
+pub(crate) fn app_entry(path: &Path) -> DockApp {
     DockApp { path: path.to_string_lossy().to_string(), name: nice_name(path) }
 }
 

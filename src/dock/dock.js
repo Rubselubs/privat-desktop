@@ -100,6 +100,11 @@ function renderOthers() {
             load();
           },
         },
+        {
+          id: "bubble",
+          text: "Legg i boblen på skrivebordet",
+          action: () => invoke("bubble_pin", { path: o.path, name: o.name }),
+        },
       ]);
     });
     box.appendChild(el);
@@ -291,6 +296,7 @@ function appMenu(i) {
     { id: "left", text: "Flytt til venstre", enabled: i > 0, action: () => moveApp(i, i - 1) },
     { id: "right", text: "Flytt til høyre", enabled: i < apps.length - 1, action: () => moveApp(i, i + 1) },
     { id: "loc", text: "Åpne filplassering", action: () => invoke("dock_open_location", { path: a.path }) },
+    { id: "bubble", text: "Legg i boblen på skrivebordet", action: () => invoke("bubble_pin", { path: a.path, name: a.name }) },
     { item: "Separator" },
     {
       id: "remove",
@@ -306,6 +312,7 @@ function appMenu(i) {
 
 async function dockMenu() {
   const jarvis = await invoke("jarvis_get").catch(() => ({ enabled: false }));
+  const bubble = await invoke("bubble_enabled").catch(() => false);
   popup([
     { id: "add", text: "Legg til app …", action: addApps },
     {
@@ -351,6 +358,12 @@ async function dockMenu() {
           action: () => window.Accent.set(c),
         })),
       ],
+    },
+    {
+      id: "bubble-on",
+      text: "Boble med apper på skrivebordet",
+      checked: !!bubble,
+      action: () => invoke("bubble_set_enabled", { on: !bubble }),
     },
     {
       id: "jarvis",

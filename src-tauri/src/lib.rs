@@ -71,6 +71,8 @@ pub fn run() {
             passthrough::start(&handle);
             updater::start(&handle);
             modules::audioviz::start(&handle);
+            logfile::write("oppstart: boble");
+            modules::bubble::start(&handle);
             logfile::write("oppstart: Jarvis");
             modules::jarvis::start(&handle);
             logfile::watchdog(&handle);
@@ -158,6 +160,13 @@ pub fn run() {
             modules::borders::borders_get,
             modules::borders::borders_set,
             modules::dock::dock_hide,
+            modules::bubble::bubble_get,
+            modules::bubble::bubble_save,
+            modules::bubble::bubble_add_apps,
+            modules::bubble::bubble_pin,
+            modules::bubble::bubble_enabled,
+            modules::bubble::bubble_set_enabled,
+            modules::bubble::bubble_resize,
             modules::jarvis::jarvis_get,
             modules::jarvis::jarvis_set_enabled,
             modules::jarvis::jarvis_status,

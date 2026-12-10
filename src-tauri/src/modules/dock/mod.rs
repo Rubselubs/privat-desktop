@@ -506,9 +506,78 @@ fn pwa_of(path: &str) -> Option<(String, String, Option<String>)> {
     Some((target, id, arg("--profile-directory=")))
 }
 
+/// Bredde i en PNG (fra headeren).
+fn png_width(b: &[u8]) -> u32 {
+    if b.len() > 24 && b.starts_with(&[0x89, b'P', b'N', b'G']) {
+        u32::from_be_bytes([b[16], b[17], b[18], b[19]])
+    } else {
+        0
+    }
+}
+
+/// Største PNG i en mappe (og undermapper), maks 512 px.
+fn best_png(dir: &Path, depth: u32, best: &mut Option<(u32, Vec<u8>)>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            if depth < 3 && !p.file_name().map(|n| n.to_string_lossy().contains("Monochrome")).unwrap_or(false) {
+                best_png(&p, depth + 1, best);
+            }
+        } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("png")) {
+            if let Ok(b) = std::fs::read(&p) {
+                let w = png_width(&b);
+                if w > 0 && w <= 512 && best.as_ref().map_or(true, |(bw, _)| w > *bw) {
+                    *best = Some((w, b));
+                }
+            }
+        }
+    }
+}
+
+/// Største bilde i en .ico som er lagret som PNG (moderne ikoner er det).
+fn ico_png(b: &[u8]) -> Option<Vec<u8>> {
+    if b.len() < 6 || b[0..4] != [0, 0, 1, 0] {
+        return None;
+    }
+    let n = u16::from_le_bytes([b[4], b[5]]) as usize;
+    let mut best: Option<(u32, Vec<u8>)> = None;
+    for i in 0..n {
+        let d = 6 + i * 16;
+        if d + 16 > b.len() {
+            break;
+        }
+        let size = u32::from_le_bytes([b[d + 8], b[d + 9], b[d + 10], b[d + 11]]) as usize;
+        let off = u32::from_le_bytes([b[d + 12], b[d + 13], b[d + 14], b[d + 15]]) as usize;
+        let Some(img) = b.get(off..off + size) else { continue };
+        let w = png_width(img);
+        if w > 0 && best.as_ref().map_or(true, |(bw, _)| w > *bw) {
+            best = Some((w, img.to_vec()));
+        }
+    }
+    best.map(|(_, v)| v)
+}
+
 pub(crate) fn pwa_icon_png(path: &str) -> Option<Vec<u8>> {
+    let r = pwa_icon_inner(path);
+    if r.is_none() && (path.contains("_crx_") || path.to_lowercase().ends_with(".lnk")) {
+        if let Some((t, id, _)) = pwa_of(path) {
+            crate::logfile::write(&format!("ikon: fant ikke app-ikon for {path} ({t}, {id})"));
+        }
+    }
+    r
+}
+
+fn pwa_icon_inner(path: &str) -> Option<Vec<u8>> {
     let (browser, id, profile) = pwa_of(path)?;
-    for ud in user_data_dirs(&browser) {
+    // Først nettleseren snarveien peker på, så alle de andre (hvis gjenkjenningen bommer).
+    let mut dirs = user_data_dirs(&browser);
+    for d in user_data_dirs("") {
+        if !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    for ud in dirs {
         let mut profiles: Vec<PathBuf> = Vec::new();
         if let Some(p) = &profile {
             profiles.push(ud.join(p));
@@ -516,22 +585,22 @@ pub(crate) fn pwa_icon_png(path: &str) -> Option<Vec<u8>> {
         if let Ok(rd) = std::fs::read_dir(&ud) {
             profiles.extend(rd.flatten().map(|e| e.path()).filter(|p| p.join("Web Applications").is_dir()));
         }
-        for prof in profiles {
-            let base = prof.join("Web Applications").join("Manifest Resources").join(&id);
-            for sub in ["Icons", "Icons Maskable", "Icons Monochrome"] {
-                let Ok(rd) = std::fs::read_dir(base.join(sub)) else { continue };
-                // Største PNG (filnavnet er størrelsen, f.eks. 256.png).
-                let best = rd
-                    .flatten()
-                    .filter_map(|e| {
-                        let p = e.path();
-                        let n: u32 = p.file_stem()?.to_str()?.parse().ok()?;
-                        (p.extension()?.eq_ignore_ascii_case("png") && n <= 512).then_some((n, p))
-                    })
-                    .max_by_key(|(n, _)| *n);
-                if let Some((_, p)) = best {
-                    if let Ok(b) = std::fs::read(p) {
-                        return Some(b);
+        for prof in &profiles {
+            let wa = prof.join("Web Applications");
+            // 1) Ikonene fra nettsidens manifest (PNG opptil 512 px).
+            let mut best = None;
+            best_png(&wa.join("Manifest Resources").join(&id), 0, &mut best);
+            if let Some((_, b)) = best {
+                return Some(b);
+            }
+        }
+        for prof in &profiles {
+            // 2) Ikonet nettleseren lagde til snarveien (.ico i _crx_<id>).
+            let Ok(rd) = std::fs::read_dir(prof.join("Web Applications").join(format!("_crx_{id}"))) else { continue };
+            for e in rd.flatten() {
+                if e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("ico")) {
+                    if let Some(png) = std::fs::read(e.path()).ok().and_then(|b| ico_png(&b)) {
+                        return Some(png);
                     }
                 }
             }

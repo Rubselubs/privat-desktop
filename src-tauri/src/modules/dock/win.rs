@@ -457,7 +457,7 @@ mod imp {
             let pf: IPersistFile = link.cast().ok()?;
             pf.Load(&HSTRING::from(path), STGM_READ).ok()?;
             let mut buf = [0u16; MAX_PATH as usize * 2];
-            link.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
+            let _ = link.GetPath(&mut buf, std::ptr::null_mut(), 0);
             let n = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
             let t = String::from_utf16_lossy(&buf[..n]);
             let mut ab = [0u16; 2048];

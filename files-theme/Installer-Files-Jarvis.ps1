@@ -176,6 +176,7 @@ if ($pkg) {
 
 # 2) Jarvis-stil i Files sin innstillingsfil
 $mappe = Join-Path $env:LOCALAPPDATA "PrivatDesktop\Files-Jarvis"
+Remove-Item (Join-Path $env:LOCALAPPDATA "PrivatDesktop\Files-Jarvis.av") -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $mappe | Out-Null
 $innstMappe = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\settings"
 $innstFil = Join-Path $innstMappe "user_settings.json"
@@ -232,6 +233,6 @@ Skriv "  Files åpnes nå. Trykk tannhjulet (Innstillinger) > Avansert >"
 Skriv "  slå på 'Angi Files som standard filbehandler' (Set Files as the default file manager)."
 Skriv "  Da åpner Win+E og mapper seg i Files."
 Skriv "`nEr teksten mørk og vanskelig å lese: Innstillinger > Utseende > Tema > Mørk." Gray
-Skriv "Bytter du Jarvis-farge i Privat Desktop, følger Files etter neste gang Files startes."
+Skriv "Bytter du Jarvis-farge i Privat Desktop, får Files den nye fargen når Files-vinduene er lukket."
 Skriv "Angre alt: dobbeltklikk Angre-Files-Jarvis.bat." Gray
 Slutt 0

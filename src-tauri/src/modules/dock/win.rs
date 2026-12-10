@@ -151,6 +151,10 @@ mod imp {
     }
 
     fn launch(path: &str) -> Result<(), String> {
+        // Steam: å starte steam.exe på nytt mens den kjører (i systemstatusfeltet)
+        // blir ofte ignorert. steam://open/main viser alltid hovedvinduet (og starter
+        // Steam hvis den ikke kjører).
+        let path = if target_exe(path).is_some_and(|e| e.ends_with("\\steam.exe")) { "steam://open/main" } else { path };
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let p = HSTRING::from(path);
@@ -525,7 +529,25 @@ mod imp {
             if IsIconic(hwnd).as_bool() {
                 let _ = ShowWindow(hwnd, SW_RESTORE);
             }
-            SetForegroundWindow(hwnd).as_bool()
+            if SetForegroundWindow(hwnd).as_bool() && GetForegroundWindow() == hwnd {
+                return true;
+            }
+            // Windows lar ikke alltid et annet program hente fram vinduer. Et kort
+            // Alt-trykk (som ikke gjør noe annet) gir oss lov, så prøver vi igjen.
+            let key = |up: bool| INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VIRTUAL_KEY(0x12),
+                        dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() },
+                        ..Default::default()
+                    },
+                },
+            };
+            SendInput(&[key(false), key(true)], std::mem::size_of::<INPUT>() as i32);
+            let _ = BringWindowToTop(hwnd);
+            let _ = SetForegroundWindow(hwnd);
+            GetForegroundWindow() == hwnd
         }
     }
 

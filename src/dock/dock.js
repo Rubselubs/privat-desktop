@@ -183,8 +183,12 @@ async function checkRunning() {
     const r = await invoke("dock_running", { paths: apps.map((a) => a.path) });
     [...$("apps").querySelectorAll(".app:not(.other)")].forEach((el, k) => el.classList.toggle("running", !!r.running[k]));
     const key = (list) => list.map((o) => o.path + "#" + o.hwnd).join("|");
-    if (key(r.others) !== key(others)) {
-      others = r.others;
+    // Behold rekkefølgen: et program som nettopp ble hentet fram skal ikke hoppe
+    // til en ny plass. Nye legges til på slutten.
+    const pos = new Map(others.map((o, k) => [o.path + "#" + o.hwnd, k]));
+    const next = [...r.others].sort((a, b) => (pos.get(a.path + "#" + a.hwnd) ?? 1e9) - (pos.get(b.path + "#" + b.hwnd) ?? 1e9));
+    if (key(next) !== key(others)) {
+      others = next;
       renderOthers();
     }
   } catch {}

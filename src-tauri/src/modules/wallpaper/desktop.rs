@@ -17,6 +17,41 @@ pub struct Monitor {
     pub name: String,
 }
 
+/// Skjermene, men en endring godtas først når den har holdt seg i 20 sekunder.
+/// En TV som går i dvale forsvinner og kommer tilbake; vi skal ikke flytte
+/// vinduer fram og tilbake (det vekker TV-en igjen og gir en løkke).
+pub fn stable_monitors() -> Vec<Monitor> {
+    use std::time::{Duration, Instant};
+    static ST: std::sync::Mutex<Option<(Vec<Monitor>, Option<(Vec<Monitor>, Instant)>)>> =
+        std::sync::Mutex::new(None);
+    let raw = monitors();
+    let mut g = ST.lock().unwrap();
+    let (stable, pending) = g.get_or_insert_with(|| (raw.clone(), None));
+    if raw == *stable || stable.is_empty() {
+        *stable = raw;
+        *pending = None;
+    } else if raw.is_empty() {
+        // Ingen skjermer akkurat nå: behold det vi hadde.
+    } else {
+        match pending {
+            Some((p, t)) if *p == raw => {
+                if t.elapsed() >= Duration::from_secs(20) {
+                    crate::logfile::write("skjermer: nytt oppsett tatt i bruk");
+                    *stable = raw;
+                    *pending = None;
+                }
+            }
+            _ => *pending = Some((raw, Instant::now())),
+        }
+    }
+    stable.clone()
+}
+
+/// Er skjermoppsettet midt i en endring (f.eks. TV som går i dvale)?
+pub fn monitors_settling() -> bool {
+    stable_monitors() != monitors()
+}
+
 #[cfg(windows)]
 pub use imp::*;
 
@@ -215,8 +250,22 @@ mod imp {
                 // 24H2: skal ligge rett under ikonene i Progman.
                 match find_child(Some(par), None, w!("SHELLDLL_DefView")) {
                     Some(dv) => {
-                        if GetWindow(dv, GW_HWNDNEXT).ok() != Some(me) {
-                            return false;
+                        // Flere skjermer: våre andre bakgrunnsvinduer kan ligge imellom.
+                        let mine = GetCurrentProcessId();
+                        let mut cur = GetWindow(dv, GW_HWNDNEXT).ok();
+                        loop {
+                            match cur {
+                                Some(w) if w == me => break,
+                                Some(w) => {
+                                    let mut pid = 0u32;
+                                    GetWindowThreadProcessId(w, Some(&mut pid));
+                                    if pid != mine {
+                                        return false;
+                                    }
+                                    cur = GetWindow(w, GW_HWNDNEXT).ok();
+                                }
+                                None => return false,
+                            }
                         }
                     }
                     None => return false,

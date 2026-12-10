@@ -183,7 +183,7 @@ fn show(app: &AppHandle) {
     }
     FRESH.store(true, Ordering::Relaxed);
     log("starter");
-    let mons = crate::modules::wallpaper::desktop::monitors();
+    let mons = crate::modules::wallpaper::desktop::stable_monitors();
     for (i, m) in mons.iter().enumerate() {
         if let Err(e) = create_window(app, i, m) {
             log(&format!("kunne ikke lage vindu {i}: {e}"));

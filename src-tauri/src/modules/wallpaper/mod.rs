@@ -222,7 +222,7 @@ fn notify(app: &AppHandle) {
 /// Lager/fjerner bakgrunnsvinduer så det stemmer med innstillingene og skjermene.
 fn ensure_windows(app: &AppHandle) {
     let c = cfg(app);
-    let mons = desktop::monitors();
+    let mons = desktop::stable_monitors();
     let wanted = wanted_monitors(&c, &mons);
     let st = app.state::<WallpaperState>();
     {
@@ -265,6 +265,7 @@ fn ensure_windows(app: &AppHandle) {
                 let ok = attached.map(|(hw, p)| desktop::is_attached(hw, p)).unwrap_or(false);
                 if !ok {
                     // F.eks. etter at Utforsker (explorer.exe) har startet på nytt.
+                    crate::logfile::write(&format!("bakgrunn: kobler skjerm {i} på igjen"));
                     attach_on_main(app, i, &w, mons[i].clone());
                 }
             }
@@ -462,7 +463,7 @@ pub fn start(app: &AppHandle) {
             }
             // Sjekk skjermer og at vinduene henger bak ikonene (hvert 3. sekund).
             if tick.is_multiple_of(3) {
-                let mons = desktop::monitors();
+                let mons = desktop::stable_monitors();
                 let changed = h.state::<WallpaperState>().rt.lock().unwrap().monitors != mons;
                 ensure_windows(&h);
                 if changed {

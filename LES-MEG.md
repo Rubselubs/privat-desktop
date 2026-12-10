@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.13.6_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.13.7_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
@@ -93,6 +93,14 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   Claude-vinduet og dokken til det som ligger under (f.eks. spillet). Panelene blir svakere så du ser det.
 - **Pause**: standard er nå bare når et spill/program er i **fullskjerm** (ikke når f.eks. Discord er maksimert),
   og bare på skjermen der programmet er.
+
+## Nytt i 0.13.7
+
+- **Flere skjermer / stor TV:** bakgrunnen ble koblet på igjen hvert 3. sekund når
+  du har mer enn én skjerm (det så ut som glitching). Fikset. Jarvis-bakgrunnen tegnes
+  maks 2560 piksler bredt på 4K, så den går jevnere.
+- **TV som går i dvale:** når en skjerm forsvinner, venter appen 20 sekunder før den
+  flytter noe. Da slutter løkka der TV-en våkner igjen fordi appen flytter seg.
 
 ## Nytt i 0.13.6
 

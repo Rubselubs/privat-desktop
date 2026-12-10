@@ -73,8 +73,10 @@
       // Lerret som ikke er på siden (miniatyrbilder) beholder sin egen størrelse.
       const live = canvas.isConnected && canvas.clientWidth > 0;
       const dpr = live ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-      const w = Math.max(2, Math.round((live ? canvas.clientWidth : canvas.width) * dpr));
-      const h = Math.max(2, Math.round((live ? canvas.clientHeight : canvas.height) * dpr));
+      let w = Math.max(2, Math.round((live ? canvas.clientWidth : canvas.width) * dpr));
+      let h = Math.max(2, Math.round((live ? canvas.clientHeight : canvas.height) * dpr));
+      // Store skjermer (4K-TV): tegn maks 2560 bredt og la nettleseren skalere opp.
+      if (live && w > 2560) { h = Math.round((h * 2560) / w); w = 2560; }
       if (w === W && h === H && staticLayer) return;
       layout(w, h);
     }

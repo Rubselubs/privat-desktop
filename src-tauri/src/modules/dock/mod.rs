@@ -327,6 +327,9 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
 /// Midt nederst på hovedskjermen, rett over oppgavelinja (eller helt nederst
 /// når oppgavelinja er skjult).
 fn place(app: &AppHandle, win: &tauri::WebviewWindow) -> tauri::Result<()> {
+    if crate::modules::wallpaper::desktop::monitors_settling() {
+        return Ok(()); // vent til skjermene har roet seg
+    }
     let Some(m) = app.primary_monitor()?.or(win.current_monitor()?) else { return Ok(()) };
     let scale = m.scale_factor();
     let wa = m.work_area();

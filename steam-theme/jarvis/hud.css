@@ -1,0 +1,56 @@
+/* HUD-rammen rundt hovedvinduet til Steam (samme stil som panelene i Privat Desktop). */
+
+/* Myke røde gradienter over hele vinduet (lav styrke, klikkes gjennom) */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(ellipse 60% 45% at 12% 0%,
+      hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50% / 0.10), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 100% 100%,
+      hsl(calc(var(--jh, 354deg) - 6deg) calc(90% * var(--js, 1)) 45% / 0.08), transparent 70%),
+    linear-gradient(180deg,
+      hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50% / 0.04), transparent 35%);
+}
+
+/* Tynn ramme + HUD-hjørner */
+body::after {
+  --c: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 62%);
+  --l: 28px; /* lengden på hjørnestrekene */
+  --t: 2px;  /* tykkelse */
+  content: "";
+  position: fixed;
+  inset: 3px;
+  z-index: 2147483001;
+  pointer-events: none;
+  border: 1px solid hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.28);
+  box-shadow: inset 0 0 36px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50% / 0.07);
+  background:
+    linear-gradient(var(--c), var(--c)) left top / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) left top / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / var(--t) var(--l) no-repeat;
+  filter: drop-shadow(0 0 4px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 55% / 0.6));
+}
+
+/* Maksimert vindu: ingen ramme helt i kanten */
+.maximized body::after,
+body.maximized::after {
+  inset: 0;
+  border-color: transparent;
+}
+
+/* Glødende strek under tittellinjen */
+.title-area {
+  box-shadow:
+    0 1px 0 hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.45),
+    0 8px 20px -12px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 55% / 0.8);
+}

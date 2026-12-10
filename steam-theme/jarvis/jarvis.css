@@ -1,0 +1,39 @@
+/* Jarvis-laget for Steam (Privat Desktop).
+   Ligger oppå SpaceTheme. Fargene kommer fra accent.css, som Privat Desktop skriver
+   når du bytter Jarvis-farge. --jh = fargetone, --js = metning (1 = full). */
+
+:root {
+  --jarvis-line: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.55);
+  --jarvis-glow: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 56% / 0.45);
+  --jarvis-soft: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50% / 0.10);
+}
+
+/* Markert tekst */
+::selection {
+  background: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50% / 0.45);
+  color: #fff;
+}
+
+/* Rullefelt med myk rød glød */
+*::-webkit-scrollbar-thumb {
+  background-image: linear-gradient(
+    180deg,
+    hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 62%),
+    hsl(calc(var(--jh, 354deg) - 4deg) calc(85% * var(--js, 1)) 40%)
+  ) !important;
+}
+
+/* Tastatur-/kontrollerfokus */
+.gpfocus,
+:focus-visible {
+  outline-color: var(--jarvis-line) !important;
+}
+
+/* Knapper i dialoger får en tynn HUD-kant */
+.DialogButton {
+  border: 1px solid var(--jarvis-line) !important;
+  box-shadow: inset 0 0 12px var(--jarvis-soft) !important;
+}
+.DialogButton:hover:not(:disabled) {
+  box-shadow: inset 0 0 14px var(--jarvis-soft), 0 0 10px var(--jarvis-glow) !important;
+}

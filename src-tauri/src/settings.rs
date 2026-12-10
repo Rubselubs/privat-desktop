@@ -346,6 +346,10 @@ pub struct Settings {
     pub jarvis_off: bool,
     /// Låseskjerm/innlogging følger bakgrunnen i Jarvis-stil slått av (standard: på).
     pub lockscreen_off: bool,
+    /// Windows-aksentfargen følger Jarvis-fargen slått av (standard: på).
+    pub win_accent_off: bool,
+    /// Windows sine egne farger fra før appen tok over (JSON), settes tilbake når det skrus av.
+    pub win_accent_backup: String,
 }
 
 impl Settings {

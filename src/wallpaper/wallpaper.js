@@ -274,6 +274,7 @@ function showLive(L, anim) {
       .catch(() => ({}))
       .then((sc) => {
         if (L.dead) return;
+        L.accentHint = sc && sc.accent;
         const s = window.LiveScene.create(c, { url: L.url, scene: sc, fit: view?.fit || "cover" });
         L.scene = s;
         return s.ready.then(() => {
@@ -421,6 +422,8 @@ sampleCanvas.width = 64;
 sampleCanvas.height = 36;
 function dominantColor(L = cur) {
   if (!L || L.item.kind === "builtin") return null;
+  // Et levende bilde kan ha valgt Jarvis-farge selv («accent» i .live.json).
+  if (/^#[0-9a-fA-F]{6}$/.test(L.accentHint || "")) return L.accentHint.toLowerCase();
   const src = L.video && L.video.readyState >= 2 ? L.video : L.img && L.img.complete && L.img.naturalWidth ? L.img : L.canvas;
   if (!src) return null;
   const g = sampleCanvas.getContext("2d", { willReadFrequently: true });

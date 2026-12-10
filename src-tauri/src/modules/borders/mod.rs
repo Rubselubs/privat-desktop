@@ -94,6 +94,13 @@ fn hue(hex: &str) -> f32 {
     h * 60.0
 }
 
+/// Hvor fargerik fargen er (0 = grå/sølv, 1 = full farge).
+fn chroma(hex: &str) -> f32 {
+    let v = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0);
+    let (r, g, b) = (((v >> 16) & 255) as f32, ((v >> 8) & 255) as f32, (v & 255) as f32);
+    (r.max(g).max(b) - r.min(g).min(b)) / 255.0
+}
+
 /// Bakgrunnsvinduet melder hovedfargen i bakgrunnen ("Følg bakgrunnen").
 #[tauri::command]
 pub async fn accent_auto_report(app: AppHandle, color: String) {
@@ -102,8 +109,10 @@ pub async fn accent_auto_report(app: AppHandle, color: String) {
         return;
     }
     // Små endringer (video som skifter litt) ignoreres, så fargen ikke vandrer hele tiden.
+    // (Sølv/grå mot farget teller som en stor endring, selv om fargetonen er lik.)
     let d = (hue(&color) - hue(&s.accent)).rem_euclid(360.0);
-    if !s.accent.is_empty() && d.min(360.0 - d) < 12.0 {
+    let grey_change = (chroma(&color) < 0.25) != (chroma(&s.accent) < 0.25);
+    if !s.accent.is_empty() && !grey_change && d.min(360.0 - d) < 12.0 {
         return;
     }
     let color = color.to_ascii_lowercase();

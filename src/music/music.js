@@ -210,7 +210,7 @@ let panel;
     // Spør sjeldnere når panelet ikke er synlig, for å spare ressurser.
     if (document.visibilityState === "visible") poll();
   }, 1000);
-  setInterval(renderProgress, 250);
+  setInterval(() => document.visibilityState === "visible" && renderProgress(), 250);
 })();
 
 // ---------- Dra i tidslinja for å hoppe i sangen ----------

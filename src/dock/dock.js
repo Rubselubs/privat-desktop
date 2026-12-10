@@ -189,7 +189,7 @@ async function checkRunning() {
     }
   } catch {}
 }
-setInterval(checkRunning, 2000);
+setInterval(() => !document.hidden && checkRunning(), 2000);
 
 // ---------- Forstørrelse ved hover (som på Mac, men litt roligere) ----------
 
@@ -499,7 +499,7 @@ $("vol").addEventListener(
   },
   { passive: false }
 );
-setInterval(refreshVol, 3000);
+setInterval(() => !document.hidden && refreshVol(), 3000);
 refreshVol();
 
 const DAYS = ["søn", "man", "tir", "ons", "tor", "fre", "lør"];
@@ -573,5 +573,9 @@ $("btnLang").addEventListener("click", async () => {
   await invoke("dock_keys", { combo: "lang" });
   setTimeout(checkLang, 400);
 });
-setInterval(checkLang, 1500);
+setInterval(() => !document.hidden && checkLang(), 1500);
+// Skjult dokk (spill i fullskjerm) spør ikke; oppdater med en gang den vises igjen.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { checkRunning(); refreshVol(); checkLang(); tick(); }
+});
 checkLang();

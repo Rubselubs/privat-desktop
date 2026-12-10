@@ -478,7 +478,8 @@ function reportColor(L = cur) {
 // Videoer endrer farge underveis: sjekk jevnlig også.
 if (isFirstMonitor) {
   setInterval(() => {
-    if (!document.hidden) reportColor();
+    // Bare video endrer seg underveis; bilder sjekkes allerede når de byttes.
+    if (!document.hidden && cur?.video && wantsAnimation()) reportColor();
   }, 4000);
 }
 

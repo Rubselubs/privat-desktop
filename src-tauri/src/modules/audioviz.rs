@@ -220,7 +220,10 @@ mod imp {
                 if got && loud {
                     last_sound = Instant::now();
                     sent_silence = false;
-                    emit(app, &an.frame(&s, rate));
+                    // Bakgrunnen står stille (f.eks. spill): ikke regn ut FFT for ingenting.
+                    if !crate::modules::wallpaper::all_paused(app) {
+                        emit(app, &an.frame(&s, rate));
+                    }
                 } else if last_sound.elapsed() > Duration::from_millis(400) {
                     // Stille: send én tom ramme så bakgrunnen går tilbake til rolig.
                     if !sent_silence {

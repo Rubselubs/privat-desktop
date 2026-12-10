@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.12.3"
+version = "0.13.0"
 description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 
@@ -78,6 +78,9 @@ windows = { version = "0.61", features = [
   "Win32_System_Registry",
   # Tray i dokken: hvilke programmer kjører
   "Win32_System_Diagnostics_ToolHelp",
+  # Skjermsparer: håndkontroller teller som aktivitet, låst skjerm
+  "Win32_UI_Input_XboxController",
+  "Win32_System_StationsAndDesktops",
 ] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]

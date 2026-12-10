@@ -391,6 +391,18 @@ Nøkkelen sendes aldri inn i chatvinduet, bare direkte fra appen til Groq/Gemini
 f.eks. **pexels.com/videos** og **pixabay.com/videos** (søk "loop" eller "background").
 Bruk filer i samme oppløsning som skjermen din (f.eks. 2560×1440) for best kvalitet uten å bruke ekstra grafikkort.
 
+## 8. Jarvis-skjermsparer
+
+Går du fra PC-en, starter skjermspareren etter 2 minutter (standard) og blar gjennom
+bildene, de levende bildene og videoene i bakgrunnsbiblioteket, med klokke og Jarvis-HUD
+i Jarvis-fargen. Rør musa, trykk en tast eller bruk håndkontrollen, så forsvinner den.
+
+* Innstillinger: dokkens ⚙ → **Skjermsparer** (på/av, «Starter etter», «Slå av skjermen etter», «Vis nå»).
+* Den starter ikke når et spill/program er i fullskjerm, når en video spilles (noe holder skjermen på), eller når PC-en er låst.
+* «Slå av skjermen etter» er Windows sin egen innstilling. Første gang løftes den til 20 min hvis den var kortere enn skjermsparer-tida.
+* Windows sin egen skjermsparer slås av mens denne er på (og på igjen hvis du slår denne av).
+* Starter den ikke? Se `privat-desktop.log` (linjer med «skjermsparer: venter: …» sier hvorfor).
+
 ## Hvis noe ikke virker
 
 **Loggfil:** appen skriver hva den gjør, og eventuelle krasj eller heng, til

@@ -75,6 +75,8 @@ pub fn run() {
             modules::bubble::start(&handle);
             logfile::write("oppstart: Jarvis");
             modules::jarvis::start(&handle);
+            logfile::write("oppstart: skjermsparer");
+            modules::screensaver::start(&handle);
             logfile::watchdog(&handle);
             logfile::write("oppstart: ferdig");
 
@@ -175,6 +177,12 @@ pub fn run() {
             modules::jarvis::jarvis_get,
             modules::jarvis::jarvis_set_enabled,
             modules::jarvis::jarvis_status,
+            modules::screensaver::screensaver_get,
+            modules::screensaver::screensaver_set,
+            modules::screensaver::screensaver_set_display_off,
+            modules::screensaver::screensaver_show,
+            modules::screensaver::screensaver_stop,
+            modules::screensaver::screensaver_playlist,
         ])
         .build(tauri::generate_context!())
         .expect("Klarte ikke å starte Privat Desktop")

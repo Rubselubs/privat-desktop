@@ -87,6 +87,8 @@ pub fn run() {
             app.manage(modules::chat::ChatState::default());
             app.manage(modules::wallpaper::WallpaperState::default());
             app.manage(modules::dock::DockState::default());
+            // Må finnes før noe vindu lastes: chat/dokk spør Jarvis om status med en gang.
+            app.manage(modules::jarvis::JarvisState::default());
 
             // Første gang: slå på "start med Windows".
             let st = app.state::<SettingsState>();
@@ -133,9 +135,6 @@ pub fn run() {
                 modules::jarvis::start(&handle);
                 logfile::write("oppstart: skjermsparer");
                 modules::screensaver::start(&handle);
-            } else {
-                // Kommandoene trenger tilstanden selv om modulene står av.
-                app.manage(modules::jarvis::JarvisState::default());
             }
             logfile::watchdog(&handle);
             logfile::write("oppstart: ferdig");

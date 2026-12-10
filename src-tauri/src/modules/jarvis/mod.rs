@@ -58,7 +58,6 @@ pub struct JarvisState {
 }
 
 pub fn start(app: &AppHandle) {
-    app.manage(JarvisState::default());
     if !app.state::<SettingsState>().get().jarvis_off {
         enable(app);
     }

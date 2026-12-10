@@ -78,6 +78,11 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .on_window_event(|w, e| {
+            if let tauri::WindowEvent::Focused(false) = e {
+                panels::note_blur(w.label());
+            }
+        })
         .setup(|app| {
             let handle = app.handle().clone();
             logfile::write("oppstart: leser innstillinger");

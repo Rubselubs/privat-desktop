@@ -129,7 +129,15 @@ fn def(label: &str) -> Option<&'static PanelDef> {
 pub fn show_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
     let state = app.state::<SettingsState>();
     if let Some(win) = app.get_webview_window(label) {
+        if win.is_minimized().unwrap_or(false) {
+            win.unminimize()?;
+        }
         win.show()?;
+        if state.get().panel(label).always_on_top {
+            // Windows kan glemme "alltid øverst"; sett det på nytt.
+            let _ = win.set_always_on_top(false);
+            let _ = win.set_always_on_top(true);
+        }
         win.set_focus()?;
     } else {
         create_panel(app, label)?;
@@ -149,12 +157,27 @@ pub fn hide_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
     Ok(())
 }
 
+static BLUR: std::sync::Mutex<Vec<(String, std::time::Instant)>> = std::sync::Mutex::new(Vec::new());
+
+/// Kalles når et vindu mister fokus (fra lib.rs).
+pub fn note_blur(label: &str) {
+    let mut b = BLUR.lock().unwrap();
+    b.retain(|(l, _)| l != label);
+    b.push((label.to_string(), std::time::Instant::now()));
+}
+
+fn blurred_just_now(label: &str) -> bool {
+    BLUR.lock().unwrap().iter().any(|(l, t)| l == label && t.elapsed().as_millis() < 700)
+}
+
 pub fn toggle_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
-    let visible = app
-        .get_webview_window(label)
-        .and_then(|w| w.is_visible().ok())
-        .unwrap_or(false);
-    if visible {
+    let win = app.get_webview_window(label);
+    let visible = win.as_ref().and_then(|w| w.is_visible().ok()).unwrap_or(false);
+    let minimized = win.as_ref().and_then(|w| w.is_minimized().ok()).unwrap_or(false);
+    // Skjul bare hvis panelet faktisk var fremst (hadde fokus til nettopp, f.eks. før
+    // du trykket i dokken). Ligger det bak andre vinduer, hentes det fram i stedet.
+    let in_front = win.as_ref().and_then(|w| w.is_focused().ok()).unwrap_or(false) || blurred_just_now(label);
+    if visible && !minimized && in_front {
         hide_panel(app, label)
     } else {
         show_panel(app, label)

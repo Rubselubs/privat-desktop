@@ -289,6 +289,9 @@ async function swap(item) {
   await L.ready;
   if (L.dead) return;
   const fade = view.transition && old;
+  // «Følg bakgrunnen»: finn fargen i det nye bildet NÅ, rett før det tones inn,
+  // så Jarvis-fargen skifter samtidig med bakgrunnen (ikke opptil 4 s etter).
+  reportColor(L);
   L.el.classList.toggle("instant", !fade);
   L.el.classList.add("show");
   if (old) {
@@ -348,8 +351,7 @@ window.addEventListener("accent-done", () => {
 const sampleCanvas = document.createElement("canvas");
 sampleCanvas.width = 64;
 sampleCanvas.height = 36;
-function dominantColor() {
-  const L = cur;
+function dominantColor(L = cur) {
   if (!L || L.item.kind === "builtin") return null;
   const src = L.video && L.video.readyState >= 2 ? L.video : L.img && L.img.complete && L.img.naturalWidth ? L.img : L.canvas;
   if (!src) return null;
@@ -393,14 +395,18 @@ function dominantColor() {
   };
   return "#" + [f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, "0")).join("");
 }
+let lastSent = "";
+function reportColor(L = cur) {
+  if (!isFirstMonitor || !window.Accent?.auto) return;
+  const hex = dominantColor(L);
+  if (hex && hex !== lastSent) {
+    lastSent = hex;
+    invoke("accent_auto_report", { color: hex }).catch(() => {});
+  }
+}
+// Videoer endrer farge underveis: sjekk jevnlig også.
 if (isFirstMonitor) {
-  let lastSent = "";
   setInterval(() => {
-    if (!window.Accent?.auto || document.hidden) return;
-    const hex = dominantColor();
-    if (hex && hex !== lastSent) {
-      lastSent = hex;
-      invoke("accent_auto_report", { color: hex }).catch(() => {});
-    }
+    if (!document.hidden) reportColor();
   }, 4000);
 }

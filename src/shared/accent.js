@@ -94,7 +94,8 @@
   };
   T?.event?.listen("accent-changed", (e) => {
     if (e.payload !== A.hex) {
-      animateTo(e.payload);
+      // Følger bakgrunnen: like rask som bildeovergangen (0,8 s), så de går i takt.
+      animateTo(e.payload, A.auto ? 900 : 1800);
       window.dispatchEvent(new CustomEvent("accent", { detail: e.payload }));
     }
   });

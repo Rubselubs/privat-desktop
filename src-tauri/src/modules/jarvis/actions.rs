@@ -288,7 +288,7 @@ fn vdf_value(line: &str, key: &str) -> Option<String> {
 }
 
 #[cfg(windows)]
-fn steam_path() -> Option<String> {
+pub(crate) fn steam_path() -> Option<String> {
     use windows::core::w;
     use windows::Win32::System::Registry::*;
     let mut buf = [0u16; 520];
@@ -311,7 +311,7 @@ fn steam_path() -> Option<String> {
     Some(String::from_utf16_lossy(&buf[..n]))
 }
 #[cfg(not(windows))]
-fn steam_path() -> Option<String> {
+pub(crate) fn steam_path() -> Option<String> {
     None
 }
 

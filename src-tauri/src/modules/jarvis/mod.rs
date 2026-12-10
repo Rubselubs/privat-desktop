@@ -15,7 +15,7 @@
 //! Windows deler mikrofonen, så Discord virker som før. Et lite «Lytter …»-felt
 //! øverst på skjermen (vinduet "voice") viser hva som skjer, uten å ta fokus fra spill.
 
-mod actions;
+pub(crate) mod actions;
 #[cfg(windows)]
 mod mic;
 #[cfg(windows)]

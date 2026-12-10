@@ -8,6 +8,7 @@
 //!
 //! Virker bare på Windows 11 (på Windows 10 skjer det ingenting).
 
+mod steam;
 use crate::settings::SettingsState;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -25,6 +26,12 @@ fn colors(hex: &str) -> (u32, u32, u32) {
 
 /// Ny Jarvis-farge: kantene males på nytt av løkka under.
 pub fn set_accent(app: &AppHandle, hex: &str) {
+    // Steam (Jarvis-tema via Millennium) følger fargen.
+    let h = hex.to_string();
+    std::thread::spawn(move || {
+        steam::write(&h);
+        steam::write_discord(&h);
+    });
     let (a, i, c) = colors(hex);
     imp::set_colors(a, i, c);
     if let Some(w) = app.get_webview_window("claude") {
@@ -103,6 +110,14 @@ pub async fn accent_auto_report(app: AppHandle, color: String) {
 
 pub fn start(app: &AppHandle) {
     let acc = app.state::<SettingsState>().get().accent;
+    {
+        let a = acc.clone();
+        std::thread::spawn(move || {
+            let a = if a.is_empty() { "#ff3347".to_string() } else { a };
+            steam::write(&a);
+            steam::write_discord(&a);
+        });
+    }
     if !acc.is_empty() {
         let (a, i, c) = colors(&acc);
         imp::set_colors(a, i, c);

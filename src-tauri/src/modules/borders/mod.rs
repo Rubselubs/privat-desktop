@@ -8,7 +8,9 @@
 //!
 //! Virker bare på Windows 11 (på Windows 10 skjer det ingenting).
 
+mod files;
 mod steam;
+pub mod winaccent;
 use crate::settings::SettingsState;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -32,6 +34,8 @@ pub fn set_accent(app: &AppHandle, hex: &str) {
         steam::write(&h);
         steam::write_discord(&h);
     });
+    files::set(hex);
+    winaccent::set(hex);
     let (a, i, c) = colors(hex);
     imp::set_colors(a, i, c);
     if let Some(w) = app.get_webview_window("claude") {
@@ -117,6 +121,13 @@ pub fn start(app: &AppHandle) {
             steam::write(&a);
             steam::write_discord(&a);
         });
+    }
+    {
+        let a = if acc.is_empty() { "#ff3347".to_string() } else { acc.clone() };
+        files::set(&a);
+        files::start();
+        winaccent::set(&a);
+        winaccent::start(app);
     }
     if !acc.is_empty() {
         let (a, i, c) = colors(&acc);

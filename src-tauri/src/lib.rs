@@ -160,6 +160,7 @@ pub fn run() {
             modules::borders::borders_get,
             modules::borders::borders_set,
             modules::dock::dock_hide,
+            modules::dock::app_icon_png,
             modules::bubble::bubble_get,
             modules::bubble::bubble_save,
             modules::bubble::bubble_add_apps,

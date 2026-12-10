@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.12.0_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.12.1_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
@@ -93,6 +93,12 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   Claude-vinduet og dokken til det som ligger under (f.eks. spillet). Panelene blir svakere så du ser det.
 - **Pause**: standard er nå bare når et spill/program er i **fullskjerm** (ikke når f.eks. Discord er maksimert),
   og bare på skjermen der programmet er.
+
+## Nytt i 0.12.1
+
+- **Originale app-ikoner:** nettleser-apper (f.eks. Google Dokumenter sitt blå ark og YouTube Music) vises nå med
+  appens eget ikon i full oppløsning (hentet fra Brave/Chrome/Edge), både i boblen og i dokken. Andre programmer
+  bruker ikonet sitt fra Windows som før.
 
 ## Nytt i 0.12.0: Såpeboble med apper på skrivebordet
 

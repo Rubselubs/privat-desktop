@@ -25,7 +25,12 @@ function esc(s) {
 
 async function iconFor(path) {
   if (iconCache.has(path)) return iconCache.get(path);
-  let url = null;
+  // Nettleser-apper (YouTube Music, Google Dokumenter …): appens eget, skarpe ikon.
+  let url = await invoke("app_icon_png", { path }).catch(() => null);
+  if (url) {
+    iconCache.set(path, url);
+    return url;
+  }
   try {
     const ic = await invoke("dock_icon", { path });
     if (ic) {

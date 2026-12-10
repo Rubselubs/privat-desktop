@@ -27,6 +27,9 @@ mod stub {
         false
     }
     pub fn tray_peek() {}
+    pub fn link_target_args(_path: &str) -> Option<(String, String)> {
+        None
+    }
     pub fn tray_list() -> Vec<String> {
         Vec::new()
     }
@@ -440,6 +443,27 @@ mod imp {
                 let _ = ShowWindow(hwnd, SW_RESTORE);
             }
             SetForegroundWindow(hwnd).as_bool()
+        }
+    }
+
+    /// Program og argumenter i en snarvei (.lnk).
+    pub fn link_target_args(path: &str) -> Option<(String, String)> {
+        if !path.to_lowercase().ends_with(".lnk") {
+            return None;
+        }
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+            let pf: IPersistFile = link.cast().ok()?;
+            pf.Load(&HSTRING::from(path), STGM_READ).ok()?;
+            let mut buf = [0u16; MAX_PATH as usize * 2];
+            link.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
+            let n = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
+            let t = String::from_utf16_lossy(&buf[..n]);
+            let mut ab = [0u16; 2048];
+            let _ = link.GetArguments(&mut ab);
+            let n = ab.iter().position(|c| *c == 0).unwrap_or(ab.len());
+            Some((t, String::from_utf16_lossy(&ab[..n])))
         }
     }
 

@@ -463,6 +463,90 @@ pub async fn dock_launch(path: String) -> Result<(), String> {
         .map_err(|e| e.to_string())?
 }
 
+// ---------- Originale ikoner for nettleser-apper (PWA) ----------
+// Brave/Chrome/Edge lagrer appens egne ikoner (fra nettsiden, f.eks. Google Dokumenter sitt
+// blå ark) som PNG opptil 512 px. De er mye skarpere enn ikonet Windows lager av snarveien.
+
+fn user_data_dirs(browser: &str) -> Vec<PathBuf> {
+    let Ok(la) = std::env::var("LOCALAPPDATA") else { return Vec::new() };
+    let la = PathBuf::from(la);
+    let b = browser.to_lowercase();
+    let mut v = Vec::new();
+    if b.contains("brave") {
+        v.push(la.join("BraveSoftware\\Brave-Browser\\User Data"));
+    }
+    if b.contains("chrome") && !b.contains("brave") {
+        v.push(la.join("Google\\Chrome\\User Data"));
+    }
+    if b.contains("edge") {
+        v.push(la.join("Microsoft\\Edge\\User Data"));
+    }
+    if v.is_empty() {
+        v.push(la.join("BraveSoftware\\Brave-Browser\\User Data"));
+        v.push(la.join("Google\\Chrome\\User Data"));
+        v.push(la.join("Microsoft\\Edge\\User Data"));
+    }
+    v
+}
+
+/// (nettleser, app-id, profil) for en nettleser-app, fra snarveien eller AppUserModelID.
+fn pwa_of(path: &str) -> Option<(String, String, Option<String>)> {
+    if let Some(i) = path.find("_crx_") {
+        let id: String = path[i + 5..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+        let browser = path.get(..i).unwrap_or("").to_string();
+        return (id.len() >= 16).then_some((browser, id, None));
+    }
+    let (target, args) = win::link_target_args(path)?;
+    let arg = |k: &str| {
+        args.split_whitespace()
+            .find_map(|a| a.trim_matches('"').strip_prefix(k).map(|v| v.trim_matches('"').to_string()))
+    };
+    let id = arg("--app-id=")?;
+    Some((target, id, arg("--profile-directory=")))
+}
+
+pub(crate) fn pwa_icon_png(path: &str) -> Option<Vec<u8>> {
+    let (browser, id, profile) = pwa_of(path)?;
+    for ud in user_data_dirs(&browser) {
+        let mut profiles: Vec<PathBuf> = Vec::new();
+        if let Some(p) = &profile {
+            profiles.push(ud.join(p));
+        }
+        if let Ok(rd) = std::fs::read_dir(&ud) {
+            profiles.extend(rd.flatten().map(|e| e.path()).filter(|p| p.join("Web Applications").is_dir()));
+        }
+        for prof in profiles {
+            let base = prof.join("Web Applications").join("Manifest Resources").join(&id);
+            for sub in ["Icons", "Icons Maskable", "Icons Monochrome"] {
+                let Ok(rd) = std::fs::read_dir(base.join(sub)) else { continue };
+                // Største PNG (filnavnet er størrelsen, f.eks. 256.png).
+                let best = rd
+                    .flatten()
+                    .filter_map(|e| {
+                        let p = e.path();
+                        let n: u32 = p.file_stem()?.to_str()?.parse().ok()?;
+                        (p.extension()?.eq_ignore_ascii_case("png") && n <= 512).then_some((n, p))
+                    })
+                    .max_by_key(|(n, _)| *n);
+                if let Some((_, p)) = best {
+                    if let Ok(b) = std::fs::read(p) {
+                        return Some(b);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Appens originale ikon som PNG (data-URL), bare for nettleser-apper. Ellers null.
+#[tauri::command]
+pub async fn app_icon_png(path: String) -> Option<String> {
+    let b = tauri::async_runtime::spawn_blocking(move || pwa_icon_png(&path)).await.ok()??;
+    use base64::Engine;
+    Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(b)))
+}
+
 /// For «Jarvis»: start (eller hent fram) et program fra en snarvei/sti.
 pub fn launch_path(path: &str) -> Result<(), String> {
     win::launch_or_focus(path)

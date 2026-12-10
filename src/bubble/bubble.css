@@ -63,7 +63,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
   transition: opacity 0.25s ease, transform 0.3s cubic-bezier(.3,1.5,.5,1), box-shadow 0.2s;
   transition-delay: calc(var(--i) * 35ms);
 }
-.app img { width: 28px; height: 28px; pointer-events: none; }
+.app img { width: 32px; height: 32px; object-fit: contain; pointer-events: none; }
 .app:hover { box-shadow: 0 0 16px var(--a), inset 0 0 8px rgba(255,255,255,0.2); transform: scale(1.12) !important; transition-delay: 0s; }
 .wrap.open .app { opacity: 1; transform: none; }
 .app.add { font-size: 24px; font-weight: 300; color: var(--a); }

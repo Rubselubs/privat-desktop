@@ -324,6 +324,7 @@ async function dockMenu() {
   const bubble = await invoke("bubble_enabled").catch(() => false);
   const ss = await invoke("screensaver_get").catch(() => null);
   const lock = await invoke("lockscreen_enabled").catch(() => false);
+  const focus = await invoke("focus_enabled").catch(() => false);
   const winAcc = await invoke("win_accent_enabled").catch(() => false);
   popup([
     { id: "add", text: "Legg til app …", action: addApps },
@@ -390,6 +391,12 @@ async function dockMenu() {
       text: "Låseskjerm i Jarvis-stil (følger bakgrunnen)",
       checked: !!lock,
       action: () => invoke("lockscreen_set_enabled", { on: !lock }),
+    },
+    {
+      id: "focus",
+      text: "Fokusmodus i spill (stillbilde + Jarvis-rødt)",
+      checked: !!focus,
+      action: () => invoke("focus_set_enabled", { on: !focus }),
     },
     {
       id: "jarvis",

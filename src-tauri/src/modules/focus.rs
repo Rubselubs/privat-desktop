@@ -1,0 +1,173 @@
+//! Fokusmodus: når et spill har vært i fokus i 10 sekunder, bytter alle
+//! bakgrunnene til ett stillbilde (mørkt Jarvis-bilde, ingen video = mer FPS),
+//! og appen går over i Jarvis-rødt. Når du har vært ute av spillet i 4 sekunder,
+//! kommer alt tilbake som før. Ingenting lagres i innstillingene mens det står på
+//! (fargen, låseskjermen og «Følg bakgrunnen» røres ikke).
+
+use crate::settings::SettingsState;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager};
+
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Fargen hele appen bruker i fokusmodus.
+pub const FOCUS_ACCENT: &str = "#e8132e";
+const ENTER_AFTER: Duration = Duration::from_secs(10);
+const LEAVE_AFTER: Duration = Duration::from_secs(4);
+const IMAGE: &[u8] = include_bytes!("../../assets/fokus.jpg");
+
+pub fn active() -> bool {
+    ACTIVE.load(Ordering::Relaxed)
+}
+
+fn log(s: &str) {
+    crate::logfile::write(&format!("fokusmodus: {s}"));
+}
+
+/// Stien til fokusbildet (skrives ut fra exe-fila første gang).
+pub fn image_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    let dir = app.path().app_local_data_dir().ok()?.join("fokus");
+    let p = dir.join("Jarvis-fokus.jpg");
+    let ok = std::fs::metadata(&p).map(|m| m.len() == IMAGE.len() as u64).unwrap_or(false);
+    if !ok {
+        std::fs::create_dir_all(&dir).ok()?;
+        std::fs::write(&p, IMAGE).ok()?;
+    }
+    let _ = app.asset_protocol_scope().allow_directory(&dir, false);
+    Some(p)
+}
+
+#[tauri::command]
+pub fn focus_enabled(app: AppHandle) -> bool {
+    !app.state::<SettingsState>().get().focus_off
+}
+
+#[tauri::command]
+pub async fn focus_set_enabled(app: AppHandle, on: bool) {
+    app.state::<SettingsState>().update(|s| s.focus_off = !on);
+    if !on {
+        set(&app, false, "skrudd av");
+    }
+}
+
+fn set(app: &AppHandle, on: bool, why: &str) {
+    if ACTIVE.swap(on, Ordering::SeqCst) == on {
+        return;
+    }
+    if on && image_path(app).is_none() {
+        ACTIVE.store(false, Ordering::SeqCst);
+        log("fant ikke plass til bildet; hopper over");
+        return;
+    }
+    log(&format!("{} ({why})", if on { "på" } else { "av" }));
+    let _ = app.emit(crate::modules::wallpaper::EVT_CHANGED, ());
+    let color = if on {
+        FOCUS_ACCENT.to_string()
+    } else {
+        let a = app.state::<SettingsState>().get().accent;
+        if a.len() == 7 && a.starts_with('#') { a } else { "#ff3347".into() }
+    };
+    let _ = app.emit("accent-changed", color);
+}
+
+pub fn start(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut game_since: Option<Instant> = None;
+        let mut away_since: Option<Instant> = None;
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            if app.state::<SettingsState>().get().focus_off {
+                game_since = None;
+                set(&app, false, "skrudd av");
+                continue;
+            }
+            #[cfg(windows)]
+            let game = imp::foreground_game();
+            #[cfg(not(windows))]
+            let game: Option<String> = None;
+            match game {
+                Some(name) => {
+                    away_since = None;
+                    let t = *game_since.get_or_insert_with(Instant::now);
+                    if !active() && t.elapsed() >= ENTER_AFTER {
+                        set(&app, true, &name);
+                    }
+                }
+                None => {
+                    game_since = None;
+                    if active() {
+                        let t = *away_since.get_or_insert_with(Instant::now);
+                        if t.elapsed() >= LEAVE_AFTER {
+                            away_since = None;
+                            set(&app, false, "ute av spillet");
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[cfg(windows)]
+mod imp {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{
+        GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+
+    /// Mapper der spill ligger (Steam, Xbox/Game Pass, Epic, Riot, EA, Ubisoft, GOG, Black Desert).
+    const GAME_DIRS: &[&str] = &[
+        "\\steamapps\\common\\",
+        "\\xboxgames\\",
+        "\\epic games\\",
+        "\\riot games\\",
+        "\\ea games\\",
+        "\\ubisoft game launcher\\games\\",
+        "\\gog galaxy\\games\\",
+        "\\pearl abyss\\",
+        "\\black desert",
+    ];
+    /// Programmer i spillmappene som ikke er spill.
+    const NOT_GAMES: &[&str] = &["wallpaper_engine", "wallpaper32.exe", "wallpaper64.exe", "crashreport", "launcher.exe"];
+
+    fn exe_of_foreground() -> Option<String> {
+        unsafe {
+            let fg = GetForegroundWindow();
+            if fg.0.is_null() {
+                return None;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(fg, Some(&mut pid));
+            if pid == 0 || pid == GetCurrentProcessId() {
+                return None;
+            }
+            let hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let mut buf = [0u16; 1024];
+            let mut len = buf.len() as u32;
+            let ok = QueryFullProcessImageNameW(hp, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
+            let _ = CloseHandle(hp);
+            ok.then(|| String::from_utf16_lossy(&buf[..len as usize]))
+        }
+    }
+
+    /// Navnet på spillet i fokus, eller None.
+    pub fn foreground_game() -> Option<String> {
+        let exe = exe_of_foreground()?;
+        let low = exe.to_lowercase();
+        let name = exe.rsplit('\\').next().unwrap_or(&exe).to_string();
+        if NOT_GAMES.iter().any(|n| low.contains(n)) {
+            return None;
+        }
+        if GAME_DIRS.iter().any(|d| low.contains(d)) {
+            return Some(name);
+        }
+        // Andre spill i ekte fullskjerm (Direct3D) teller også.
+        let full = unsafe { SHQueryUserNotificationState() }.map(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN).unwrap_or(false);
+        full.then_some(name)
+    }
+}

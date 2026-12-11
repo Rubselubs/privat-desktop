@@ -3,6 +3,7 @@ pub mod borders;
 pub mod bubble;
 pub mod chat;
 pub mod dock;
+pub mod focus;
 pub mod jarvis;
 pub mod lockscreen;
 pub mod music;

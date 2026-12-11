@@ -107,6 +107,8 @@ pub struct ViewState {
     paused: Option<String>,
     frame: bool,
     frame_size: u8,
+    /// Fokusmodus: ikke lag låseskjermbilde eller meld farge fra dette bildet.
+    focus: bool,
 }
 
 // ---------- Hjelpere ----------
@@ -213,6 +215,20 @@ fn slot_for(c: &WallpaperSettings, i: usize) -> usize {
 
 /// Hva som skal vises på skjerm `i`.
 fn showing(app: &AppHandle, c: &WallpaperSettings, i: usize) -> Option<Item> {
+    // Fokusmodus (spill i fokus): samme stillbilde på alle skjermer.
+    if crate::modules::focus::active() {
+        if let Some(p) = crate::modules::focus::image_path(app) {
+            return Some(Item {
+                path: p.to_string_lossy().into_owned(),
+                name: "Fokusmodus".into(),
+                category: String::new(),
+                kind: "image".into(),
+                size: 0,
+                mtime: 0,
+                thumb_key: "fokusmodus".into(),
+            });
+        }
+    }
     let slot = slot_for(c, i);
     let wanted = c.current.get(slot).or_else(|| c.current.first()).cloned();
     if let Some(p) = wanted {
@@ -596,6 +612,7 @@ pub fn wallpaper_view(app: AppHandle, window: tauri::WebviewWindow) -> ViewState
         .and_then(|n| n.parse().ok())
         .unwrap_or(0);
     let c = cfg(&app);
+    let focus = crate::modules::focus::active();
     let paused = app
         .state::<WallpaperState>()
         .rt
@@ -614,8 +631,9 @@ pub fn wallpaper_view(app: AppHandle, window: tauri::WebviewWindow) -> ViewState
         speed: c.speed,
         transition: c.transition,
         paused,
-        frame: c.frame,
+        frame: c.frame && !focus,
         frame_size: c.frame_size.min(40),
+        focus,
     }
 }
 

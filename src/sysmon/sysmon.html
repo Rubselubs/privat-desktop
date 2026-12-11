@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="no">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>System</title>
@@ -11,8 +11,8 @@
   <div class="panel">
     <div class="panel-header">
       <span class="panel-title">System</span>
-      <button class="icon-btn" data-action="settings" title="Innstillinger"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-      <button class="icon-btn close" data-action="close" title="Skjul (Ctrl+Alt+S viser igjen)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="icon-btn" data-action="settings" title="Settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="icon-btn close" data-action="close" title="Hide (Ctrl+Alt+S shows it again)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
     <div class="panel-body">
@@ -33,14 +33,14 @@
           <div class="m-head"><span class="m-label">RAM</span><span class="m-sub" id="ramSub"></span><b class="m-val" id="ramVal">–</b></div>
           <div class="m-bar"><i id="ramBar"></i></div>
         </div>
-        <div class="m-note hidden" id="noGpu">Fant ikke NVIDIA-driveren, så GPU vises ikke.</div>
+        <div class="m-note hidden" id="noGpu">NVIDIA driver not found, so GPU isn't shown.</div>
       </div>
 
       <div class="view settings hidden" data-view="settings">
         <div data-common-settings></div>
-        <h3>Hurtigtast</h3>
-        <p class="hint"><b>Ctrl + Alt + S</b> viser og skjuler måleren, også midt i et spill. Hold <b>Ctrl</b> for å klikke gjennom den.</p>
-        <p class="hint">Tallene kommer fra Windows og NVIDIA-driveren (samme som Oppgavebehandling), ikke fra spillene. CPU-temperatur kan Windows ikke gi uten administrator-rettigheter, så den er ikke med.</p>
+        <h3>Shortcut</h3>
+        <p class="hint"><b>Ctrl + Alt + S</b> shows and hides the meter, even in the middle of a game. Hold <b>Ctrl</b> to click through it.</p>
+        <p class="hint">The numbers come from Windows and the NVIDIA driver (same as Task Manager), not from the games. Windows can't provide CPU temperature without administrator rights, so it isn't included.</p>
       </div>
     </div>
   </div>

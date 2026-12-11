@@ -38,7 +38,7 @@ const Markdown = (() => {
         while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
         i++; // hopp over avsluttende ```
         out.push(
-          `<div class="codeblock"><div class="code-head"><span>${lang}</span><button class="copy-code" title="Kopier">Kopier</button></div><pre><code>${code.join("\n")}</code></pre></div>`
+          `<div class="codeblock"><div class="code-head"><span>${lang}</span><button class="copy-code" title="Copy">Copy</button></div><pre><code>${code.join("\n")}</code></pre></div>`
         );
         continue;
       }

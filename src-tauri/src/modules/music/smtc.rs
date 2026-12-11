@@ -263,18 +263,18 @@ mod imp {
     /// Hopp til et sted i sangen (sekunder).
     pub fn seek(app_id: Option<&str>, secs: f64) -> Result<(), String> {
         let m = manager().map_err(|e| e.to_string())?;
-        let s = find(&m, app_id).ok_or("Ingen medier spilles av")?;
+        let s = find(&m, app_id).ok_or("No media is playing")?;
         let ticks = (secs.max(0.0) * 10_000_000.0) as i64;
         let ok = s
             .TryChangePlaybackPositionAsync(ticks)
             .and_then(|o| o.get())
             .map_err(|e| e.to_string())?;
-        if ok { Ok(()) } else { Err("Denne spilleren lar deg ikke hoppe i sangen".into()) }
+        if ok { Ok(()) } else { Err("This player doesn't let you seek in the song".into()) }
     }
 
     pub fn command(app_id: Option<&str>, cmd: &str) -> Result<(), String> {
         let m = manager().map_err(|e| e.to_string())?;
-        let s = find(&m, app_id).ok_or("Ingen medier spilles av")?;
+        let s = find(&m, app_id).ok_or("No media is playing")?;
         let op = match cmd {
             "playPause" => s.TryTogglePlayPauseAsync(),
             "play" => s.TryPlayAsync(),
@@ -306,10 +306,10 @@ mod imp {
         None
     }
     pub fn seek(_app_id: Option<&str>, _secs: f64) -> Result<(), String> {
-        Err("Windows-medier er bare tilgjengelig på Windows".into())
+        Err("Windows media is only available on Windows".into())
     }
     pub fn command(_app_id: Option<&str>, _cmd: &str) -> Result<(), String> {
-        Err("Windows-medier er bare tilgjengelig på Windows".into())
+        Err("Windows media is only available on Windows".into())
     }
 }
 

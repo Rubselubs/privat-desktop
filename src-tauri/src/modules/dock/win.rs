@@ -8,7 +8,7 @@ pub use imp::*;
 #[cfg(not(windows))]
 mod stub {
     pub fn launch_or_focus(_path: &str) -> Result<(), String> {
-        Err("Bare støttet på Windows".into())
+        Err("Only supported on Windows".into())
     }
     pub fn running(paths: &[String]) -> Vec<bool> {
         vec![false; paths.len()]
@@ -257,7 +257,7 @@ mod imp {
                 return Ok(());
             }
         }
-        Err(format!("Kunne ikke starte {path}"))
+        Err(format!("Couldn't start {path}"))
     }
 
     /// Kjenner Windows igjen denne shell:AppsFolder\…-stien?
@@ -301,7 +301,7 @@ mod imp {
                 }
                 Ok(())
             } else {
-                Err(format!("Kunne ikke starte {path}"))
+                Err(format!("Couldn't start {path}"))
             }
         }
     }

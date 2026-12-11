@@ -27,13 +27,13 @@ for (const ev of ["keydown", "mousedown", "wheel", "touchstart"]) window.addEven
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---------- Klokke og ring ----------
-const days = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
-const months = ["januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"];
+const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 function tick() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, "0");
   $("time").textContent = `${p(d.getHours())}:${p(d.getMinutes())}`;
-  $("date").textContent = `${days[d.getDay()]} ${d.getDate()}. ${months[d.getMonth()]}`;
+  $("date").textContent = `${days[d.getDay()]} ${months[d.getMonth()]} ${d.getDate()}`;
   $("ringtxt").textContent = p(d.getSeconds());
   $("sec").style.strokeDasharray = `${d.getSeconds() || 0.01} 60`;
 }
@@ -154,7 +154,7 @@ function fallback() {
   const s = window.BuiltinScenes?.create("jarvis-red", c);
   s?.drawOnce();
   s?.start(1);
-  $("name").textContent = "Ingen bilder i biblioteket";
+  $("name").textContent = "No images in the library";
   slideDur = 1e9;
   document.body.classList.add("on");
 }

@@ -65,7 +65,7 @@ mod stub {
         vec![Monitor { x: 0, y: 0, width: 1920, height: 1080, primary: true, name: "Skjerm".into() }]
     }
     pub fn attach(_hwnd: isize, _m: &Monitor) -> Result<isize, String> {
-        Err("Bare støttet på Windows".into())
+        Err("Only supported on Windows".into())
     }
     pub fn is_attached(_hwnd: isize, _parent: isize) -> bool {
         true
@@ -171,7 +171,7 @@ mod imp {
         unsafe {
             let hwnd = h(hwnd_raw);
             let progman = FindWindowW(w!("Progman"), PCWSTR::null())
-                .map_err(|_| "Fant ikke skrivebordet (Progman). Kjører Utforsker?".to_string())?;
+                .map_err(|_| "Couldn't find the desktop (Progman). Is Explorer running?".to_string())?;
 
             // Ber Utforsker lage et eget lag for bakgrunnen (udokumentert melding 0x052C,
             // den samme som Windows selv bruker ved bytte av bakgrunn).
@@ -180,7 +180,7 @@ mod imp {
             let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0), LPARAM(0), SMTO_NORMAL, 1000, Some(&mut res));
 
             let (host, defview) = find_defview(progman)
-                .ok_or_else(|| "Fant ikke skrivebordsikonene (SHELLDLL_DefView).".to_string())?;
+                .ok_or_else(|| "Couldn't find the desktop icons (SHELLDLL_DefView).".to_string())?;
 
             // Windows 11 24H2 og nyere: ikonene ligger rett i Progman.
             // Da må vinduet være et "layered" barn av Progman, rett under ikonene.
@@ -367,7 +367,7 @@ mod imp {
         let t = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
         let t = t.trim();
         if t.is_empty() {
-            "Et program".into()
+            "A program".into()
         } else if t.chars().count() > 40 {
             format!("{}…", t.chars().take(40).collect::<String>())
         } else {
@@ -422,10 +422,10 @@ mod imp {
 
         // prioritet: 3 = fullskjerm, 2 = maksimert, 1 = i fokus
         let hit = match s.mode.as_str() {
-            "fullscreen" if fullscreen => Some((3, "er i fullskjerm")),
-            "maximized" | "focused" if fullscreen => Some((3, "er i fullskjerm")),
-            "maximized" | "focused" if zoomed => Some((2, "er maksimert")),
-            "focused" if focused => Some((1, "er i fokus")),
+            "fullscreen" if fullscreen => Some((3, "is fullscreen")),
+            "maximized" | "focused" if fullscreen => Some((3, "is fullscreen")),
+            "maximized" | "focused" if zoomed => Some((2, "is maximized")),
+            "focused" if focused => Some((1, "is focused")),
             _ => None,
         };
         if let Some((prio, what)) = hit {

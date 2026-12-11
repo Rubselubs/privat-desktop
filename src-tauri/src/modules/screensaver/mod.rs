@@ -219,7 +219,7 @@ fn create_window(
     }
     // Samme WebView2-oppsett (mappe + flagg) som bakgrunnen, så de deler nettleserprosess.
     let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("screensaver/screensaver.html".into()))
-        .title("Privat Desktop – skjermsparer")
+        .title("Privat Desktop – screensaver")
         .decorations(false)
         .resizable(false)
         .skip_taskbar(true)
@@ -327,7 +327,7 @@ pub async fn screensaver_set_display_off(minutes: u32) -> Result<(), String> {
     #[allow(unreachable_code)]
     {
         let _ = minutes;
-        Err("Bare på Windows".into())
+        Err("Only on Windows".into())
     }
 }
 

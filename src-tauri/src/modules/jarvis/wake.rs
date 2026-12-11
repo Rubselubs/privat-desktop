@@ -37,8 +37,8 @@ pub fn run(app: AppHandle, g: u32) {
 fn hint(e: &windows::core::Error) -> String {
     let code = e.code().0 as u32;
     match code {
-        0x8004_5509 => "Windows sin talepersonvern-innstilling stopper talegjenkjenning. Gå til Innstillinger → Personvern og sikkerhet → Tale, og slå på «Talegjenkjenning på nett».".into(),
-        0x8007_0005 => "Appen får ikke bruke mikrofonen. Gå til Innstillinger → Personvern og sikkerhet → Mikrofon, og slå på «La skrivebordsapper få tilgang til mikrofonen».".into(),
+        0x8004_5509 => "Windows' speech privacy setting is blocking speech recognition. Go to Settings → Privacy & security → Speech, and turn on “Online speech recognition”.".into(),
+        0x8007_0005 => "The app isn't allowed to use the microphone. Go to Settings → Privacy & security → Microphone, and turn on “Let desktop apps access your microphone”.".into(),
         _ => format!("{} (0x{code:08X})", e.message()),
     }
 }
@@ -63,7 +63,7 @@ fn pick_language() -> Result<Language, String> {
         }
     }
     en.or(first).ok_or_else(|| {
-        "Windows mangler talegjenkjenning. Gå til Innstillinger → Tid og språk → Språk og område, legg til «English (United States)» og huk av for «Talegjenkjenning». Start så appen på nytt.".into()
+        "Windows is missing speech recognition. Go to Settings → Time & language → Language & region, add “English (United States)” and tick “Speech recognition”. Then restart the app.".into()
     })
 }
 
@@ -114,7 +114,7 @@ fn session(app: &AppHandle, g: u32) -> Result<(), String> {
         v.Append(&c.cast::<ISpeechRecognitionConstraint>().map_err(|e| hint(&e))?).map_err(|e| hint(&e))?;
         let res = rec.CompileConstraintsAsync().and_then(|o| o.get()).map_err(|e| hint(&e))?;
         if res.Status().ok() != Some(SpeechRecognitionResultStatus::Success) {
-            return Err("Talegjenkjenningen kunne ikke settes opp.".into());
+            return Err("Speech recognition couldn't be set up.".into());
         }
     }
 

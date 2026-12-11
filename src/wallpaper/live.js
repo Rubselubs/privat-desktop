@@ -105,7 +105,7 @@ void main() {
       img.crossOrigin = "anonymous";
       img.decoding = "async";
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("Fant ikke bildet"));
+      img.onerror = () => reject(new Error("Image not found"));
       img.src = url;
     });
   }
@@ -384,7 +384,7 @@ void main() {
     };
 
     api.ready = (async () => {
-      if (!gl) throw new Error("WebGL virker ikke her");
+      if (!gl) throw new Error("WebGL doesn't work here");
       setup();
       img = shrink(await loadImage(opts.url));
       api.img = img;

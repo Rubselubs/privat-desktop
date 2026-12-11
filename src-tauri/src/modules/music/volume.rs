@@ -139,7 +139,7 @@ mod imp {
         None
     }
     pub fn set(_app_id: &str, _percent: u8) -> Result<(), String> {
-        Err("Volum er bare tilgjengelig på Windows".into())
+        Err("Volume is only available on Windows".into())
     }
 }
 

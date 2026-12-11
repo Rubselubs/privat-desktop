@@ -11,7 +11,7 @@ fn account(provider: &str) -> Result<&'static str, String> {
         "openai" => Ok("openai-api-key"),
         "groq" => Ok("groq-api-key"),
         "gemini" => Ok("gemini-api-key"),
-        other => Err(format!("Ukjent leverandør: {other}")),
+        other => Err(format!("Unknown provider: {other}")),
     }
 }
 
@@ -26,12 +26,12 @@ pub fn get(provider: &str) -> Option<String> {
 pub fn set(provider: &str, key: &str) -> Result<(), String> {
     entry(provider)?
         .set_password(key)
-        .map_err(|e| format!("Kunne ikke lagre nøkkelen: {e}"))
+        .map_err(|e| format!("Couldn't save the key: {e}"))
 }
 
 pub fn delete(provider: &str) -> Result<(), String> {
     match entry(provider)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(format!("Kunne ikke slette nøkkelen: {e}")),
+        Err(e) => Err(format!("Couldn't delete the key: {e}")),
     }
 }

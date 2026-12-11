@@ -749,7 +749,32 @@ pub async fn dock_tray_activate(app: AppHandle, name: String, promoted: bool, ri
 /// Åpner tray-boksen over ^-knappen. `x`/`y` = midten/toppen av knappen i dokken (logiske piksler).
 #[tauri::command]
 pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window(TRAY) {
+    open_flyout(&app, TRAY, "dock/tray.html", "System tray", "tray-open", x, y)
+}
+
+/// Boksen vet hvor stor den blir; plasser den over ^-knappen og vis den.
+#[tauri::command]
+pub async fn tray_flyout_place(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
+    place_flyout(&app, TRAY, w, h)
+}
+
+const BOOST: &str = "boostflyout";
+
+/// Lydboost-panelet over volumknappen (Equalizer APO).
+#[tauri::command]
+pub async fn dock_boost_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
+    open_flyout(&app, BOOST, "dock/boost.html", "Sound boost", "boost-open", x, y)
+}
+
+#[tauri::command]
+pub async fn boost_flyout_place(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
+    place_flyout(&app, BOOST, w, h)
+}
+
+static FLY_ANCHOR: Mutex<Option<(String, i32, i32)>> = Mutex::new(None);
+
+fn open_flyout(app: &AppHandle, label: &str, url: &str, title: &str, ev: &str, x: f64, y: f64) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(label) {
         if w.is_visible().unwrap_or(false) {
             let _ = w.hide();
             return Ok(());
@@ -758,15 +783,17 @@ pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), Stri
     let dock = app.get_webview_window(LABEL).ok_or("ingen dokk")?;
     let pos = dock.outer_position().map_err(|e| e.to_string())?;
     let scale = dock.scale_factor().unwrap_or(1.0);
-    *TRAY_ANCHOR.lock().unwrap() = (pos.x + (x * scale) as i32, pos.y + ((y - 14.0) * scale) as i32);
-    match app.get_webview_window(TRAY) {
+    let anchor = (pos.x + (x * scale) as i32, pos.y + ((y - 14.0) * scale) as i32);
+    *TRAY_ANCHOR.lock().unwrap() = anchor;
+    *FLY_ANCHOR.lock().unwrap() = Some((label.to_string(), anchor.0, anchor.1));
+    match app.get_webview_window(label) {
         Some(w) => {
-            let _ = w.emit("tray-open", ());
+            let _ = w.emit(ev, ());
         }
         None => {
-            let w = WebviewWindowBuilder::new(&app, TRAY, WebviewUrl::App("dock/tray.html".into()))
-                .title("System tray")
-                .data_directory(crate::shared_webview::dir(&app))
+            let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
+                .title(title)
+                .data_directory(crate::shared_webview::dir(app))
                 .additional_browser_args(crate::shared_webview::ARGS)
                 .decorations(false)
                 .transparent(true)
@@ -794,12 +821,13 @@ pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), Stri
     Ok(())
 }
 
-/// Boksen vet hvor stor den blir; plasser den over ^-knappen og vis den.
-#[tauri::command]
-pub async fn tray_flyout_place(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
-    let win = app.get_webview_window(TRAY).ok_or("ingen boks")?;
+fn place_flyout(app: &AppHandle, label: &str, w: f64, h: f64) -> Result<(), String> {
+    let win = app.get_webview_window(label).ok_or("ingen boks")?;
     let scale = win.scale_factor().unwrap_or(1.0);
-    let (ax, top) = *TRAY_ANCHOR.lock().unwrap();
+    let (ax, top) = match FLY_ANCHOR.lock().unwrap().clone() {
+        Some((l, x, y)) if l == label => (x, y),
+        _ => *TRAY_ANCHOR.lock().unwrap(),
+    };
     let (pw, ph) = ((w * scale) as i32, (h * scale) as i32);
     let mut x = ax - pw / 2;
     if let Some(m) = win.current_monitor().ok().flatten().or(app.primary_monitor().ok().flatten()) {

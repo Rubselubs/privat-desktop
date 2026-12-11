@@ -1,4 +1,5 @@
 //! Én mappe per funksjon.
+pub mod boost;
 pub mod borders;
 pub mod bubble;
 pub mod chat;

@@ -490,7 +490,14 @@ function showVol(v) {
 async function refreshVol() {
   showVol(await invoke("dock_volume", { set: null, mute: null }).catch(() => null));
 }
-$("btnVol").addEventListener("click", async () => {
+// Klikk = lydboost-panelet (Equalizer APO). Midtklikk = demp. Hover/rull = vanlig volum.
+$("btnVol").addEventListener("click", () => {
+  const r = $("btnVol").getBoundingClientRect();
+  invoke("dock_boost_flyout", { x: r.left + r.width / 2, y: r.top }).catch(() => {});
+});
+$("btnVol").addEventListener("auxclick", async (e) => {
+  if (e.button !== 1) return;
+  e.preventDefault();
   showVol(await invoke("dock_volume", { set: null, mute: !vol.muted }));
 });
 $("vol").addEventListener("contextmenu", (e) => {

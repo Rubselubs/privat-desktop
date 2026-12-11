@@ -316,7 +316,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         .always_on_top(true)
         .focused(false)
         .visible(false)
-        .inner_size(w0, HEIGHT)
+        .inner_size(w0, HEIGHT + TALL_EXTRA)
         .build()?;
     place(app, &win)?;
     win.show()?;
@@ -344,8 +344,10 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow) -> tauri::Result<()> {
     let mon = m.size();
     let want = *app.state::<DockState>().width.lock().unwrap();
     let w = ((want * scale).round() as u32).min(wa.size.width.saturating_sub(40)).max(200);
-    let extra = if app.state::<DockState>().tall.load(Ordering::Relaxed) { TALL_EXTRA } else { 0.0 };
-    let h = ((HEIGHT + extra) * scale).round() as u32;
+    // Vinduet er alltid høyt nok til volum-glidebryteren; plassen over dokken klippes
+    // bort (klikk går gjennom) til glidebryteren åpnes. Å endre størrelsen på vinduet
+    // ga et blink der dokken hoppet et øyeblikk.
+    let h = ((HEIGHT + TALL_EXTRA) * scale).round() as u32;
     let margin = (MARGIN * scale).round() as i32;
     // Holder dokken av plass selv (oppgavelinja skjult): helt nederst på skjermen.
     // Ellers rett over oppgavelinja.
@@ -363,7 +365,15 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow) -> tauri::Result<()> {
     if win.inner_size().ok() != Some(size) {
         win.set_size(size)?;
     }
+    apply_clip(app, w, h, scale);
     Ok(())
+}
+
+/// Klipper bort den usynlige plassen over dokken, unntatt mens volumet er åpent.
+fn apply_clip(app: &AppHandle, w: u32, h: u32, scale: f64) {
+    let tall = app.state::<DockState>().tall.load(Ordering::Relaxed);
+    let top = if tall { 0 } else { (TALL_EXTRA * scale).round() as i32 };
+    win::set_clip(dock_hwnd(app), w as i32, h as i32, top);
 }
 
 pub fn set_enabled(app: &AppHandle, on: bool) {
@@ -955,7 +965,9 @@ pub async fn dock_set_hide_taskbar(app: AppHandle, hide: bool) {
 pub async fn dock_set_tall(app: AppHandle, tall: bool) {
     app.state::<DockState>().tall.store(tall, Ordering::Relaxed);
     if let Some(w) = app.get_webview_window(LABEL) {
-        let _ = place(&app, &w);
+        if let (Ok(sz), Ok(scale)) = (w.inner_size(), w.scale_factor()) {
+            apply_clip(&app, sz.width, sz.height, scale);
+        }
     }
 }
 

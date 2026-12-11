@@ -224,6 +224,8 @@ fn import_desktop(app: &AppHandle) -> usize {
 // ---------- Vinduet ----------
 
 pub fn start(app: &AppHandle) {
+    // Hovedtråden: følg med på hvilket vindu som er aktivt (klikk = minimer når fremst).
+    win::watch_foreground();
     let mut s = app.state::<SettingsState>().get().dock;
     // 0.7: dokken erstatter oppgavelinja: bruk appene som er festet der, og skjul linja.
     if s.source_version < 2 {
@@ -675,7 +677,7 @@ pub fn launch_path(path: &str) -> Result<(), String> {
 /// Henter frem et bestemt åpent vindu (fra listen over andre åpne programmer).
 #[tauri::command]
 pub async fn dock_focus(hwnd: isize) -> bool {
-    tauri::async_runtime::spawn_blocking(move || win::focus(hwnd)).await.unwrap_or(false)
+    tauri::async_runtime::spawn_blocking(move || win::focus_or_minimize(hwnd)).await.unwrap_or(false)
 }
 
 /// Fester et åpent program i dokken (også Store-apper og nettleser-apper).

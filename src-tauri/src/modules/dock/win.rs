@@ -64,6 +64,10 @@ mod stub {
     pub fn shell_item_ok(_path: &str) -> bool {
         true
     }
+    pub fn watch_foreground() {}
+    pub fn focus_or_minimize(_hwnd: isize) -> bool {
+        false
+    }
     pub fn set_desktop_icons_visible(_visible: bool) -> bool {
         false
     }
@@ -111,10 +115,84 @@ mod imp {
 
     // ---------- Start app ----------
 
+    // ---------- Klikk på en app som allerede er fremst = minimer (som oppgavelinja) ----------
+    // Når du klikker i dokken, blir dokken selv det aktive vinduet. Derfor husker vi
+    // hvilket vindu (fra et annet program) som var aktivt sist.
+    static LAST_FG: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+    unsafe extern "system" fn on_foreground(
+        _h: windows::Win32::UI::Accessibility::HWINEVENTHOOK,
+        _ev: u32,
+        hwnd: HWND,
+        _obj: i32,
+        _child: i32,
+        _thread: u32,
+        _time: u32,
+    ) {
+        LAST_FG.store(hwnd.0 as isize, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Kalles én gang fra hovedtråden (den har meldingsløkka som hendelsene kommer via).
+    pub fn watch_foreground() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| unsafe {
+            use windows::Win32::UI::Accessibility::SetWinEventHook;
+            let h = SetWinEventHook(
+                EVENT_SYSTEM_FOREGROUND,
+                EVENT_SYSTEM_FOREGROUND,
+                None,
+                Some(on_foreground),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+            );
+            if h.is_invalid() {
+                crate::logfile::write("dokk: fikk ikke fulgt med på aktivt vindu (minimer ved klikk virker ikke)");
+            }
+        });
+    }
+
+    /// Var dette vinduet (eller et av dem) fremst rett før du klikket i dokken?
+    fn was_in_front(hwnds: &[HWND]) -> bool {
+        let last = LAST_FG.load(std::sync::atomic::Ordering::Relaxed);
+        if last == 0 {
+            return false;
+        }
+        let last = HWND(last as _);
+        unsafe {
+            let root = GetAncestor(last, GA_ROOTOWNER);
+            hwnds.iter().any(|h| (*h == last || *h == root) && !IsIconic(*h).as_bool() && IsWindowVisible(*h).as_bool())
+        }
+    }
+
+    fn minimize(hwnds: &[HWND]) {
+        unsafe {
+            for h in hwnds {
+                let _ = ShowWindow(*h, SW_MINIMIZE);
+            }
+        }
+    }
+
+    /// For åpne vinduer uten festet app (høyre del av dokken).
+    pub fn focus_or_minimize(hwnd: isize) -> bool {
+        let h = HWND(hwnd as _);
+        if was_in_front(&[h]) {
+            minimize(&[h]);
+            return true;
+        }
+        focus(hwnd)
+    }
+
     /// Er appen allerede åpen, hentes vinduet fram. Ellers startes den.
+    /// Er den allerede fremst, minimeres den (som oppgavelinja i Windows).
     pub fn launch_or_focus(path: &str) -> Result<(), String> {
         let k = key_of(path);
         let mut found: Vec<Win> = app_windows().into_iter().filter(|w| matches(&k, w)).collect();
+        let hwnds: Vec<HWND> = found.iter().map(|w| w.hwnd).collect();
+        if !hwnds.is_empty() && was_in_front(&hwnds) {
+            minimize(&hwnds);
+            return Ok(());
+        }
         // Flere vinduer (f.eks. Steam + vennelista): ta hovedvinduet (tittel = appnavnet) først.
         let stem = std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
         found.sort_by_key(|w| {

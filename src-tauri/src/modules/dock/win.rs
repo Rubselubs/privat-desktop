@@ -10,6 +10,7 @@ mod stub {
     pub fn has_window(_path: &str) -> bool {
         false
     }
+    pub fn set_clip(_hwnd: isize, _w: i32, _h: i32, _top: i32) {}
     pub fn launch_or_focus(_path: &str) -> Result<(), String> {
         Err("Only supported on Windows".into())
     }
@@ -203,6 +204,26 @@ mod imp {
             return true;
         }
         focus(hwnd)
+    }
+
+    /// Synlig/klikkbar del av dokkvinduet: rektangelet fra `top` og ned (vinduskoordinater).
+    pub fn set_clip(hwnd_raw: isize, w: i32, h: i32, top: i32) {
+        use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+        static LAST: std::sync::Mutex<(isize, i32, i32, i32)> = std::sync::Mutex::new((0, 0, 0, 0));
+        if hwnd_raw == 0 {
+            return;
+        }
+        let mut last = LAST.lock().unwrap();
+        if *last == (hwnd_raw, w, h, top) {
+            return;
+        }
+        unsafe {
+            let rgn = CreateRectRgn(0, top, w, h);
+            // Windows eier regionen etterpå (skal ikke slettes av oss).
+            if SetWindowRgn(HWND(hwnd_raw as _), Some(rgn), true) != 0 {
+                *last = (hwnd_raw, w, h, top);
+            }
+        }
     }
 
     /// Har appen et synlig vindu (det dokken ville hentet fram)?

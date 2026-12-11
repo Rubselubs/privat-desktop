@@ -4,7 +4,7 @@ const { listen } = window.__TAURI__.event;
 const { convertFileSrc } = window.__TAURI__.core;
 
 const $ = (id) => document.getElementById(id);
-const KIND = { video: "VIDEO", gif: "GIF", image: "BILDE", builtin: "LIVE", live: "LEVENDE" };
+const KIND = { video: "VIDEO", gif: "GIF", image: "IMAGE", builtin: "LIVE", live: "ANIMATED" };
 const ICON = { video: "▶", gif: "◎", image: "▣", builtin: "◈", live: "≈" };
 
 let lib = { items: [], folders: [] };
@@ -34,8 +34,8 @@ function categories() {
 
 function monitorName(i) {
   const m = status?.monitors?.[i];
-  if (!m) return `Skjerm ${i + 1}`;
-  return `Skjerm ${i + 1}${m.primary ? " (hoved)" : ""} – ${m.width}×${m.height}`;
+  if (!m) return `Screen ${i + 1}`;
+  return `Screen ${i + 1}${m.primary ? " (main)" : ""} – ${m.width}×${m.height}`;
 }
 
 // ---------- Status ----------
@@ -48,18 +48,18 @@ async function loadStatus() {
   const reasons = (status.paused || []).filter(Boolean);
   if (!status.enabled) {
     box.classList.add("off");
-    text.textContent = "Animert bakgrunn er av";
+    text.textContent = "Animated wallpaper is off";
   } else if (status.error) {
     box.classList.add("err");
-    text.textContent = "Feil: " + status.error;
+    text.textContent = "Error: " + status.error;
   } else if (reasons.length) {
     box.classList.add("paused");
-    text.textContent = "Pauset for å spare GPU: " + reasons[0];
+    text.textContent = "Paused to save GPU: " + reasons[0];
   } else {
-    text.textContent = "Spiller";
+    text.textContent = "Playing";
   }
   text.title = text.textContent;
-  $("btnPause").textContent = status.manual_pause ? "▶ Fortsett" : "⏸ Pause";
+  $("btnPause").textContent = status.manual_pause ? "▶ Resume" : "⏸ Pause";
 
   // "Bruk på"-valg bare når hver skjerm har sin egen bakgrunn.
   const each = cfg?.monitor_mode === "each" && status.monitors.length > 1;
@@ -67,13 +67,13 @@ async function loadStatus() {
   const sel = $("target");
   const prev = sel.value;
   sel.innerHTML =
-    `<option value="">Alle skjermer</option>` +
+    `<option value="">All screens</option>` +
     status.monitors.map((_, i) => `<option value="${i}">${esc(monitorName(i))}</option>`).join("");
   sel.value = prev;
   $("monitorInfo").textContent =
     status.monitors.length === 1
-      ? "Fant 1 skjerm."
-      : `Fant ${status.monitors.length} skjermer: ` + status.monitors.map((_, i) => monitorName(i)).join(", ") + ".";
+      ? "Found 1 screen."
+      : `Found ${status.monitors.length} screens: ` + status.monitors.map((_, i) => monitorName(i)).join(", ") + ".";
   markCurrent();
 }
 
@@ -101,8 +101,8 @@ function renderCats() {
   const btn = (id, label, n) =>
     `<button class="cat ${filterCat === id ? "active" : ""}" data-cat="${esc(id)}"><span>${esc(label)}</span><span class="n">${n}</span></button>`;
   $("cats").innerHTML =
-    btn("__all", "Alle", lib.items.length) +
-    btn("__fav", "★ Favoritter", favCount) +
+    btn("__all", "All", lib.items.length) +
+    btn("__fav", "★ Favorites", favCount) +
     `<div class="cat-sep"></div>` +
     cats.map(([c, n]) => btn(c, c, n)).join("");
   for (const b of $("cats").querySelectorAll(".cat")) {
@@ -140,9 +140,9 @@ function renderEmpty(list) {
   }
   empty.classList.remove("hidden");
   if (noFiles && main && !main.exists) {
-    empty.innerHTML = `Bibliotek-mappa <b>${esc(main.path)}</b> finnes ikke ennå.<br>
-      <button class="btn" id="btnCreate">Lag mappa (med kategoriene Natur, Anime, Spill, Rolig)</button><br>
-      <span class="hint">Eller velg en annen mappe under <b>Innstillinger</b>.</span>`;
+    empty.innerHTML = `The library folder <b>${esc(main.path)}</b> doesn't exist yet.<br>
+      <button class="btn" id="btnCreate">Create the folder (with the categories Natur, Anime, Spill, Rolig)</button><br>
+      <span class="hint">Or choose another folder under <b>Settings</b>.</span>`;
     $("btnCreate").addEventListener("click", async () => {
       try {
         await invoke("wallpaper_create_folder", { path: main.path });
@@ -152,12 +152,12 @@ function renderEmpty(list) {
       }
     });
   } else if (noFiles) {
-    empty.innerHTML = `Ingen egne bakgrunner ennå.<br>Legg MP4-, WebM-, GIF- eller bildefiler i
-      <b>${esc(main?.path || "bibliotek-mappa")}</b>, gjerne i undermapper (de blir kategorier).<br>
-      <button class="btn secondary" id="btnOpenMain">Åpne mappa</button>`;
+    empty.innerHTML = `No wallpapers of your own yet.<br>Put MP4, WebM, GIF or image files in
+      <b>${esc(main?.path || "the library folder")}</b>, ideally in subfolders (they become categories).<br>
+      <button class="btn secondary" id="btnOpenMain">Open the folder</button>`;
     $("btnOpenMain")?.addEventListener("click", () => invoke("wallpaper_open_folder", { path: main.path }));
   } else {
-    empty.textContent = filterCat === "__fav" ? "Ingen favoritter ennå. Trykk ☆ på en bakgrunn." : "Ingen treff.";
+    empty.textContent = filterCat === "__fav" ? "No favorites yet. Click ☆ on a wallpaper." : "No matches.";
   }
 }
 
@@ -174,12 +174,12 @@ function renderGrid() {
     card.innerHTML = `
       <div class="thumb">${ICON[it.kind]}
         <span class="badge">${KIND[it.kind]}</span>
-        <span class="now hidden">Vises nå</span>
+        <span class="now hidden">Showing now</span>
       </div>
-      <button class="fav ${it.favorite ? "on" : ""}" title="Favoritt">${it.favorite ? "★" : "☆"}</button>
-      ${it.kind === "image" || it.kind === "live" ? `<button class="fav edit" title="Åpne i «Lag ny» (endre, 4K, animer)">✦</button>` : ""}
+      <button class="fav ${it.favorite ? "on" : ""}" title="Favorite">${it.favorite ? "★" : "☆"}</button>
+      ${it.kind === "image" || it.kind === "live" ? `<button class="fav edit" title="Open in “Create new” (edit, 4K, animate)">✦</button>` : ""}
       <div class="meta"><div class="name">${esc(it.name)}</div>
-        <div class="sub">${esc(it.category)} · ${it.kind === "builtin" ? "tegnes live, lett for GPU" : fmtSize(it.size)}</div></div>`;
+        <div class="sub">${esc(it.category)} · ${it.kind === "builtin" ? "drawn live, light on the GPU" : fmtSize(it.size)}</div></div>`;
     card.addEventListener("click", () => choose(it));
     card.querySelector(".edit")?.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -426,11 +426,11 @@ function renderFolders() {
     const st = lib.folders.find((f) => f.path === path);
     const row = document.createElement("div");
     row.className = "folder";
-    const info = !st ? "" : st.exists ? `${st.count} filer` : "finnes ikke";
+    const info = !st ? "" : st.exists ? `${st.count} files` : "doesn't exist";
     row.innerHTML = `<span class="path" title="${esc(path)}">${i === 0 ? "🏠 " : ""}${esc(path)}</span>
       <span class="info ${st && !st.exists ? "bad" : ""}">${info}</span>
-      ${st && !st.exists ? `<button class="btn small" data-a="create">Lag</button>` : `<button class="btn secondary small" data-a="open">Åpne</button>`}
-      <button class="btn secondary small" data-a="remove" title="Fjern fra lista (filene slettes ikke)">Fjern</button>`;
+      ${st && !st.exists ? `<button class="btn small" data-a="create">Create</button>` : `<button class="btn secondary small" data-a="open">Open</button>`}
+      <button class="btn secondary small" data-a="remove" title="Remove from the list (the files aren't deleted)">Remove</button>`;
     row.querySelector("[data-a=open]")?.addEventListener("click", () => invoke("wallpaper_open_folder", { path }));
     row.querySelector("[data-a=create]")?.addEventListener("click", async () => {
       await invoke("wallpaper_create_folder", { path }).catch(() => {});
@@ -502,7 +502,7 @@ $("search").addEventListener("input", (e) => {
 // ---------- Start ----------
 
 (async () => {
-  await Panel.init("wallpapers", { title: "Bakgrunner" });
+  await Panel.init("wallpapers", { title: "Wallpapers" });
   await loadConfig();
   await loadLibrary(false);
   await loadStatus();

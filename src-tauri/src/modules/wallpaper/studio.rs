@@ -149,7 +149,7 @@ fn friendly(status: u16, body: &str) -> String {
             .into();
     }
     if status == 401 || status == 403 || low.contains("api key not valid") {
-        return "Gemini godtok ikke API-nøkkelen. Sjekk den under AI-chat → ⚙ → API-nøkler.".into();
+        return "Gemini didn't accept the API key. Check it under AI chat → ⚙ → API keys.".into();
     }
     let msg = serde_json::from_str::<Value>(body)
         .ok()
@@ -165,7 +165,7 @@ async fn post(url: &str, key: &str, body: &Value) -> Result<Value, (u16, String)
         .json(body)
         .send()
         .await
-        .map_err(|e| (0u16, format!("Fikk ikke kontakt med Gemini: {e}")))?;
+        .map_err(|e| (0u16, format!("Couldn't reach Gemini: {e}")))?;
     let status = resp.status().as_u16();
     let text = resp.text().await.unwrap_or_default();
     if !(200..300).contains(&status) {
@@ -236,10 +236,10 @@ pub async fn studio_generate(
 ) -> Result<StudioImage, String> {
     let prompt = prompt.trim().to_string();
     if prompt.is_empty() {
-        return Err("Skriv hva du vil ha først.".into());
+        return Err("Write what you want first.".into());
     }
     let key = keys::get("gemini")
-        .ok_or("Mangler Gemini-nøkkel. Legg den inn i AI-chat → ⚙ → API-nøkler.")?;
+        .ok_or("Missing Gemini key. Add it in AI chat → ⚙ → API keys.")?;
     let aspect = aspect.unwrap_or_else(|| "16:9".into());
     let dir = ensure_dir(&app)?;
 
@@ -247,7 +247,7 @@ pub async fn studio_generate(
     let image = match &base {
         Some(p) => {
             let path = PathBuf::from(p);
-            let bytes = std::fs::read(&path).map_err(|e| format!("Fant ikke bildet: {e}"))?;
+            let bytes = std::fs::read(&path).map_err(|e| format!("Image not found: {e}"))?;
             Some((
                 mime_of(&path).to_string(),
                 base64::engine::general_purpose::STANDARD.encode(bytes),
@@ -292,13 +292,13 @@ pub async fn studio_generate(
     let note = texts.last().cloned();
     let Some((mime, data)) = found else {
         return Err(match note {
-            Some(t) => format!("Gemini laget ikke noe bilde. Den svarte: {t}"),
-            None => "Gemini laget ikke noe bilde. Prøv å beskrive det litt annerledes.".into(),
+            Some(t) => format!("Gemini didn't make an image. It replied: {t}"),
+            None => "Gemini didn't make an image. Try describing it a bit differently.".into(),
         });
     };
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data.trim())
-        .map_err(|e| format!("Klarte ikke å lese bildet fra Gemini: {e}"))?;
+        .map_err(|e| format!("Couldn't read the image from Gemini: {e}"))?;
     let ext = match mime.as_str() {
         "image/jpeg" => "jpg",
         "image/webp" => "webp",
@@ -338,7 +338,7 @@ pub async fn studio_open(app: AppHandle, path: Option<String>) -> Result<Option<
         }
     };
     if !path.is_file() {
-        return Err("Fant ikke bildet.".into());
+        return Err("Image not found.".into());
     }
     // Kopier inn i studio-mappa, så originalen aldri røres.
     let dir = ensure_dir(&app)?;
@@ -373,15 +373,15 @@ async fn ensure_esrgan(app: &AppHandle) -> Result<PathBuf, String> {
         return Ok(exe);
     }
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    progress(app, "Laster ned 4K-verktøyet (Real-ESRGAN, 45 MB, bare første gang) …");
+    progress(app, "Downloading the 4K tool (Real-ESRGAN, 45 MB, first time only) …");
     let mut resp = client()
         .get(ESRGAN_URL)
         .timeout(Duration::from_secs(900))
         .send()
         .await
-        .map_err(|e| format!("Fikk ikke lastet ned 4K-verktøyet: {e}"))?;
+        .map_err(|e| format!("Couldn't download the 4K tool: {e}"))?;
     if !resp.status().is_success() {
-        return Err(format!("Fikk ikke lastet ned 4K-verktøyet ({}).", resp.status()));
+        return Err(format!("Couldn't download the 4K tool ({}).", resp.status()));
     }
     let total = resp.content_length().unwrap_or(45_474_481);
     let zip = dir.join("download.zip");
@@ -392,7 +392,7 @@ async fn ensure_esrgan(app: &AppHandle) -> Result<PathBuf, String> {
         let pct = (buf.len() as u64 * 100 / total.max(1)).min(100);
         if pct >= last + 5 {
             last = pct;
-            progress(app, &format!("Laster ned 4K-verktøyet … {pct} %"));
+            progress(app, &format!("Downloading the 4K tool … {pct} %"));
         }
     }
     std::fs::write(&zip, &buf).map_err(|e| e.to_string())?;
@@ -400,10 +400,10 @@ async fn ensure_esrgan(app: &AppHandle) -> Result<PathBuf, String> {
     let mut cmd = std::process::Command::new("tar");
     cmd.arg("-xf").arg(&zip).arg("-C").arg(&dir);
     no_window(&mut cmd);
-    let st = cmd.status().map_err(|e| format!("Klarte ikke å pakke ut 4K-verktøyet: {e}"))?;
+    let st = cmd.status().map_err(|e| format!("Couldn't unpack the 4K tool: {e}"))?;
     let _ = std::fs::remove_file(&zip);
     if !st.success() || !exe.is_file() {
-        return Err("Klarte ikke å pakke ut 4K-verktøyet.".into());
+        return Err("Couldn't unpack the 4K tool.".into());
     }
     // Eksempelfilene trengs ikke.
     for f in ["input.jpg", "input2.jpg", "onepiece_demo.mp4"] {
@@ -424,7 +424,7 @@ fn save_jpeg(img: &image::DynamicImage, path: &Path) -> Result<(), String> {
 pub async fn studio_upscale(app: AppHandle, path: String) -> Result<StudioImage, String> {
     let src = PathBuf::from(&path);
     if !src.is_file() {
-        return Err("Fant ikke bildet.".into());
+        return Err("Image not found.".into());
     }
     let dir = ensure_dir(&app)?;
     let out = dir.join(format!("4k-{}.jpg", stamp()));
@@ -438,7 +438,7 @@ pub async fn studio_upscale(app: AppHandle, path: String) -> Result<StudioImage,
         let tmp = dir.join(format!("esrgan-{}.png", stamp()));
         let ok = match ensure_esrgan(&app).await {
             Ok(exe) => {
-                progress(&app, "Skalerer til 4K på skjermkortet … (10–60 sekunder)");
+                progress(&app, "Upscaling to 4K on the graphics card … (10–60 seconds)");
                 let tdir = tools_dir(&app);
                 let mut cmd = std::process::Command::new(&exe);
                 cmd.current_dir(&tdir)
@@ -475,7 +475,7 @@ pub async fn studio_upscale(app: AppHandle, path: String) -> Result<StudioImage,
         if ok {
             let tmp2 = tmp.clone();
             let out2 = out.clone();
-            progress(&app, "Gjør ferdig 4K-bildet …");
+            progress(&app, "Finishing the 4K image …");
             tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
                 let img = image::open(&tmp2).map_err(|e| e.to_string())?;
                 let h = (img.height() as f64 * TARGET_W as f64 / img.width() as f64).round() as u32;
@@ -551,7 +551,7 @@ fn clean_name(s: &str) -> String {
     let n = n.split_whitespace().collect::<Vec<_>>().join(" ");
     let n: String = n.chars().take(60).collect();
     let n = n.trim_matches(|c: char| c == '.' || c == ' ').to_string();
-    if n.is_empty() { "Gemini-bakgrunn".into() } else { n }
+    if n.is_empty() { "Gemini wallpaper".into() } else { n }
 }
 
 /// Kopierer bildet inn i biblioteket. `scene` = animasjonen (lagres som
@@ -568,10 +568,10 @@ pub async fn studio_save(
     let root = c
         .folders
         .first()
-        .ok_or("Du har ingen bibliotek-mappe. Legg til en under Innstillinger.")?;
+        .ok_or("You have no library folder. Add one under Settings.")?;
     let cat = clean_name(&category);
     let folder = if category.trim().is_empty() { PathBuf::from(root) } else { PathBuf::from(root).join(cat) };
-    std::fs::create_dir_all(&folder).map_err(|e| format!("Kunne ikke lage mappa: {e}"))?;
+    std::fs::create_dir_all(&folder).map_err(|e| format!("Couldn't create the folder: {e}"))?;
     let src = PathBuf::from(&path);
     let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("jpg").to_ascii_lowercase();
     let base = clean_name(&name);
@@ -581,11 +581,11 @@ pub async fn studio_save(
         dest = folder.join(format!("{base} ({n}).{ext}"));
         n += 1;
     }
-    std::fs::copy(&src, &dest).map_err(|e| format!("Kunne ikke lagre: {e}"))?;
+    std::fs::copy(&src, &dest).map_err(|e| format!("Couldn't save: {e}"))?;
     if let Some(s) = scene {
         let side = PathBuf::from(format!("{}.live.json", dest.to_string_lossy()));
         std::fs::write(&side, serde_json::to_vec(&s).map_err(|e| e.to_string())?)
-            .map_err(|e| format!("Kunne ikke lagre animasjonen: {e}"))?;
+            .map_err(|e| format!("Couldn't save the animation: {e}"))?;
     }
     rescan(&app);
     let _ = app.emit(EVT_LIBRARY, ());

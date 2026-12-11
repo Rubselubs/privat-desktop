@@ -155,7 +155,7 @@ pub async fn chat_key_status() -> KeyStatus {
 pub async fn chat_set_key(provider: String, key: String) -> Result<(), String> {
     let key = key.trim().to_string();
     if key.is_empty() {
-        return Err("Nøkkelen er tom".into());
+        return Err("The key is empty".into());
     }
     tauri::async_runtime::spawn_blocking(move || keys::set(&provider, &key))
         .await

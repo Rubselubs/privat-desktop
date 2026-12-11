@@ -1168,11 +1168,12 @@ mod imp {
             if pid == GetCurrentProcessId() || SHELL.contains(&class_name(fg).as_str()) {
                 return false;
             }
-            if IsZoomed(fg).as_bool() {
-                return false;
-            }
+            // Vanlige maksimerte vinduer (med tittellinje) skal ikke skjule dokken.
+            // Nettleser-fullskjerm (YouTube i Brave/Chrome) kan derimot stå som
+            // "maksimert" uten tittellinje, og noen spill beholder stilbitene,
+            // så det avgjørende er at vinduet dekker hele skjermen.
             let style = GetWindowLongPtrW(fg, GWL_STYLE) as u32;
-            if style & WS_CAPTION.0 == WS_CAPTION.0 {
+            if IsZoomed(fg).as_bool() && style & WS_CAPTION.0 == WS_CAPTION.0 {
                 return false;
             }
             let hm = MonitorFromWindow(fg, MONITOR_DEFAULTTOPRIMARY);

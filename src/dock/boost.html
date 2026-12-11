@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8" />
+  <title>Lydboost</title>
+  <link rel="stylesheet" href="tray.css" />
+  <link rel="stylesheet" href="boost.css" />
+  <script src="../shared/accent.js"></script>
+</head>
+<body>
+  <div class="box" id="box">
+    <div class="hd"><b>LYDBOOST</b><span id="st"></span><button id="mute" class="chip" title="Demp all lyd">Demp</button></div>
+
+    <div id="setup" hidden>
+      <p>Lydboost bruker <b>Equalizer APO</b> (gratis). Én gang:</p>
+      <ol>
+        <li>Last ned og installer Equalizer APO.</li>
+        <li>Huk av hodesettet/høyttalerne i listen («Configurator»).</li>
+        <li>Start PC-en på nytt.</li>
+      </ol>
+      <button class="chip wide" data-open="apo">⭳ Last ned Equalizer APO</button>
+    </div>
+
+    <div id="grant" hidden>
+      <p>Appen trenger lov til å skrive i Equalizer APO sin mappe (én gang, Windows spør om tillatelse).</p>
+      <button class="chip wide" id="grantBtn">Gi tilgang</button>
+    </div>
+
+    <div id="main" hidden>
+      <div class="presets" id="presets">
+        <button class="chip" data-b="0">Av</button>
+        <button class="chip" data-b="3">+3 dB</button>
+        <button class="chip" data-b="6">+6 dB</button>
+        <button class="chip" data-b="10">+10 dB</button>
+      </div>
+      <label class="row"><span>Boost</span><input type="range" id="boost" min="0" max="10" step="0.5" /><i id="boostV"></i></label>
+      <div class="warn" id="warn" hidden>Høy boost kan skurre på høye lyder. Skru ned om det knaser.</div>
+      <label class="row"><span>Bass</span><input type="range" id="bass" min="-8" max="8" step="0.5" /><i id="bassV"></i></label>
+      <label class="row"><span>Mellom</span><input type="range" id="mid" min="-8" max="8" step="0.5" /><i id="midV"></i></label>
+      <label class="row"><span>Diskant</span><input type="range" id="treble" min="-8" max="8" step="0.5" /><i id="trebleV"></i></label>
+      <div class="foot">
+        <button class="chip" id="peaceOpen" data-open="open-peace" hidden>Åpne Peace</button>
+        <button class="chip" id="peaceGet" data-open="peace" hidden>Hent Peace (avansert)</button>
+      </div>
+    </div>
+  </div>
+  <script src="boost.js"></script>
+</body>
+</html>

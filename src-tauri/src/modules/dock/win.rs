@@ -165,6 +165,25 @@ mod imp {
         }
     }
 
+    /// Det aktive vinduet før klikket, hvis det hører til appen (samme program/app-ID),
+    /// selv om det ikke er et av vinduene vi listet (Steam, Discord har egne hjelpevinduer).
+    fn front_window_of(k: &Key) -> Option<HWND> {
+        let last = LAST_FG.load(std::sync::atomic::Ordering::Relaxed);
+        if last == 0 {
+            return None;
+        }
+        let last = HWND(last as _);
+        unsafe {
+            if !IsWindow(Some(last)).as_bool() || !IsWindowVisible(last).as_bool() || IsIconic(last).as_bool() {
+                return None;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(last, Some(&mut pid));
+            let w = Win { hwnd: last, exe: exe_of_pid(pid)?, aumid: aumid_of_window(last) };
+            matches(k, &w).then_some(last)
+        }
+    }
+
     fn minimize(hwnds: &[HWND]) {
         unsafe {
             for h in hwnds {
@@ -188,7 +207,14 @@ mod imp {
     pub fn launch_or_focus(path: &str) -> Result<(), String> {
         let k = key_of(path);
         let mut found: Vec<Win> = app_windows().into_iter().filter(|w| matches(&k, w)).collect();
-        let hwnds: Vec<HWND> = found.iter().map(|w| w.hwnd).collect();
+        let mut hwnds: Vec<HWND> = found.iter().map(|w| w.hwnd).collect();
+        if let Some(front) = front_window_of(&k) {
+            if !hwnds.contains(&front) {
+                hwnds.push(front);
+            }
+            minimize(&hwnds);
+            return Ok(());
+        }
         if !hwnds.is_empty() && was_in_front(&hwnds) {
             minimize(&hwnds);
             return Ok(());
@@ -694,7 +720,35 @@ mod imp {
             link.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
             let n = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
             let t = String::from_utf16_lossy(&buf[..n]).to_lowercase();
-            (t.ends_with(".exe")).then_some(t)
+            if !t.ends_with(".exe") {
+                return None;
+            }
+            // Discord o.l. (Squirrel): snarveien starter Update.exe --processStart Discord.exe,
+            // men vinduet tilhører app-x.y.z\Discord.exe. Bruk den nyeste av dem.
+            if t.ends_with("\\update.exe") {
+                let mut ab = [0u16; 2048];
+                let _ = link.GetArguments(&mut ab);
+                let n = ab.iter().position(|c| *c == 0).unwrap_or(ab.len());
+                let args = String::from_utf16_lossy(&ab[..n]);
+                let mut it = args.split_whitespace();
+                while let Some(a) = it.next() {
+                    if a.eq_ignore_ascii_case("--processStart") {
+                        if let (Some(exe), Some(root)) = (it.next(), std::path::Path::new(&t).parent()) {
+                            let exe = exe.trim_matches('"');
+                            let mut dirs: Vec<_> = std::fs::read_dir(root)
+                                .map(|rd| rd.flatten().map(|e| e.path())
+                                    .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("app-")) && p.join(exe).is_file())
+                                    .collect())
+                                .unwrap_or_default();
+                            dirs.sort();
+                            if let Some(d) = dirs.last() {
+                                return Some(d.join(exe).to_string_lossy().to_lowercase());
+                            }
+                        }
+                    }
+                }
+            }
+            Some(t)
         }
     }
 

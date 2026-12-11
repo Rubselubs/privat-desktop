@@ -782,6 +782,17 @@ pub async fn dock_boost_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), Str
     open_flyout(&app, BOOST, "dock/boost.html", "Sound boost", "boost-open", x, y)
 }
 
+/// Lydmikseren i lydboost-panelet: åpne programmer med eget volum.
+#[tauri::command]
+pub async fn dock_mixer_get() -> Vec<crate::modules::music::volume::MixApp> {
+    tauri::async_runtime::spawn_blocking(crate::modules::music::volume::mixer).await.unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn dock_mixer_set(exe: String, volume: Option<u8>, mute: Option<bool>) {
+    let _ = tauri::async_runtime::spawn_blocking(move || crate::modules::music::volume::mixer_set(&exe, volume, mute)).await;
+}
+
 #[tauri::command]
 pub async fn boost_flyout_place(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
     place_flyout(&app, BOOST, w, h)

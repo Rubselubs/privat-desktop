@@ -41,9 +41,10 @@ async function load() {
   if (!s.installed) $("st").textContent = "not installed";
   else paint();
   refreshMute();
+  await loadMixer();
   requestAnimationFrame(() => {
     const b = $("box");
-    invoke("boost_flyout_place", { w: 280, h: b.scrollHeight + 12 }).catch(() => {});
+    invoke("boost_flyout_place", { w: 560, h: b.scrollHeight + 12 }).catch(() => {});
   });
 }
 
@@ -74,6 +75,74 @@ $("mute").addEventListener("click", async () => {
   refreshMute();
 });
 document.addEventListener("keydown", (e) => e.key === "Escape" && window.__TAURI__.window.getCurrentWindow().hide());
+
+// ---- Lydmikser: eget volum per åpent program (som Windows sin volummikser) ----
+const icons = new Map();
+async function exeIcon(exe) {
+  if (!exe) return null;
+  if (icons.has(exe)) return icons.get(exe);
+  let url = null;
+  try {
+    const ic = await invoke("dock_icon", { path: exe });
+    if (ic) {
+      const bin = atob(ic.rgba);
+      const px = new Uint8ClampedArray(bin.length);
+      for (let i = 0; i < bin.length; i++) px[i] = bin.charCodeAt(i);
+      const c = document.createElement("canvas");
+      c.width = ic.w;
+      c.height = ic.h;
+      c.getContext("2d").putImageData(new ImageData(px, ic.w, ic.h), 0, 0);
+      url = c.toDataURL("image/png");
+    }
+  } catch {}
+  icons.set(exe, url);
+  return url;
+}
+let dragging = false;
+async function loadMixer() {
+  if (dragging) return;
+  const apps = await invoke("dock_mixer_get").catch(() => []);
+  const box = $("mixer");
+  const key = apps.map((a) => a.exe).join("|");
+  if (key === box.dataset.key) {
+    // Samme programmer: bare oppdater tallene (ingen blinking).
+    apps.forEach((a, i) => {
+      const row = box.children[i];
+      row.classList.toggle("muted", a.muted);
+      row.querySelector("input").value = a.volume;
+      row.querySelector("i").textContent = a.volume;
+    });
+    return;
+  }
+  box.dataset.key = key;
+  box.textContent = "";
+  $("mixEmpty").hidden = apps.length > 0;
+  for (const a of apps) {
+    const row = document.createElement("div");
+    row.className = "app" + (a.muted ? " muted" : "");
+    row.innerHTML = `<button class="ic" title="Mute / unmute">${(a.name[0] || "?").toUpperCase()}</button><span class="nm"></span><input type="range" min="0" max="100" /><i></i>`;
+    row.querySelector(".nm").textContent = a.name;
+    const r = row.querySelector("input");
+    const v = row.querySelector("i");
+    r.value = a.volume;
+    v.textContent = a.volume;
+    r.addEventListener("pointerdown", () => (dragging = true));
+    r.addEventListener("pointerup", () => (dragging = false));
+    r.addEventListener("input", () => {
+      v.textContent = r.value;
+      invoke("dock_mixer_set", { exe: a.exe, volume: Number(r.value), mute: null });
+    });
+    row.querySelector(".ic").addEventListener("click", () => {
+      a.muted = !row.classList.contains("muted");
+      row.classList.toggle("muted", a.muted);
+      invoke("dock_mixer_set", { exe: a.exe, volume: null, mute: a.muted });
+    });
+    exeIcon(a.exe).then((u) => u && (row.querySelector(".ic").innerHTML = `<img src="${u}" alt="" />`));
+    box.appendChild(row);
+  }
+  if (!$("box").hidden) requestAnimationFrame(() => invoke("boost_flyout_place", { w: 560, h: $("box").scrollHeight + 12 }).catch(() => {}));
+}
+setInterval(() => !document.hidden && loadMixer(), 3000);
 
 listen("boost-open", load);
 load();

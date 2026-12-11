@@ -9,7 +9,7 @@
 //! og bytter til YTMD-API-et når det er YTMD som spiller og du har koblet til.
 
 mod smtc;
-mod volume;
+pub(crate) mod volume;
 mod ytmd;
 
 use crate::settings::SettingsState;

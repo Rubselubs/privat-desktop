@@ -99,7 +99,7 @@ pub(crate) fn alive(app: &AppHandle, g: u32) -> bool {
 pub(crate) fn report_problem(app: &AppHandle, msg: &str) {
     crate::logfile::write(&format!("Jarvis: {msg}"));
     *app.state::<JarvisState>().problem.lock().unwrap() = msg.to_string();
-    show_status(app, "error", &format!("Jarvis virker ikke: {msg}"), "");
+    show_status(app, "error", &format!("Jarvis isn't working: {msg}"), "");
     hide_later(app, 12);
 }
 
@@ -124,13 +124,13 @@ pub(crate) fn on_wake(app: &AppHandle, g: u32, phrase_secs: f32) {
 #[cfg(windows)]
 fn handle(app: &AppHandle, phrase_secs: f32) {
     let Some(m) = app.state::<JarvisState>().mic.lock().unwrap().clone() else { return };
-    show_status(app, "listening", "Lytter …", "");
+    show_status(app, "listening", "Listening …", "");
     let Some(samples) = m.record_command(phrase_secs) else {
-        show_status(app, "error", "Hørte ingen kommando", "");
+        show_status(app, "error", "Didn't hear a command", "");
         hide_later(app, 3);
         return;
     };
-    show_status(app, "thinking", "Et øyeblikk …", "");
+    show_status(app, "thinking", "One moment …", "");
     let wav = mic::wav(&samples);
     let text = match tauri::async_runtime::block_on(crate::modules::chat::providers::transcribe_with(
         wav,
@@ -146,11 +146,11 @@ fn handle(app: &AppHandle, phrase_secs: f32) {
     };
     let cmd = strip_wake(&text);
     if cmd.is_empty() || is_hallucination(&cmd) {
-        show_status(app, "error", "Hørte ingen kommando", &text);
+        show_status(app, "error", "Didn't hear a command", &text);
         hide_later(app, 3);
         return;
     }
-    show_status(app, "thinking", "Et øyeblikk …", &cmd);
+    show_status(app, "thinking", "One moment …", &cmd);
     match actions::run(app, &cmd) {
         Ok(msg) => {
             show_status(app, "done", &msg, &cmd);
@@ -300,7 +300,7 @@ pub async fn jarvis_set_enabled(app: AppHandle, on: bool) -> Result<(), String> 
     app.state::<SettingsState>().update(|s| s.jarvis_off = !on);
     if on {
         enable(&app);
-        show_status(&app, "done", "Jarvis er på. Si «Jarvis» og hva du vil.", "");
+        show_status(&app, "done", "Jarvis is on. Say “Jarvis” and what you want.", "");
         hide_later(&app, 3);
     } else {
         disable(&app);

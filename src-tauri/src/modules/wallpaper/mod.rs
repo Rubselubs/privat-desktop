@@ -304,7 +304,7 @@ fn create_window(app: &AppHandle, i: usize, m: &Monitor) -> tauri::Result<()> {
     // Eget WebView2-oppsett for bakgrunnen, så vi kan slå av at Edge/WebView2
     // stopper videoen fordi den tror vinduet er skjult bak noe.
     let win = WebviewWindowBuilder::new(app, label(i), WebviewUrl::App("wallpaper/wallpaper.html".into()))
-        .title("Privat Desktop – bakgrunn")
+        .title("Privat Desktop – wallpaper")
         .decorations(false)
         .resizable(false)
         .skip_taskbar(true)
@@ -526,9 +526,9 @@ fn update_pause(app: &AppHandle, c: &WallpaperSettings) {
         return;
     }
     let mut reasons: Vec<Option<String>> = if manual {
-        vec![Some("Pauset av deg".into()); mons.len()]
+        vec![Some("Paused by you".into()); mons.len()]
     } else if c.pause_on_battery && desktop::on_battery() {
-        vec![Some("PC-en går på batteri / strømsparing".into()); mons.len()]
+        vec![Some("The PC is on battery / power saving".into()); mons.len()]
     } else {
         desktop::busy_monitors(&c.pause_when, &mons)
     };
@@ -665,6 +665,7 @@ pub async fn wallpaper_save_config(app: AppHandle, mut config: WallpaperSettings
 /// Velg bakgrunn. `monitor` = None betyr alle skjermer.
 #[tauri::command]
 pub async fn wallpaper_set(app: AppHandle, path: String, monitor: Option<usize>) {
+    crate::modules::focus::user_override(&app);
     let c = cfg(&app);
     match monitor {
         Some(m) if c.monitor_mode == "each" => set_current(&app, m, path),
@@ -681,6 +682,7 @@ pub async fn wallpaper_set(app: AppHandle, path: String, monitor: Option<usize>)
 
 #[tauri::command]
 pub async fn wallpaper_next(app: AppHandle) {
+    crate::modules::focus::user_override(&app);
     next(&app);
 }
 
@@ -734,7 +736,7 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) {
 #[tauri::command]
 pub fn wallpaper_save_thumb(app: AppHandle, key: String, data: String) -> Result<String, String> {
     if key.is_empty() || !key.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err("ugyldig nøkkel".into());
+        return Err("invalid key".into());
     }
     let b64 = data.split_once(',').map(|(_, b)| b).unwrap_or(&data);
     let bytes = base64::engine::general_purpose::STANDARD
@@ -753,7 +755,7 @@ pub async fn wallpaper_pick_folder(app: AppHandle) -> Option<String> {
     use tauri_plugin_dialog::DialogExt;
     app.dialog()
         .file()
-        .set_title("Velg en mappe med bakgrunner")
+        .set_title("Choose a folder with wallpapers")
         .blocking_pick_folder()
         .and_then(|p| p.into_path().ok())
         .map(|p| p.to_string_lossy().to_string())
@@ -763,7 +765,7 @@ pub async fn wallpaper_pick_folder(app: AppHandle) -> Option<String> {
 #[tauri::command]
 pub fn wallpaper_open_folder(path: String) -> Result<(), String> {
     if !Path::new(&path).is_dir() {
-        return Err("Mappa finnes ikke".into());
+        return Err("The folder doesn't exist".into());
     }
     #[cfg(windows)]
     {
@@ -779,7 +781,7 @@ pub fn wallpaper_open_folder(path: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn wallpaper_create_folder(app: AppHandle, path: String) -> Result<(), String> {
     let root = PathBuf::from(&path);
-    std::fs::create_dir_all(&root).map_err(|e| format!("Kunne ikke lage {path}: {e}"))?;
+    std::fs::create_dir_all(&root).map_err(|e| format!("Couldn't create {path}: {e}"))?;
     for cat in ["Natur", "Anime", "Spill", "Rolig"] {
         let _ = std::fs::create_dir_all(root.join(cat));
     }

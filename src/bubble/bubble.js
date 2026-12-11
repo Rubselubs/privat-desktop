@@ -69,7 +69,7 @@ function render() {
     });
     if (a.missing) {
       b.classList.add("missing");
-      b.title = `${a.name} finnes ikke på denne PC-en lenger. Høyreklikk for å fjerne, eller legg den til på nytt.`;
+      b.title = `${a.name} no longer exists on this PC. Right-click to remove it, or add it again.`;
     }
     b.addEventListener("click", async () => {
       if (a.missing) return;
@@ -81,12 +81,12 @@ function render() {
       e.preventDefault();
       e.stopPropagation();
       popup([
-        { id: "open", text: `Åpne ${a.name}`, action: () => invoke("dock_launch", { path: a.path }) },
+        { id: "open", text: `Open ${a.name}`, action: () => invoke("dock_launch", { path: a.path }) },
         { item: "Separator" },
-        { id: "up", text: "Flytt opp", enabled: i > 0, action: () => move(i, i - 1) },
-        { id: "down", text: "Flytt ned", enabled: i < apps.length - 1, action: () => move(i, i + 1) },
+        { id: "up", text: "Move up", enabled: i > 0, action: () => move(i, i - 1) },
+        { id: "down", text: "Move down", enabled: i < apps.length - 1, action: () => move(i, i + 1) },
         { item: "Separator" },
-        { id: "rm", text: "Fjern fra boblen", action: () => { apps.splice(i, 1); save(); render(); } },
+        { id: "rm", text: "Remove from the bubble", action: () => { apps.splice(i, 1); save(); render(); } },
       ]);
     });
     box.appendChild(b);
@@ -95,7 +95,7 @@ function render() {
   if (!apps.length) {
     const b = document.createElement("button");
     b.className = "app add";
-    b.title = "Legg til app (eller høyreklikk en app i dokken → Legg i boblen)";
+    b.title = "Add app (or right-click an app in the dock → Add to bubble)";
     b.style.setProperty("--i", 0);
     b.textContent = "+";
     b.addEventListener("click", addApps);
@@ -143,9 +143,9 @@ $("bubble").addEventListener("click", () => (isOpen ? close(true) : open()));
 document.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   popup([
-    { id: "add", text: "Legg til app …", action: addApps },
+    { id: "add", text: "Add app …", action: addApps },
     { item: "Separator" },
-    { id: "off", text: "Skjul boblen (slå på igjen under ⚙ i dokken)", action: () => invoke("bubble_set_enabled", { on: false }) },
+    { id: "off", text: "Hide the bubble (turn it back on under ⚙ in the dock)", action: () => invoke("bubble_set_enabled", { on: false }) },
   ]);
 });
 

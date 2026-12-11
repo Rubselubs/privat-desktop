@@ -16,7 +16,7 @@ function paint() {
   }
   $("warn").hidden = vals.boost <= 6;
   document.querySelectorAll("#presets .chip").forEach((b) => b.classList.toggle("on", Number(b.dataset.b) === vals.boost));
-  $("st").textContent = vals.boost > 0 ? "aktiv " + fmt(vals.boost) : "av";
+  $("st").textContent = vals.boost > 0 ? "on " + fmt(vals.boost) : "off";
 }
 
 function save() {
@@ -27,7 +27,7 @@ function save() {
 async function refreshMute() {
   const v = await invoke("dock_volume", { set: null, mute: null }).catch(() => null);
   if (v) $("mute").classList.toggle("on", v.muted);
-  $("mute").textContent = v && v.muted ? "Dempet" : "Demp";
+  $("mute").textContent = v && v.muted ? "Muted" : "Mute";
 }
 
 async function load() {
@@ -38,7 +38,7 @@ async function load() {
   $("peaceOpen").hidden = !s.peace;
   $("peaceGet").hidden = !!s.peace;
   if (s.values) vals = s.values;
-  if (!s.installed) $("st").textContent = "ikke installert";
+  if (!s.installed) $("st").textContent = "not installed";
   else paint();
   refreshMute();
   requestAnimationFrame(() => {
@@ -63,9 +63,9 @@ document.querySelectorAll("#presets .chip").forEach((b) =>
 );
 document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => invoke("boost_open", { what: b.dataset.open })));
 $("grantBtn").addEventListener("click", async () => {
-  $("grantBtn").textContent = "Venter på Windows …";
+  $("grantBtn").textContent = "Waiting for Windows …";
   await invoke("boost_grant").catch((e) => ($("st").textContent = String(e)));
-  $("grantBtn").textContent = "Gi tilgang";
+  $("grantBtn").textContent = "Grant access";
   load();
 });
 $("mute").addEventListener("click", async () => {

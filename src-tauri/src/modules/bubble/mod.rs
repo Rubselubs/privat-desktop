@@ -64,7 +64,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     }
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("bubble/bubble.html".into()))
-        .title("Privat Desktop – boble")
+        .title("Privat Desktop – bubble")
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -225,8 +225,8 @@ pub async fn bubble_add_apps(app: AppHandle, paths: Option<Vec<String>>) -> usiz
             let mut d = app
                 .dialog()
                 .file()
-                .set_title("Velg apper til boblen (snarveier eller programmer)")
-                .add_filter("Apper og snarveier", &["lnk", "exe", "url", "appref-ms"]);
+                .set_title("Choose apps for the bubble (shortcuts or programs)")
+                .add_filter("Apps and shortcuts", &["lnk", "exe", "url", "appref-ms"]);
             if let Ok(ad) = std::env::var("APPDATA") {
                 let sm = PathBuf::from(ad).join("Microsoft\\Windows\\Start Menu\\Programs");
                 if sm.is_dir() {

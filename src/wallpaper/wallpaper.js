@@ -117,8 +117,8 @@ function videoError(L) {
   L.markReady();
   if (L === cur || !cur) {
     showMsg(
-      `Kan ikke spille av «${L.item.name}». Bruk MP4 (H.264) eller WebM. ` +
-        `Andre formater (f.eks. MKV eller HEVC) støttes ikke.`
+      `Can't play “${L.item.name}”. Use MP4 (H.264) or WebM. ` +
+        `Other formats (e.g. MKV or HEVC) aren't supported.`
     );
   }
 }
@@ -215,7 +215,7 @@ function showImg(L) {
   });
   img.addEventListener("error", () => {
     L.markReady();
-    showMsg(`Kan ikke vise «${L.item.name}».`);
+    showMsg(`Can't show “${L.item.name}”.`);
   });
   img.src = L.url;
   L.img = img;
@@ -250,7 +250,7 @@ function showBuiltin(L, anim) {
     L.el.appendChild(c);
     L.scene = window.BuiltinScenes?.create(L.item.path.replace(/^builtin:/, ""), c);
     if (!L.scene) {
-      showMsg(`Fant ikke den innebygde bakgrunnen «${L.item.name}».`);
+      showMsg(`Couldn't find the built-in wallpaper “${L.item.name}”.`);
       L.markReady();
       return;
     }
@@ -285,7 +285,7 @@ function showLive(L, anim) {
       })
       .catch((e) => {
         console.error(e);
-        showMsg(`Kan ikke vise «${L.item.name}».`);
+        showMsg(`Can't show “${L.item.name}”.`);
         L.markReady();
       });
     return;
@@ -383,7 +383,7 @@ async function refresh() {
     if (!view.item) {
       if (cur) destroyLayer(cur);
       cur = null;
-      showMsg("Ingen bakgrunner funnet. Åpne Bakgrunner fra ikonet ved klokka og legg filer i bibliotek-mappa.");
+      showMsg("No wallpapers found. Open Wallpapers from the icon by the clock and put files in the library folder.");
     } else if (!cur || cur.item.path !== view.item.path) {
       await swap(view.item);
     } else {
@@ -401,6 +401,18 @@ async function refresh() {
 }
 
 listen("wallpaper-changed", refresh);
+// Vakt: skulle en "wallpaper-changed" gå tapt (f.eks. når fokusmodus slutter etter
+// et spill), sjekk hvert 5. sekund at det som vises stemmer med det appen vil.
+setInterval(async () => {
+  if (busy) return;
+  try {
+    const v = await invoke("wallpaper_view");
+    const want = v.item ? v.item.path : null;
+    const have = cur ? cur.item.path : null;
+    const anim = !!(v.animate && !v.paused);
+    if (want !== have || anim !== !!wantsAnimation() || !!v.focus !== !!view?.focus) refresh();
+  } catch {}
+}, 5000);
 // Lyden fra PC-en (stolper + bølge) til Jarvis-scenen.
 listen("audio-viz", (e) => {
   window.AudioViz = e.payload;

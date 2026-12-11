@@ -138,7 +138,7 @@ pub async fn boost_set(values: Boost) -> Result<(), String> {
         *v = v.clamp(-MAX_EQ, MAX_EQ);
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let d = config_dir().ok_or("Equalizer APO er ikke installert")?;
+        let d = config_dir().ok_or("Equalizer APO is not installed")?;
         write(&d, &b).map_err(|e| e.to_string())
     })
     .await
@@ -148,7 +148,7 @@ pub async fn boost_set(values: Boost) -> Result<(), String> {
 /// Gir vanlige brukere skrivetilgang til config-mappa (én UAC-boks), så appen kan styre boosten.
 #[tauri::command]
 pub async fn boost_grant() -> Result<(), String> {
-    let d = config_dir().ok_or("Equalizer APO er ikke installert")?;
+    let d = config_dir().ok_or("Equalizer APO is not installed")?;
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -164,7 +164,7 @@ pub async fn boost_grant() -> Result<(), String> {
             .status()
             .map_err(|e| e.to_string())?;
         if !st.success() || !writable(&d) {
-            return Err("Fikk ikke tilgang (avbrøt du UAC-boksen?)".into());
+            return Err("No access (did you cancel the UAC prompt?)".into());
         }
     }
     let _ = d;

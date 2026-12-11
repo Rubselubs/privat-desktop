@@ -299,7 +299,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         *g
     };
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("dock/dock.html".into()))
-        .title("Privat Desktop – apper")
+        .title("Privat Desktop – apps")
         .data_directory(crate::shared_webview::dir(app))
         .additional_browser_args(crate::shared_webview::ARGS)
         .decorations(false)
@@ -749,7 +749,7 @@ pub async fn dock_tray_activate(app: AppHandle, name: String, promoted: bool, ri
 /// Åpner tray-boksen over ^-knappen. `x`/`y` = midten/toppen av knappen i dokken (logiske piksler).
 #[tauri::command]
 pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
-    open_flyout(&app, TRAY, "dock/tray.html", "Systemstatusfelt", "tray-open", x, y)
+    open_flyout(&app, TRAY, "dock/tray.html", "System tray", "tray-open", x, y)
 }
 
 /// Boksen vet hvor stor den blir; plasser den over ^-knappen og vis den.
@@ -763,7 +763,7 @@ const BOOST: &str = "boostflyout";
 /// Lydboost-panelet over volumknappen (Equalizer APO).
 #[tauri::command]
 pub async fn dock_boost_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
-    open_flyout(&app, BOOST, "dock/boost.html", "Lydboost", "boost-open", x, y)
+    open_flyout(&app, BOOST, "dock/boost.html", "Sound boost", "boost-open", x, y)
 }
 
 #[tauri::command]
@@ -891,8 +891,8 @@ pub async fn dock_add_apps(app: AppHandle, paths: Option<Vec<String>>) -> usize 
             let mut d = app
                 .dialog()
                 .file()
-                .set_title("Velg apper til dokken (snarveier eller programmer)")
-                .add_filter("Apper og snarveier", &["lnk", "exe", "url", "appref-ms"]);
+                .set_title("Choose apps for the dock (shortcuts or programs)")
+                .add_filter("Apps and shortcuts", &["lnk", "exe", "url", "appref-ms"]);
             if let Ok(ad) = std::env::var("APPDATA") {
                 let sm = PathBuf::from(ad).join("Microsoft\\Windows\\Start Menu\\Programs");
                 if sm.is_dir() {

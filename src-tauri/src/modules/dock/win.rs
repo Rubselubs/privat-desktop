@@ -7,6 +7,9 @@ pub use imp::*;
 
 #[cfg(not(windows))]
 mod stub {
+    pub fn has_window(_path: &str) -> bool {
+        false
+    }
     pub fn launch_or_focus(_path: &str) -> Result<(), String> {
         Err("Only supported on Windows".into())
     }
@@ -200,6 +203,12 @@ mod imp {
             return true;
         }
         focus(hwnd)
+    }
+
+    /// Har appen et synlig vindu (det dokken ville hentet fram)?
+    pub fn has_window(path: &str) -> bool {
+        let k = key_of(path);
+        app_windows().into_iter().any(|w| matches(&k, &w))
     }
 
     /// Er appen allerede åpen, hentes vinduet fram. Ellers startes den.
@@ -974,6 +983,23 @@ mod imp {
             }
         }
         false
+    }
+
+    /// Som tray_click, men med løs navnematch (tray-tipset kan ha ekstra tekst).
+    pub fn tray_invoke(name: &str) -> bool {
+        use windows::Win32::UI::Accessibility::*;
+        let best = tray_buttons()
+            .into_iter()
+            .map(|(n, e)| (super::super::tray::name_match(&n, name), e))
+            .filter(|(sc, _)| *sc >= 50)
+            .max_by_key(|(sc, _)| *sc);
+        let Some((_, e)) = best else { return false };
+        unsafe {
+            match e.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId) {
+                Ok(p) => p.Invoke().is_ok(),
+                Err(_) => false,
+            }
+        }
     }
 
     // ---------- Skjul oppgavelinja helt ----------

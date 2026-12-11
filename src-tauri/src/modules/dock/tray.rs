@@ -57,7 +57,7 @@ pub fn items() -> Vec<TrayItem> {
     Vec::new()
 }
 #[cfg(not(windows))]
-pub fn activate(_name: &str, _promoted: bool, _right: bool) -> bool {
+pub fn activate(_name: &str, _exe: &str, _promoted: bool, _right: bool) -> bool {
     false
 }
 
@@ -278,7 +278,25 @@ mod imp {
     }
 
     /// Klikker på det ekte tray-ikonet (venstre = åpne, høyre = appens egen meny).
-    pub fn activate(name: &str, promoted: bool, right: bool) -> bool {
+    pub fn activate(name: &str, exe: &str, promoted: bool, right: bool) -> bool {
+        // Venstreklikk uten å vise Windows-oppgavelinja:
+        //  1) appen har et synlig vindu → hent det fram (som dokken),
+        //  2) «trykk» på det ekte ikonet via UI Automation (linja forblir skjult),
+        //  3) start programmet på nytt (Discord/Steam o.l. viser da vinduet sitt).
+        if !right {
+            let w = super::super::win::has_window(exe);
+            if !exe.is_empty() && w && super::super::win::launch_or_focus(exe).is_ok() {
+                return true;
+            }
+            if super::super::win::tray_invoke(name) {
+                crate::logfile::write(&format!("tray: invoke {name}"));
+                return true;
+            }
+            if !exe.is_empty() && std::path::Path::new(exe).exists() && super::super::win::launch_or_focus(exe).is_ok() {
+                crate::logfile::write(&format!("tray: startet {exe}"));
+                return true;
+            }
+        }
         // Hold oppgavelinja framme mens vi klikker (dokken skjuler den ellers hvert halve sekund).
         peek(4);
         for t in super::super::win::taskbars() {

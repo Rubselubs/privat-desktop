@@ -11,5 +11,7 @@ Krever Privat Desktop 0.14.15 eller nyere (eldre versjoner slår av Windows-skje
 
 Ventetid endrer du i Windows: Innstillinger > Personalisering > Låseskjerm > Skjermsparer.
 
+Skriptet spør også om bildet skal bli Windows-bakgrunn. Da ser du det på skrivebordet når appen er lukket (i rødt, siden Windows-bakgrunnen ikke kan følge Jarvis-fargen).
+
 ## Angre
-Dobbeltklikk `Angre-Jarvis-skjermsparer.bat`. Du får tilbake de gamle skjermsparer-innstillingene.
+Dobbeltklikk `Angre-Jarvis-skjermsparer.bat`. Du får tilbake de gamle skjermsparer-innstillingene, og den gamle Windows-bakgrunnen hvis du byttet den.

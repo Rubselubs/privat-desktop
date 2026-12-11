@@ -33,6 +33,8 @@ const HEIGHT: f64 = 104.0;
 const MARGIN: f64 = 6.0;
 /// Hvor mye plass nederst som holdes av til dokken når den erstatter oppgavelinja.
 const RESERVE: f64 = 76.0;
+/// Ekstra høyde over dokken mens den loddrette volum-glidebryteren vises.
+const TALL_EXTRA: f64 = 110.0;
 /// Sendes når dokkens innstillinger/apper endres.
 pub const EVT_DOCK: &str = "dock-changed";
 
@@ -49,6 +51,8 @@ pub struct DockState {
     hidden_for_fullscreen: AtomicBool,
     /// Dokken holder av plass nederst (som oppgavelinja).
     appbar: AtomicBool,
+    /// Høyere vindu mens volum-glidebryteren er åpen (vokser oppover).
+    tall: AtomicBool,
 }
 
 fn dock_hwnd(app: &AppHandle) -> isize {
@@ -340,7 +344,8 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow) -> tauri::Result<()> {
     let mon = m.size();
     let want = *app.state::<DockState>().width.lock().unwrap();
     let w = ((want * scale).round() as u32).min(wa.size.width.saturating_sub(40)).max(200);
-    let h = (HEIGHT * scale).round() as u32;
+    let extra = if app.state::<DockState>().tall.load(Ordering::Relaxed) { TALL_EXTRA } else { 0.0 };
+    let h = ((HEIGHT + extra) * scale).round() as u32;
     let margin = (MARGIN * scale).round() as i32;
     // Holder dokken av plass selv (oppgavelinja skjult): helt nederst på skjermen.
     // Ellers rett over oppgavelinja.
@@ -732,11 +737,12 @@ pub async fn dock_tray_items() -> Vec<tray::TrayItem> {
 
 /// Venstreklikk (åpne) eller høyreklikk (appens egen meny) på det ekte tray-ikonet.
 #[tauri::command]
-pub async fn dock_tray_activate(app: AppHandle, name: String, promoted: bool, right: bool) -> bool {
+pub async fn dock_tray_activate(app: AppHandle, name: String, exe: Option<String>, promoted: bool, right: bool) -> bool {
+    let exe = exe.unwrap_or_default();
     if let Some(w) = app.get_webview_window(TRAY) {
         let _ = w.hide();
     }
-    let ok = tauri::async_runtime::spawn_blocking(move || tray::activate(&name, promoted, right))
+    let ok = tauri::async_runtime::spawn_blocking(move || tray::activate(&name, &exe, promoted, right))
         .await
         .unwrap_or(false);
     if !ok {
@@ -942,6 +948,15 @@ pub async fn dock_set_hide_taskbar(app: AppHandle, hide: bool) {
     app.state::<SettingsState>().update(|s| s.dock.hide_taskbar = hide);
     apply_taskbar(&app);
     notify(&app);
+}
+
+/// dock.js: volum-glidebryteren åpnes/lukkes (vinduet vokser oppover).
+#[tauri::command]
+pub async fn dock_set_tall(app: AppHandle, tall: bool) {
+    app.state::<DockState>().tall.store(tall, Ordering::Relaxed);
+    if let Some(w) = app.get_webview_window(LABEL) {
+        let _ = place(&app, &w);
+    }
 }
 
 /// dock.js melder hvor bred dokken må være (logiske piksler).

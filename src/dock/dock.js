@@ -505,6 +505,21 @@ $("vol").addEventListener("contextmenu", (e) => {
   e.stopPropagation();
   invoke("dock_keys", { combo: "quick" });
 });
+// Hover: vinduet blir høyere oppover så den loddrette glidebryteren får plass.
+let volTimer = 0;
+$("vol").addEventListener("mouseenter", () => {
+  clearTimeout(volTimer);
+  if ($("vol").classList.contains("open")) return;
+  invoke("dock_set_tall", { tall: true }).catch(() => {});
+  $("vol").classList.add("open");
+});
+$("vol").addEventListener("mouseleave", () => {
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => {
+    $("vol").classList.remove("open");
+    setTimeout(() => !$("vol").classList.contains("open") && invoke("dock_set_tall", { tall: false }).catch(() => {}), 160);
+  }, 300);
+});
 $("volSlider").addEventListener("input", async (e) => {
   showVol(await invoke("dock_volume", { set: Number(e.target.value), mute: null }));
 });

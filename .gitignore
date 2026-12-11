@@ -4,3 +4,4 @@ src-tauri/gen/
 *.key
 *.exe
 *.zip
+screensaver-scr/target/

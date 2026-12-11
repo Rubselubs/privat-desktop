@@ -37,7 +37,7 @@ impl Ytmd {
             .json(&json!({ "appId": APP_ID, "appName": APP_NAME, "appVersion": APP_VERSION }))
             .send()
             .await
-            .map_err(|_| "Fant ikke YouTube Music Desktop. Kjører appen, og er Companion server slått på?".to_string())?;
+            .map_err(|_| "Couldn't find YouTube Music Desktop. Is the app running, and is Companion server turned on?".to_string())?;
         let status = res.status();
         let body: Value = res.json().await.unwrap_or(Value::Null);
         if !status.is_success() {
@@ -58,7 +58,7 @@ impl Ytmd {
             .json(&json!({ "appId": APP_ID, "code": code }))
             .send()
             .await
-            .map_err(|e| format!("Fikk ikke svar fra YTMD: {e}"))?;
+            .map_err(|e| format!("No response from YTMD: {e}"))?;
         let status = res.status();
         let body: Value = res.json().await.unwrap_or(Value::Null);
         if !status.is_success() {
@@ -71,14 +71,14 @@ impl Ytmd {
     }
 
     pub async fn state(&self) -> Result<MediaState, String> {
-        let token = self.token.as_deref().ok_or("Ikke koblet til YTMD")?;
+        let token = self.token.as_deref().ok_or("Not connected to YTMD")?;
         let res = self
             .client
             .get(format!("{}/state", self.base))
             .header("Authorization", token)
             .send()
             .await
-            .map_err(|_| "YouTube Music Desktop svarer ikke".to_string())?;
+            .map_err(|_| "YouTube Music Desktop isn't responding".to_string())?;
         let status = res.status();
         let body: Value = res.json().await.unwrap_or(Value::Null);
         if !status.is_success() {
@@ -88,7 +88,7 @@ impl Ytmd {
     }
 
     pub async fn command(&self, command: &str, data: Option<Value>) -> Result<(), String> {
-        let token = self.token.as_deref().ok_or("Ikke koblet til YTMD")?;
+        let token = self.token.as_deref().ok_or("Not connected to YTMD")?;
         let mut payload = json!({ "command": command });
         if let Some(d) = data {
             payload["data"] = d;
@@ -100,7 +100,7 @@ impl Ytmd {
             .json(&payload)
             .send()
             .await
-            .map_err(|_| "YouTube Music Desktop svarer ikke".to_string())?;
+            .map_err(|_| "YouTube Music Desktop isn't responding".to_string())?;
         let status = res.status();
         if !status.is_success() {
             let body: Value = res.json().await.unwrap_or(Value::Null);
@@ -113,9 +113,9 @@ impl Ytmd {
 fn api_error(status: u16, body: &Value) -> String {
     let msg = body["message"].as_str().unwrap_or("");
     match status {
-        401 => "YTMD avviste tilkoblingen. Koble til på nytt i innstillingene.".into(),
-        403 => "YTMD tillater ikke nye tilkoblinger. Slå på \"Enable companion authorization\" i YTMD.".into(),
-        429 => "For mange forespørsler til YTMD, prøver igjen straks.".into(),
+        401 => "YTMD rejected the connection. Reconnect in the settings.".into(),
+        403 => "YTMD doesn't allow new connections. Turn on \"Enable companion authorization\" in YTMD.".into(),
+        429 => "Too many requests to YTMD, retrying shortly.".into(),
         504 => "Tiden gikk ut. Trykk \"Allow\" i YTMD-vinduet innen 30 sekunder.".into(),
         _ => format!("YTMD-feil {status} {msg}"),
     }

@@ -33,7 +33,7 @@ pub struct PanelDef {
 pub const PANELS: &[PanelDef] = &[
     PanelDef {
         label: "music",
-        title: "Musikk",
+        title: "Music",
         url: "music/music.html",
         min_width: 260.0,
         min_height: 110.0,
@@ -44,7 +44,7 @@ pub const PANELS: &[PanelDef] = &[
     },
     PanelDef {
         label: "chat",
-        title: "AI-chat",
+        title: "AI chat",
         url: "chat/chat.html",
         min_width: 320.0,
         min_height: 300.0,
@@ -80,7 +80,7 @@ pub const PANELS: &[PanelDef] = &[
     },
     PanelDef {
         label: "wallpapers",
-        title: "Bakgrunner",
+        title: "Wallpapers",
         url: "wallpaper/library.html",
         min_width: 560.0,
         min_height: 400.0,

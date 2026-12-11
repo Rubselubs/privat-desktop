@@ -42,7 +42,7 @@ async function load() {
   const grid = $("grid");
   grid.innerHTML = "";
   $("empty").hidden = items.length > 0;
-  $("empty").textContent = "Ingen ikoner ved klokka";
+  $("empty").textContent = "No icons by the clock";
   for (const it of items) {
     const b = document.createElement("button");
     b.className = "it";

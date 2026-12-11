@@ -102,8 +102,8 @@
   T?.event?.listen("accent-auto", (e) => (A.auto = !!e.payload));
 
   A.PRESETS = [
-    ["Rød", "#ff3347"], ["Oransje", "#ff8a1f"], ["Gull", "#ffc61a"], ["Grønn", "#2bff88"],
-    ["Cyan", "#18d9ff"], ["Blå", "#2f7dff"], ["Lilla", "#a64dff"], ["Rosa", "#ff4fb8"], ["Sølv", "#d8dde6"],
+    ["Red", "#ff3347"], ["Orange", "#ff8a1f"], ["Gold", "#ffc61a"], ["Green", "#2bff88"],
+    ["Cyan", "#18d9ff"], ["Blue", "#2f7dff"], ["Purple", "#a64dff"], ["Pink", "#ff4fb8"], ["Silver", "#d8dde6"],
   ];
   window.Accent = A;
 })();

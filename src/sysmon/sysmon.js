@@ -31,7 +31,7 @@ async function tick() {
     bar("cpu", s.cpu);
     spark("cpu", s.cpu);
   }
-  $("cpuSub").textContent = s.cpu_cores ? `${s.cpu_cores} tråder` : "";
+  $("cpuSub").textContent = s.cpu_cores ? `${s.cpu_cores} threads` : "";
 
   const hasGpu = s.gpu != null;
   $("m-gpu").classList.toggle("off", !hasGpu);

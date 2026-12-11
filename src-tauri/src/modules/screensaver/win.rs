@@ -192,7 +192,7 @@ pub fn display_off_min() -> Option<u32> {
 }
 
 pub fn set_display_off_min(min: u32) -> Result<(), String> {
-    let scheme = active_scheme().ok_or("fant ikke strømplanen")?;
+    let scheme = active_scheme().ok_or("couldn't find the power plan")?;
     let secs = min * 60;
     unsafe {
         let r = PowerWriteACValueIndex(None, &scheme, Some(&SUB_VIDEO), Some(&VIDEOIDLE), secs);
@@ -218,7 +218,7 @@ fn powercfg(min: u32) -> Result<(), String> {
         .args(["/change", "monitor-timeout-dc", &min.to_string()])
         .creation_flags(0x0800_0000)
         .status();
-    if ok { Ok(()) } else { Err("Windows ville ikke endre skjermtida".into()) }
+    if ok { Ok(()) } else { Err("Windows wouldn't change the display timeout".into()) }
 }
 
 // ---------- Windows sin egen skjermsparer ----------

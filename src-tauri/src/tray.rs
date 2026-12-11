@@ -9,36 +9,36 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt;
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
-    let music = MenuItem::with_id(app, "toggle_music", "Vis/skjul musikk", true, None::<&str>)?;
-    let chat = MenuItem::with_id(app, "toggle_chat", "Vis/skjul AI-chat", true, None::<&str>)?;
-    let claude = MenuItem::with_id(app, "toggle_claude", "Vis/skjul Claude.ai (Ctrl+Alt+A)", true, None::<&str>)?;
-    let sysmon = MenuItem::with_id(app, "toggle_sysmon", "Vis/skjul systemmåler (Ctrl+Alt+S)", true, None::<&str>)?;
+    let music = MenuItem::with_id(app, "toggle_music", "Show/hide music", true, None::<&str>)?;
+    let chat = MenuItem::with_id(app, "toggle_chat", "Show/hide AI chat", true, None::<&str>)?;
+    let claude = MenuItem::with_id(app, "toggle_claude", "Show/hide Claude.ai (Ctrl+Alt+A)", true, None::<&str>)?;
+    let sysmon = MenuItem::with_id(app, "toggle_sysmon", "Show/hide system monitor (Ctrl+Alt+S)", true, None::<&str>)?;
     let sep0 = PredefinedMenuItem::separator(app)?;
-    let wp_lib = MenuItem::with_id(app, "wp_library", "Bakgrunner (bibliotek og innstillinger)", true, None::<&str>)?;
-    let wp_next = MenuItem::with_id(app, "wp_next", "Neste bakgrunn", true, None::<&str>)?;
-    let wp_pause = MenuItem::with_id(app, "wp_pause", "Pause/fortsett bakgrunn", true, None::<&str>)?;
+    let wp_lib = MenuItem::with_id(app, "wp_library", "Wallpapers (library and settings)", true, None::<&str>)?;
+    let wp_next = MenuItem::with_id(app, "wp_next", "Next wallpaper", true, None::<&str>)?;
+    let wp_pause = MenuItem::with_id(app, "wp_pause", "Pause/resume wallpaper", true, None::<&str>)?;
     let wp_on = app
         .state::<crate::settings::SettingsState>()
         .get()
         .wallpaper
         .enabled;
-    let wp_enabled = CheckMenuItem::with_id(app, "wp_enabled", "Animert bakgrunn på", true, wp_on, None::<&str>)?;
+    let wp_enabled = CheckMenuItem::with_id(app, "wp_enabled", "Animated wallpaper on", true, wp_on, None::<&str>)?;
     let dock_on = crate::modules::dock::is_enabled(app);
     let dock = CheckMenuItem::with_id(app, "dock", "App-dokk nederst", true, dock_on, None::<&str>)?;
     let borders_on = crate::modules::borders::is_enabled(app);
-    let borders = CheckMenuItem::with_id(app, "borders", "Røde vinduskanter (Jarvis)", true, borders_on, None::<&str>)?;
+    let borders = CheckMenuItem::with_id(app, "borders", "Red window borders (Jarvis)", true, borders_on, None::<&str>)?;
     let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
     let autostart = CheckMenuItem::with_id(
         app,
         "autostart",
-        "Start når Windows starter",
+        "Start when Windows starts",
         true,
         autostart_on,
         None::<&str>,
     )?;
     let sep = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", "Avslutt", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[&music, &chat, &claude, &sysmon, &dock, &borders, &sep0, &wp_lib, &wp_next, &wp_pause, &wp_enabled, &sep, &autostart, &sep2, &quit],

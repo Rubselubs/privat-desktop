@@ -114,7 +114,7 @@ impl Default for ChatSettings {
             ollama_url: "http://localhost:11434".into(),
             ollama_think: false,
             claude_effort: "low".into(),
-            system_prompt: "Du er en hjelpsom assistent. Svar kort og tydelig, på norsk hvis jeg skriver norsk.".into(),
+            system_prompt: "You are a helpful assistant. Answer briefly and clearly, in the same language I write in.".into(),
             font_size: 14,
             theme: "jarvis".into(),
             enter_sends: true,

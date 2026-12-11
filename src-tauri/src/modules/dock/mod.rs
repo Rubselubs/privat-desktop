@@ -299,7 +299,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         *g
     };
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("dock/dock.html".into()))
-        .title("Privat Desktop – apper")
+        .title("Privat Desktop – apps")
         .data_directory(crate::shared_webview::dir(app))
         .additional_browser_args(crate::shared_webview::ARGS)
         .decorations(false)
@@ -765,7 +765,7 @@ pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), Stri
         }
         None => {
             let w = WebviewWindowBuilder::new(&app, TRAY, WebviewUrl::App("dock/tray.html".into()))
-                .title("Systemstatusfelt")
+                .title("System tray")
                 .data_directory(crate::shared_webview::dir(&app))
                 .additional_browser_args(crate::shared_webview::ARGS)
                 .decorations(false)
@@ -863,8 +863,8 @@ pub async fn dock_add_apps(app: AppHandle, paths: Option<Vec<String>>) -> usize 
             let mut d = app
                 .dialog()
                 .file()
-                .set_title("Velg apper til dokken (snarveier eller programmer)")
-                .add_filter("Apper og snarveier", &["lnk", "exe", "url", "appref-ms"]);
+                .set_title("Choose apps for the dock (shortcuts or programs)")
+                .add_filter("Apps and shortcuts", &["lnk", "exe", "url", "appref-ms"]);
             if let Ok(ad) = std::env::var("APPDATA") {
                 let sm = PathBuf::from(ad).join("Microsoft\\Windows\\Start Menu\\Programs");
                 if sm.is_dir() {

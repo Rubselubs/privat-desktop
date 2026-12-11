@@ -43,7 +43,7 @@ pub fn theme_manifest(hex: &str) -> String {
     let (hex, h, js) = hj(hex);
     let lines: Vec<String> = THEME.iter().map(|(n, sm, l)| format!("      \"{n}\": [{}]", hsl_rgb(h, sm * js, *l))).collect();
     format!(
-        "{{\n  \"manifest_version\": 3,\n  \"name\": \"Jarvis (Privat Desktop)\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Jarvis-farger fra Privat Desktop. Farge: {hex}\",\n  \"theme\": {{\n    \"colors\": {{\n{}\n    }}\n  }}\n}}",
+        "{{\n  \"manifest_version\": 3,\n  \"name\": \"Jarvis (Privat Desktop)\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Jarvis-farger fra Privat Desktop. Farge: {hex}\",\n  \"theme\": {{\n    \"images\": {{ \"theme_ntp_background\": \"images/ntp.jpg\" }},\n    \"properties\": {{ \"ntp_background_alignment\": \"center\", \"ntp_background_repeat\": \"no-repeat\" }},\n    \"colors\": {{\n{}\n    }}\n  }}\n}}",
         lines.join(",\n")
     )
 }

@@ -88,6 +88,8 @@ function Lag-TemaManifest($f) {
   "version": "1.0.0",
   "description": "Jarvis-farger fra Privat Desktop. Farge: $($f.hex)",
   "theme": {
+    "images": { "theme_ntp_background": "images/ntp.jpg" },
+    "properties": { "ntp_background_alignment": "center", "ntp_background_repeat": "no-repeat" },
     "colors": {
 $($linjer -join ",`n")
     }
@@ -122,6 +124,12 @@ foreach ($fil in $stilFiler) {
         Invoke-WebRequest "$github/$fil" -OutFile $mal2 -UseBasicParsing
     }
 }
+
+# Bakgrunnsbildet på ny fane (fokus-bildet fra Privat Desktop)
+$bilde = if ($PSScriptRoot) { Join-Path $PSScriptRoot "ntp.jpg" } else { "" }
+New-Item -ItemType Directory -Force (Join-Path $temaMappe "images") | Out-Null
+if ($bilde -and (Test-Path $bilde)) { Copy-Item $bilde (Join-Path $temaMappe "images\ntp.jpg") -Force }
+else { Invoke-WebRequest "https://raw.githubusercontent.com/Rubselubs/privat-desktop/main/brave-theme/ntp.jpg" -OutFile (Join-Path $temaMappe "images\ntp.jpg") -UseBasicParsing }
 
 $f = Jarvis-Farge
 Skriv "Jarvis-farge: $($f.hex)"

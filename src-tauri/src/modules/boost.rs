@@ -176,7 +176,7 @@ pub async fn boost_grant() -> Result<(), String> {
 pub async fn boost_open(what: String) {
     let target = match what.as_str() {
         "apo" => "https://sourceforge.net/projects/equalizerapo/files/latest/download".to_string(),
-        "peace" => "https://sourceforge.net/projects/peace-equalizer-apo-extra/files/latest/download".to_string(),
+        "peace" => "https://sourceforge.net/projects/peace-equalizer-apo-extension/files/latest/download".to_string(),
         "open-peace" => match config_dir() {
             Some(d) => d.join("Peace.exe").display().to_string(),
             None => return,

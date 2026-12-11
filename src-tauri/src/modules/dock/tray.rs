@@ -171,7 +171,7 @@ mod imp {
     }
 
     /// Fulle stier (små bokstaver) til alle programmer som kjører.
-    fn running_exes() -> HashSet<String> {
+    pub fn running_exes() -> HashSet<String> {
         let mut set = HashSet::new();
         unsafe {
             let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return set };

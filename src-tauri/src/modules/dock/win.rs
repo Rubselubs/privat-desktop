@@ -162,13 +162,27 @@ mod imp {
         // Steam: å starte steam.exe på nytt mens den kjører (i systemstatusfeltet)
         // blir ofte ignorert. steam://open/main viser alltid hovedvinduet (og starter
         // Steam hvis den ikke kjører).
-        let path = if target_exe(path).is_some_and(|e| e.ends_with("\\steam.exe")) { "steam://open/main" } else { path };
+        let steam = target_exe(path).filter(|e| e.ends_with("\\steam.exe"));
+        let steam_running = steam.is_some()
+            && crate::modules::dock::tray::running_exes().iter().any(|e| e.ends_with("\\steam.exe"));
+        let path = if steam_running { "steam://open/main" } else { path };
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let p = HSTRING::from(path);
             let r = ShellExecuteW(None, w!("open"), &p, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
             // ShellExecute gir et tall > 32 når det gikk bra.
             if r.0 as isize > 32 {
+                if steam_running {
+                    // Steam viser vinduet, men ofte bak andre: vent litt og hent det fram.
+                    let k = Key { aumid: None, exe: steam.clone() };
+                    for _ in 0..20 {
+                        std::thread::sleep(std::time::Duration::from_millis(200));
+                        if let Some(w) = app_windows().into_iter().find(|w| matches(&k, w)) {
+                            focus(w.hwnd.0 as isize);
+                            break;
+                        }
+                    }
+                }
                 Ok(())
             } else {
                 Err(format!("Kunne ikke starte {path}"))

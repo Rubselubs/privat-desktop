@@ -18,3 +18,14 @@ input[type="range"] { width: 100%; accent-color: hsl(var(--jh, 354deg) calc(100%
 .warn { color: #ffcf6b; font-size: 11px; margin: 2px 0 6px; }
 .foot { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
 .foot:empty { display: none; }
+.cols { display: grid; grid-template-columns: 256px 1fr; gap: 14px; }
+.mix { border-left: 1px solid hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.3); padding-left: 12px; min-width: 0; }
+.sub { font-size: 10px; letter-spacing: 0.12em; color: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 70%); margin-bottom: 6px; }
+#mixer { max-height: 220px; overflow-y: auto; }
+.app { display: grid; grid-template-columns: 22px 1fr 34px; grid-template-rows: auto auto; column-gap: 6px; align-items: center; margin: 2px 0 6px; }
+.app .ic { grid-row: 1 / 3; width: 22px; height: 22px; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 5px; display: grid; place-items: center; font: 600 11px inherit; color: inherit; }
+.app .ic img { width: 20px; height: 20px; }
+.app.muted .ic { opacity: 0.35; }
+.app .nm { font-size: 11px; color: #e2d3d5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; grid-column: 2 / 4; }
+.app i { font-style: normal; text-align: right; color: #cdb9bb; font-variant-numeric: tabular-nums; }
+.empty { color: #cdb9bb; font-size: 11px; }

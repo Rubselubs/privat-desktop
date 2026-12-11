@@ -11,6 +11,8 @@
   <div class="box" id="box">
     <div class="hd"><b>SOUND BOOST</b><span id="st"></span><button id="mute" class="chip" title="Mute all sound">Mute</button></div>
 
+    <div class="cols">
+    <div class="col">
     <div id="setup" hidden>
       <p>Sound boost uses <b>Equalizer APO</b> (free). One time:</p>
       <ol>
@@ -42,6 +44,13 @@
         <button class="chip" id="peaceOpen" data-open="open-peace" hidden>Open Peace</button>
         <button class="chip" id="peaceGet" data-open="peace" hidden>Get Peace (advanced)</button>
       </div>
+    </div>
+    </div>
+    <div class="col mix">
+      <div class="sub">APPS</div>
+      <div id="mixer"></div>
+      <div class="empty" id="mixEmpty" hidden>No apps are playing sound</div>
+    </div>
     </div>
   </div>
   <script src="boost.js"></script>

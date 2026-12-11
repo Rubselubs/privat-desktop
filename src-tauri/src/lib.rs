@@ -244,6 +244,8 @@ pub fn run() {
             modules::dock::tray_flyout_place,
             modules::dock::dock_boost_flyout,
             modules::dock::boost_flyout_place,
+            modules::dock::dock_mixer_get,
+            modules::dock::dock_mixer_set,
             modules::boost::boost_get,
             modules::boost::boost_set,
             modules::boost::boost_grant,

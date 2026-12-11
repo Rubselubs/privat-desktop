@@ -114,7 +114,15 @@ mod imp {
     /// Er appen allerede åpen, hentes vinduet fram. Ellers startes den.
     pub fn launch_or_focus(path: &str) -> Result<(), String> {
         let k = key_of(path);
-        if let Some(w) = app_windows().into_iter().find(|w| matches(&k, w)) {
+        let mut found: Vec<Win> = app_windows().into_iter().filter(|w| matches(&k, w)).collect();
+        // Flere vinduer (f.eks. Steam + vennelista): ta hovedvinduet (tittel = appnavnet) først.
+        let stem = std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+        found.sort_by_key(|w| {
+            let mut buf = [0u16; 256];
+            let n = unsafe { GetWindowTextW(w.hwnd, &mut buf) };
+            String::from_utf16_lossy(&buf[..n.max(0) as usize]).to_lowercase() != stem
+        });
+        if let Some(w) = found.first() {
             if focus(w.hwnd.0 as isize) {
                 return Ok(());
             }
@@ -511,6 +519,10 @@ mod imp {
             _ => {}
         }
         let Some(exe) = &k.exe else { return false };
+        // Steam: vinduene tilhører steamwebhelper.exe, ikke steam.exe.
+        if exe.ends_with("\\steam.exe") && w.exe.ends_with("\\steamwebhelper.exe") {
+            return true;
+        }
         if *exe != w.exe {
             return false;
         }

@@ -208,6 +208,18 @@ mod imp {
         let k = key_of(path);
         let mut found: Vec<Win> = app_windows().into_iter().filter(|w| matches(&k, w)).collect();
         let mut hwnds: Vec<HWND> = found.iter().map(|w| w.hwnd).collect();
+        // Feilsøking (Steam/Discord minimeres ikke): skriv hva dokken ser til loggen.
+        {
+            let last = HWND(LAST_FG.load(std::sync::atomic::Ordering::Relaxed) as _);
+            let mut pid = 0u32;
+            unsafe { GetWindowThreadProcessId(last, Some(&mut pid)) };
+            crate::logfile::write(&format!(
+                "dokk-klikk: {path} | nøkkel exe={:?} aumid={:?} | fant {} vindu(er) | aktivt før: exe={:?} klasse={} aumid={:?} minimert={}",
+                k.exe, k.aumid, found.len(),
+                exe_of_pid(pid), class_name(last), aumid_of_window(last),
+                unsafe { IsIconic(last).as_bool() },
+            ));
+        }
         if let Some(front) = front_window_of(&k) {
             if !hwnds.contains(&front) {
                 hwnds.push(front);

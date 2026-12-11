@@ -401,6 +401,18 @@ async function refresh() {
 }
 
 listen("wallpaper-changed", refresh);
+// Vakt: skulle en "wallpaper-changed" gå tapt (f.eks. når fokusmodus slutter etter
+// et spill), sjekk hvert 5. sekund at det som vises stemmer med det appen vil.
+setInterval(async () => {
+  if (busy) return;
+  try {
+    const v = await invoke("wallpaper_view");
+    const want = v.item ? v.item.path : null;
+    const have = cur ? cur.item.path : null;
+    const anim = !!(v.animate && !v.paused);
+    if (want !== have || anim !== !!wantsAnimation() || !!v.focus !== !!view?.focus) refresh();
+  } catch {}
+}, 5000);
 // Lyden fra PC-en (stolper + bølge) til Jarvis-scenen.
 listen("audio-viz", (e) => {
   window.AudioViz = e.payload;

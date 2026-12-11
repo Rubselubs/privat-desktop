@@ -47,6 +47,9 @@ pub fn set_accent(app: &AppHandle, hex: &str) {
 
 #[tauri::command]
 pub async fn accent_get(app: AppHandle) -> String {
+    if crate::modules::focus::active() {
+        return crate::modules::focus::FOCUS_ACCENT.into();
+    }
     let a = app.state::<SettingsState>().get().accent;
     if a.len() == 7 && a.starts_with('#') { a } else { "#ff3347".into() }
 }
@@ -105,7 +108,7 @@ fn chroma(hex: &str) -> f32 {
 #[tauri::command]
 pub async fn accent_auto_report(app: AppHandle, color: String) {
     let s = app.state::<SettingsState>().get();
-    if !s.accent_auto || color.len() != 7 || !color.starts_with('#') || u32::from_str_radix(&color[1..], 16).is_err() {
+    if crate::modules::focus::active() || !s.accent_auto || color.len() != 7 || !color.starts_with('#') || u32::from_str_radix(&color[1..], 16).is_err() {
         return;
     }
     // Små endringer (video som skifter litt) ignoreres, så fargen ikke vandrer hele tiden.

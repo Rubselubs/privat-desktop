@@ -468,7 +468,7 @@ function dominantColor(L = cur) {
 }
 let lastSent = "";
 function reportColor(L = cur) {
-  if (!isFirstMonitor || !window.Accent?.auto) return;
+  if (!isFirstMonitor || !window.Accent?.auto || view?.focus) return;
   const hex = dominantColor(L);
   if (hex && hex !== lastSent) {
     lastSent = hex;
@@ -488,16 +488,21 @@ if (isFirstMonitor) {
 // Jarvis-ramme i din farge, og appen setter det som låseskjermbilde. Windows viser
 // det samme bildet (uskarpt) bak PIN-feltet når du logger inn.
 let lockT = 0;
-function scheduleLock(ms = 5000) {
+let lastLock = ""; // samme bilde + farge som sist: ikke lag nytt låseskjermbilde
+function scheduleLock(ms = 5000, force = false) {
   if (!isFirstMonitor) return;
   clearTimeout(lockT);
-  lockT = setTimeout(makeLock, ms);
+  lockT = setTimeout(() => makeLock(force), ms);
 }
-async function makeLock() {
+async function makeLock(force = false) {
   try {
+    // Fokusmodus (spill): låseskjermen beholder det vanlige bildet.
+    if (view?.focus) return;
     if (!(await invoke("lockscreen_enabled"))) return;
     const L = cur;
     if (!L) return;
+    const key = L.item.path + "|" + (window.Accent?.hex || "");
+    if (!force && key === lastLock) return;
     const dpr = window.devicePixelRatio || 1;
     const W = Math.round(window.innerWidth * dpr), H = Math.round(window.innerHeight * dpr);
     const c = document.createElement("canvas");
@@ -566,11 +571,12 @@ async function makeLock() {
       g.fillText("J.A.R.V.I.S.", m + 8 * u, H - m - 14 * u);
     }
     await invoke("lockscreen_set", { image: c.toDataURL("image/jpeg", 0.92) });
+    lastLock = key;
   } catch (e) {
     console.warn("Låseskjerm", e);
   }
 }
 if (isFirstMonitor) {
   window.addEventListener("accent-done", () => scheduleLock());
-  listen("lockscreen-enabled", (e) => e.payload && scheduleLock(500));
+  listen("lockscreen-enabled", (e) => e.payload && scheduleLock(500, true));
 }

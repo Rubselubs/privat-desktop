@@ -141,6 +141,8 @@ pub fn run() {
                 modules::jarvis::start(&handle);
                 logfile::write("oppstart: skjermsparer");
                 modules::screensaver::start(&handle);
+                logfile::write("oppstart: fokusmodus");
+                modules::focus::start(&handle);
             }
             logfile::watchdog(&handle);
             logfile::write("oppstart: ferdig");
@@ -232,6 +234,8 @@ pub fn run() {
             modules::dock::app_icon_png,
             modules::lockscreen::lockscreen_enabled,
             modules::lockscreen::lockscreen_set_enabled,
+            modules::focus::focus_enabled,
+            modules::focus::focus_set_enabled,
             modules::lockscreen::lockscreen_set,
             modules::dock::dock_tray_items,
             modules::dock::dock_tray_activate,

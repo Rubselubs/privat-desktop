@@ -17,6 +17,41 @@ pub struct Monitor {
     pub name: String,
 }
 
+/// Skjermene, men en endring godtas først når den har holdt seg i 20 sekunder.
+/// En TV som går i dvale forsvinner og kommer tilbake; vi skal ikke flytte
+/// vinduer fram og tilbake (det vekker TV-en igjen og gir en løkke).
+pub fn stable_monitors() -> Vec<Monitor> {
+    use std::time::{Duration, Instant};
+    static ST: std::sync::Mutex<Option<(Vec<Monitor>, Option<(Vec<Monitor>, Instant)>)>> =
+        std::sync::Mutex::new(None);
+    let raw = monitors();
+    let mut g = ST.lock().unwrap();
+    let (stable, pending) = g.get_or_insert_with(|| (raw.clone(), None));
+    if raw == *stable || stable.is_empty() {
+        *stable = raw;
+        *pending = None;
+    } else if raw.is_empty() {
+        // Ingen skjermer akkurat nå: behold det vi hadde.
+    } else {
+        match pending {
+            Some((p, t)) if *p == raw => {
+                if t.elapsed() >= Duration::from_secs(20) {
+                    crate::logfile::write("skjermer: nytt oppsett tatt i bruk");
+                    *stable = raw;
+                    *pending = None;
+                }
+            }
+            _ => *pending = Some((raw, Instant::now())),
+        }
+    }
+    stable.clone()
+}
+
+/// Er skjermoppsettet midt i en endring (f.eks. TV som går i dvale)?
+pub fn monitors_settling() -> bool {
+    stable_monitors() != monitors()
+}
+
 #[cfg(windows)]
 pub use imp::*;
 
@@ -30,7 +65,7 @@ mod stub {
         vec![Monitor { x: 0, y: 0, width: 1920, height: 1080, primary: true, name: "Skjerm".into() }]
     }
     pub fn attach(_hwnd: isize, _m: &Monitor) -> Result<isize, String> {
-        Err("Bare støttet på Windows".into())
+        Err("Only supported on Windows".into())
     }
     pub fn is_attached(_hwnd: isize, _parent: isize) -> bool {
         true
@@ -136,7 +171,7 @@ mod imp {
         unsafe {
             let hwnd = h(hwnd_raw);
             let progman = FindWindowW(w!("Progman"), PCWSTR::null())
-                .map_err(|_| "Fant ikke skrivebordet (Progman). Kjører Utforsker?".to_string())?;
+                .map_err(|_| "Couldn't find the desktop (Progman). Is Explorer running?".to_string())?;
 
             // Ber Utforsker lage et eget lag for bakgrunnen (udokumentert melding 0x052C,
             // den samme som Windows selv bruker ved bytte av bakgrunn).
@@ -145,7 +180,7 @@ mod imp {
             let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0), LPARAM(0), SMTO_NORMAL, 1000, Some(&mut res));
 
             let (host, defview) = find_defview(progman)
-                .ok_or_else(|| "Fant ikke skrivebordsikonene (SHELLDLL_DefView).".to_string())?;
+                .ok_or_else(|| "Couldn't find the desktop icons (SHELLDLL_DefView).".to_string())?;
 
             // Windows 11 24H2 og nyere: ikonene ligger rett i Progman.
             // Da må vinduet være et "layered" barn av Progman, rett under ikonene.
@@ -199,11 +234,79 @@ mod imp {
         );
     }
 
-    /// Henger vinduet fortsatt bak ikonene?
+    /// Henger vinduet fortsatt bak ikonene, synlig og rett under dem?
+    /// (Bytter du bakgrunnstype i Windows, f.eks. til ensfarget, lager/flytter Utforsker
+    /// sine egne lag, og vårt vindu kan havne bak dem eller bli skjult.)
     pub fn is_attached(hwnd: isize, parent: isize) -> bool {
         unsafe {
-            IsWindow(Some(h(parent))).as_bool()
-                && GetParent(h(hwnd)).map(|p| p.0 as isize == parent).unwrap_or(false)
+            let (me, par) = (h(hwnd), h(parent));
+            if !IsWindow(Some(par)).as_bool() || GetParent(me).map(|p| p != par).unwrap_or(true) {
+                return false;
+            }
+            if !IsWindowVisible(me).as_bool() || !IsWindowVisible(par).as_bool() {
+                return false;
+            }
+            if class_name(par) == "Progman" {
+                // 24H2: skal ligge rett under ikonene i Progman.
+                match find_child(Some(par), None, w!("SHELLDLL_DefView")) {
+                    Some(dv) => {
+                        // Flere skjermer: våre andre bakgrunnsvinduer kan ligge imellom.
+                        let mine = GetCurrentProcessId();
+                        let mut cur = GetWindow(dv, GW_HWNDNEXT).ok();
+                        loop {
+                            match cur {
+                                Some(w) if w == me => break,
+                                Some(w) => {
+                                    let mut pid = 0u32;
+                                    GetWindowThreadProcessId(w, Some(&mut pid));
+                                    if pid != mine {
+                                        return false;
+                                    }
+                                    cur = GetWindow(w, GW_HWNDNEXT).ok();
+                                }
+                                None => return false,
+                            }
+                        }
+                    }
+                    None => return false,
+                }
+            } else {
+                // Eldre: foreldre-WorkerW skal ligge rett bak vinduet med ikonene.
+                let Ok(progman) = FindWindowW(w!("Progman"), PCWSTR::null()) else { return false };
+                match find_defview(progman) {
+                    Some((host, _)) if host != par => {
+                        if find_child(None, Some(host), w!("WorkerW")) != Some(par) {
+                            return false;
+                        }
+                    }
+                    _ => return false,
+                }
+            }
+            !desktop_changed()
+        }
+    }
+
+    static LAST_SIG: std::sync::Mutex<Option<(String, u32)>> = std::sync::Mutex::new(None);
+
+    /// Har du byttet Windows-bakgrunn (bilde ↔ ensfarget ↔ lysbildefremvisning)?
+    fn desktop_changed() -> bool {
+        unsafe {
+            let mut buf = [0u16; 520];
+            let _ = SystemParametersInfoW(
+                SPI_GETDESKWALLPAPER,
+                buf.len() as u32,
+                Some(buf.as_mut_ptr() as *mut _),
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+            );
+            let n = buf.iter().position(|&c| c == 0).unwrap_or(0);
+            let sig = (
+                String::from_utf16_lossy(&buf[..n]),
+                windows::Win32::Graphics::Gdi::GetSysColor(windows::Win32::Graphics::Gdi::COLOR_BACKGROUND),
+            );
+            let mut g = LAST_SIG.lock().unwrap();
+            let changed = g.as_ref().is_some_and(|old| *old != sig);
+            *g = Some(sig);
+            changed
         }
     }
 
@@ -264,7 +367,7 @@ mod imp {
         let t = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
         let t = t.trim();
         if t.is_empty() {
-            "Et program".into()
+            "A program".into()
         } else if t.chars().count() > 40 {
             format!("{}…", t.chars().take(40).collect::<String>())
         } else {
@@ -319,10 +422,10 @@ mod imp {
 
         // prioritet: 3 = fullskjerm, 2 = maksimert, 1 = i fokus
         let hit = match s.mode.as_str() {
-            "fullscreen" if fullscreen => Some((3, "er i fullskjerm")),
-            "maximized" | "focused" if fullscreen => Some((3, "er i fullskjerm")),
-            "maximized" | "focused" if zoomed => Some((2, "er maksimert")),
-            "focused" if focused => Some((1, "er i fokus")),
+            "fullscreen" if fullscreen => Some((3, "is fullscreen")),
+            "maximized" | "focused" if fullscreen => Some((3, "is fullscreen")),
+            "maximized" | "focused" if zoomed => Some((2, "is maximized")),
+            "focused" if focused => Some((1, "is focused")),
             _ => None,
         };
         if let Some((prio, what)) = hit {

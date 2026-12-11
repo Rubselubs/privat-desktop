@@ -33,7 +33,7 @@ pub struct PanelDef {
 pub const PANELS: &[PanelDef] = &[
     PanelDef {
         label: "music",
-        title: "Musikk",
+        title: "Music",
         url: "music/music.html",
         min_width: 260.0,
         min_height: 110.0,
@@ -44,7 +44,7 @@ pub const PANELS: &[PanelDef] = &[
     },
     PanelDef {
         label: "chat",
-        title: "AI-chat",
+        title: "AI chat",
         url: "chat/chat.html",
         min_width: 320.0,
         min_height: 300.0,
@@ -80,7 +80,7 @@ pub const PANELS: &[PanelDef] = &[
     },
     PanelDef {
         label: "wallpapers",
-        title: "Bakgrunner",
+        title: "Wallpapers",
         url: "wallpaper/library.html",
         min_width: 560.0,
         min_height: 400.0,
@@ -129,7 +129,16 @@ fn def(label: &str) -> Option<&'static PanelDef> {
 pub fn show_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
     let state = app.state::<SettingsState>();
     if let Some(win) = app.get_webview_window(label) {
+        if win.is_minimized().unwrap_or(false) {
+            win.unminimize()?;
+        }
         win.show()?;
+        crate::shared_webview::set_low_memory(&win, false);
+        if state.get().panel(label).always_on_top {
+            // Windows kan glemme "alltid øverst"; sett det på nytt.
+            let _ = win.set_always_on_top(false);
+            let _ = win.set_always_on_top(true);
+        }
         win.set_focus()?;
     } else {
         create_panel(app, label)?;
@@ -142,6 +151,21 @@ pub fn show_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
 pub fn hide_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
     if let Some(win) = app.get_webview_window(label) {
         win.hide()?;
+        crate::shared_webview::set_low_memory(&win, true);
+        // Skjulte paneler bruker minne (Claude-panelet en hel nettleser). Har det vært
+        // skjult i 5 minutter, lukkes det helt; neste gang lages det på nytt.
+        // (Chatten beholdes: Jarvis sender spørsmål dit.)
+        if ["music", "sysmon", "wallpapers", "claude"].contains(&label) {
+            let (a, l) = (app.clone(), label.to_string());
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(300));
+                if let Some(w) = a.get_webview_window(&l) {
+                    if !w.is_visible().unwrap_or(true) {
+                        let _ = w.destroy();
+                    }
+                }
+            });
+        }
     }
     let state = app.state::<SettingsState>();
     state.update(|s| s.panels.entry(label.to_string()).or_default().visible = false);
@@ -149,12 +173,27 @@ pub fn hide_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
     Ok(())
 }
 
+static BLUR: std::sync::Mutex<Vec<(String, std::time::Instant)>> = std::sync::Mutex::new(Vec::new());
+
+/// Kalles når et vindu mister fokus (fra lib.rs).
+pub fn note_blur(label: &str) {
+    let mut b = BLUR.lock().unwrap();
+    b.retain(|(l, _)| l != label);
+    b.push((label.to_string(), std::time::Instant::now()));
+}
+
+fn blurred_just_now(label: &str) -> bool {
+    BLUR.lock().unwrap().iter().any(|(l, t)| l == label && t.elapsed().as_millis() < 700)
+}
+
 pub fn toggle_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
-    let visible = app
-        .get_webview_window(label)
-        .and_then(|w| w.is_visible().ok())
-        .unwrap_or(false);
-    if visible {
+    let win = app.get_webview_window(label);
+    let visible = win.as_ref().and_then(|w| w.is_visible().ok()).unwrap_or(false);
+    let minimized = win.as_ref().and_then(|w| w.is_minimized().ok()).unwrap_or(false);
+    // Skjul bare hvis panelet faktisk var fremst (hadde fokus til nettopp, f.eks. før
+    // du trykket i dokken). Ligger det bak andre vinduer, hentes det fram i stedet.
+    let in_front = win.as_ref().and_then(|w| w.is_focused().ok()).unwrap_or(false) || blurred_just_now(label);
+    if visible && !minimized && in_front {
         hide_panel(app, label)
     } else {
         show_panel(app, label)
@@ -183,6 +222,8 @@ fn create_panel(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
 
     let mut builder = WebviewWindowBuilder::new(app, d.label, WebviewUrl::App(d.url.into()))
         .title(d.title)
+        .data_directory(crate::shared_webview::dir(app))
+        .additional_browser_args(crate::shared_webview::ARGS)
         // Vanlig vindu uten Windows-ramme: vi tegner vår egen topplinje.
         .decorations(false)
         // Gjennomsiktig bakgrunn, slik at opacity-innstillingen virker.

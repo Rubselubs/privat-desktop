@@ -47,7 +47,7 @@ pub struct FolderStatus {
 
 /// Innebygde bakgrunner (tegnes av appen selv, se `src/wallpaper/builtin/`).
 /// Sti-format: "builtin:<id>". (id, navn)
-pub const BUILTINS: &[(&str, &str)] = &[("jarvis-red", "Jarvis rød (innebygd)")];
+pub const BUILTINS: &[(&str, &str)] = &[("jarvis-red", "Jarvis red (built-in)")];
 pub const BUILTIN_CATEGORY: &str = "Innebygd";
 
 pub fn builtin_items() -> Vec<Item> {

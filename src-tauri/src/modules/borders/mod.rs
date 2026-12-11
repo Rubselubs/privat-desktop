@@ -9,7 +9,9 @@
 //! Virker bare på Windows 11 (på Windows 10 skjer det ingenting).
 
 mod brave;
+mod files;
 mod steam;
+pub mod winaccent;
 use crate::settings::SettingsState;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -34,6 +36,8 @@ pub fn set_accent(app: &AppHandle, hex: &str) {
         steam::write_discord(&h);
         brave::write(&h);
     });
+    files::set(hex);
+    winaccent::set(hex);
     let (a, i, c) = colors(hex);
     imp::set_colors(a, i, c);
     if let Some(w) = app.get_webview_window("claude") {
@@ -45,6 +49,9 @@ pub fn set_accent(app: &AppHandle, hex: &str) {
 
 #[tauri::command]
 pub async fn accent_get(app: AppHandle) -> String {
+    if crate::modules::focus::active() {
+        return crate::modules::focus::FOCUS_ACCENT.into();
+    }
     let a = app.state::<SettingsState>().get().accent;
     if a.len() == 7 && a.starts_with('#') { a } else { "#ff3347".into() }
 }
@@ -92,16 +99,25 @@ fn hue(hex: &str) -> f32 {
     h * 60.0
 }
 
+/// Hvor fargerik fargen er (0 = grå/sølv, 1 = full farge).
+fn chroma(hex: &str) -> f32 {
+    let v = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0);
+    let (r, g, b) = (((v >> 16) & 255) as f32, ((v >> 8) & 255) as f32, (v & 255) as f32);
+    (r.max(g).max(b) - r.min(g).min(b)) / 255.0
+}
+
 /// Bakgrunnsvinduet melder hovedfargen i bakgrunnen ("Følg bakgrunnen").
 #[tauri::command]
 pub async fn accent_auto_report(app: AppHandle, color: String) {
     let s = app.state::<SettingsState>().get();
-    if !s.accent_auto || color.len() != 7 || !color.starts_with('#') || u32::from_str_radix(&color[1..], 16).is_err() {
+    if crate::modules::focus::active() || !s.accent_auto || color.len() != 7 || !color.starts_with('#') || u32::from_str_radix(&color[1..], 16).is_err() {
         return;
     }
     // Små endringer (video som skifter litt) ignoreres, så fargen ikke vandrer hele tiden.
+    // (Sølv/grå mot farget teller som en stor endring, selv om fargetonen er lik.)
     let d = (hue(&color) - hue(&s.accent)).rem_euclid(360.0);
-    if !s.accent.is_empty() && d.min(360.0 - d) < 12.0 {
+    let grey_change = (chroma(&color) < 0.25) != (chroma(&s.accent) < 0.25);
+    if !s.accent.is_empty() && !grey_change && d.min(360.0 - d) < 12.0 {
         return;
     }
     let color = color.to_ascii_lowercase();
@@ -119,6 +135,13 @@ pub fn start(app: &AppHandle) {
             steam::write(&a);
             steam::write_discord(&a);
         });
+    }
+    {
+        let a = if acc.is_empty() { "#ff3347".to_string() } else { acc.clone() };
+        files::set(&a);
+        files::start();
+        winaccent::set(&a);
+        winaccent::start(app);
     }
     if !acc.is_empty() {
         let (a, i, c) = colors(&acc);

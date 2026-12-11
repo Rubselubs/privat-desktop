@@ -64,7 +64,7 @@ function newTab() {
   const provider = ACTIVE.includes(cfg.provider) ? cfg.provider : "groq";
   const tab = {
     id: uid(),
-    title: "Ny samtale",
+    title: "New chat",
     provider,
     model: cfg[MODEL_KEY[provider]] || "",
     messages: [],
@@ -102,14 +102,14 @@ function renderTabs() {
   for (const t of data.tabs) {
     const b = document.createElement("div");
     b.className = "tab" + (t.id === data.activeTab ? " active" : "") + (running.has(t.id) ? " busy" : "");
-    b.title = `${t.title}\n${PROVIDER_NAME[t.provider] || t.provider} · ${t.model}\nDobbeltklikk for å gi nytt navn`;
+    b.title = `${t.title}\n${PROVIDER_NAME[t.provider] || t.provider} · ${t.model}\nDouble-click to rename`;
     const name = document.createElement("span");
     name.className = "tab-name";
     name.textContent = t.title;
     const x = document.createElement("button");
     x.className = "tab-close";
     x.textContent = "×";
-    x.title = "Lukk fanen (samtalen slettes)";
+    x.title = "Close the tab (the chat is deleted)";
     b.append(name, x);
 
     b.addEventListener("click", (e) => {
@@ -123,7 +123,7 @@ function renderTabs() {
       e.stopPropagation();
       if (!t.messages.length || x.classList.contains("confirm")) return closeTab(t.id);
       x.classList.add("confirm");
-      x.textContent = "Slett?";
+      x.textContent = "Delete?";
       setTimeout(() => {
         x.classList.remove("confirm");
         x.textContent = "×";
@@ -160,7 +160,7 @@ function fillModels(tab) {
   if (tab.model && !list.includes(tab.model)) list.unshift(tab.model);
   el.model.innerHTML = "";
   if (!list.length) {
-    const o = new Option("Ingen modeller (legg inn nøkkel under ⚙)", "");
+    const o = new Option("No models (add a key under ⚙)", "");
     el.model.append(o);
   }
   for (const id of list) el.model.append(new Option(id, id));
@@ -233,8 +233,8 @@ function renderMessages() {
   if (!tab.messages.length) {
     el.messages.innerHTML = `<div class="empty">
       <div class="empty-icon">✦</div>
-      <div>Still et spørsmål til ${Markdown.escape(PROVIDER_NAME[tab.provider] || "AI-en")}.</div>
-      <div class="hint">Shift+Enter gir ny linje. Samtalen lagres automatisk.</div></div>`;
+      <div>Ask ${Markdown.escape(PROVIDER_NAME[tab.provider] || "the AI")} a question.</div>
+      <div class="hint">Shift+Enter for a new line. The chat is saved automatically.</div></div>`;
     return;
   }
   for (const m of tab.messages) el.messages.append(messageEl(m));
@@ -252,7 +252,7 @@ function messageEl(m) {
     const tools = document.createElement("div");
     tools.className = "msg-tools";
     const copy = document.createElement("button");
-    copy.textContent = "Kopier";
+    copy.textContent = "Copy";
     copy.addEventListener("click", () => copyText(m.content, copy));
     tools.append(copy);
     for (const t of [m.webNote, m.note]) {
@@ -286,7 +286,7 @@ function messageEl(m) {
 function fillBody(body, m) {
   // Tankene (f.eks. gpt-oss på Groq): dempet og sammenslått, åpen mens den tenker.
   const think = m.thinking
-    ? `<details class="think"${m.pending && !m.content ? " open" : ""}><summary>${m.pending && !m.content ? "Tenker …" : "Tanker"}</summary><div>${Markdown.escape(m.thinking)}</div></details>`
+    ? `<details class="think"${m.pending && !m.content ? " open" : ""}><summary>${m.pending && !m.content ? "Thinking …" : "Thoughts"}</summary><div>${Markdown.escape(m.thinking)}</div></details>`
     : "";
   if (m.role === "user" || m.error) {
     body.textContent = m.content;
@@ -317,7 +317,7 @@ async function copyText(text, btn) {
     await navigator.clipboard.writeText(text);
     if (btn) {
       const old = btn.textContent;
-      btn.textContent = "Kopiert ✓";
+      btn.textContent = "Copied ✓";
       setTimeout(() => (btn.textContent = old), 1200);
     }
   } catch {}
@@ -341,7 +341,7 @@ async function send() {
   const text = el.input.value.trim();
   if (!text || running.has(tab.id)) return;
   if (!tab.model) {
-    systemNote("Velg en modell i lista øverst først.");
+    systemNote("Pick a model in the list at the top first.");
     return;
   }
 
@@ -395,20 +395,20 @@ async function send() {
     reply.pending = false;
     if (ev.type === "error") {
       if (reply.content) {
-        reply.note = "Avbrutt: " + ev.message.split("\n")[0];
+        reply.note = "Aborted: " + ev.message.split("\n")[0];
       } else {
         reply.error = true;
         reply.content = ev.message;
       }
     } else if (ev.stopReason === "max_tokens") {
-      reply.note = "Svaret ble kuttet (for langt).";
+      reply.note = "The reply was cut off (too long).";
     } else if (ev.stopReason === "refusal") {
-      reply.note = "AI-en valgte å ikke svare på dette.";
+      reply.note = "The AI chose not to answer this.";
     } else if (ev.stopped) {
-      reply.note = "Stoppet.";
+      reply.note = "Stopped.";
     }
     if (!reply.content && !reply.error) {
-      reply.content = ev.stopped ? "(stoppet)" : "(tomt svar)";
+      reply.content = ev.stopped ? "(stopped)" : "(empty reply)";
     }
     running.delete(tab.id);
     if (data.activeTab === tab.id) {
@@ -460,7 +460,7 @@ function stop() {
   invoke("chat_cancel", { requestId: r.requestId });
   const reply = r.reply;
   reply.pending = false;
-  reply.note = "Stoppet.";
+  reply.note = "Stopped.";
   if (!reply.content) reply.content = "(stoppet)";
   running.delete(tabId);
   renderMessages();
@@ -523,10 +523,10 @@ async function refreshKeyStatus() {
   for (const row of document.querySelectorAll(".key-row")) {
     const p = row.dataset.provider;
     const s = row.querySelector("[data-status]");
-    s.textContent = st[p] ? "Lagret ✓" : "Ikke lagt inn";
+    s.textContent = st[p] ? "Saved ✓" : "Not added";
     s.className = "key-status " + (st[p] ? "status-ok" : "");
     row.querySelector("[data-remove]").classList.toggle("hidden", !st[p]);
-    row.querySelector("[data-key]").placeholder = st[p] ? "•••••••• (lim inn ny for å bytte)" : p === "groq" ? "gsk_…" : "AIza…";
+    row.querySelector("[data-key]").placeholder = st[p] ? "•••••••• (paste a new one to replace)" : p === "groq" ? "gsk_…" : "AIza…";
   }
 }
 
@@ -579,15 +579,15 @@ function setupSettings() {
     },
   });
 
-  // "Slett alle" krever to klikk.
+  // "Delete all" krever to klikk.
   const clear = $("clearAll");
   clear.addEventListener("click", () => {
     if (!clear.classList.contains("confirm")) {
       clear.classList.add("confirm");
-      clear.textContent = "Sikker? Klikk igjen";
+      clear.textContent = "Sure? Click again";
       setTimeout(() => {
         clear.classList.remove("confirm");
-        clear.textContent = "Slett alle";
+        clear.textContent = "Delete all";
       }, 3000);
       return;
     }
@@ -595,7 +595,7 @@ function setupSettings() {
     running.clear();
     data.tabs = [];
     clear.classList.remove("confirm");
-    clear.textContent = "Slettet ✓";
+    clear.textContent = "Deleted ✓";
     newTab();
     saveNow();
   });
@@ -662,9 +662,9 @@ function micState(state) {
   micBtn.classList.toggle("recording", state === "rec");
   micBtn.classList.toggle("working", state === "work");
   micBtn.title =
-    state === "rec" ? "Lytter … klikk for å stoppe (Esc avbryter)"
-    : state === "work" ? "Gjør tale om til tekst …"
-    : "Snakk (klikk for å starte og stoppe, eller hold Ctrl+Alt+V)";
+    state === "rec" ? "Listening … click to stop (Esc cancels)"
+    : state === "work" ? "Turning speech into text …"
+    : "Talk (click to start and stop, or hold Ctrl+Alt+V)";
 }
 
 async function micStart() {
@@ -672,7 +672,7 @@ async function micStart() {
   try {
     mic.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch (e) {
-    systemNote("Fikk ikke tilgang til mikrofonen. Sjekk Windows-innstillinger → Personvern → Mikrofon.");
+    systemNote("Couldn't access the microphone. Check Windows Settings → Privacy → Microphone.");
     return;
   }
   const type = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t)) || "";

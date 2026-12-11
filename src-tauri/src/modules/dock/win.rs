@@ -7,8 +7,12 @@ pub use imp::*;
 
 #[cfg(not(windows))]
 mod stub {
+    pub fn has_window(_path: &str) -> bool {
+        false
+    }
+    pub fn set_clip(_hwnd: isize, _w: i32, _h: i32, _top: i32) {}
     pub fn launch_or_focus(_path: &str) -> Result<(), String> {
-        Err("Bare støttet på Windows".into())
+        Err("Only supported on Windows".into())
     }
     pub fn running(paths: &[String]) -> Vec<bool> {
         vec![false; paths.len()]
@@ -58,6 +62,16 @@ mod stub {
     pub fn icon_rgba(_path: &str) -> Option<(u32, u32, Vec<u8>)> {
         None
     }
+    pub fn icon_source(_path: &str) -> Vec<String> {
+        Vec::new()
+    }
+    pub fn shell_item_ok(_path: &str) -> bool {
+        true
+    }
+    pub fn watch_foreground() {}
+    pub fn focus_or_minimize(_hwnd: isize) -> bool {
+        false
+    }
     pub fn set_desktop_icons_visible(_visible: bool) -> bool {
         false
     }
@@ -105,27 +119,219 @@ mod imp {
 
     // ---------- Start app ----------
 
+    // ---------- Klikk på en app som allerede er fremst = minimer (som oppgavelinja) ----------
+    // Når du klikker i dokken, blir dokken selv det aktive vinduet. Derfor husker vi
+    // hvilket vindu (fra et annet program) som var aktivt sist.
+    static LAST_FG: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+    unsafe extern "system" fn on_foreground(
+        _h: windows::Win32::UI::Accessibility::HWINEVENTHOOK,
+        _ev: u32,
+        hwnd: HWND,
+        _obj: i32,
+        _child: i32,
+        _thread: u32,
+        _time: u32,
+    ) {
+        LAST_FG.store(hwnd.0 as isize, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Kalles én gang fra hovedtråden (den har meldingsløkka som hendelsene kommer via).
+    pub fn watch_foreground() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| unsafe {
+            use windows::Win32::UI::Accessibility::SetWinEventHook;
+            let h = SetWinEventHook(
+                EVENT_SYSTEM_FOREGROUND,
+                EVENT_SYSTEM_FOREGROUND,
+                None,
+                Some(on_foreground),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+            );
+            if h.is_invalid() {
+                crate::logfile::write("dokk: fikk ikke fulgt med på aktivt vindu (minimer ved klikk virker ikke)");
+            }
+        });
+    }
+
+    /// Var dette vinduet (eller et av dem) fremst rett før du klikket i dokken?
+    fn was_in_front(hwnds: &[HWND]) -> bool {
+        let last = LAST_FG.load(std::sync::atomic::Ordering::Relaxed);
+        if last == 0 {
+            return false;
+        }
+        let last = HWND(last as _);
+        unsafe {
+            let root = GetAncestor(last, GA_ROOTOWNER);
+            hwnds.iter().any(|h| (*h == last || *h == root) && !IsIconic(*h).as_bool() && IsWindowVisible(*h).as_bool())
+        }
+    }
+
+    /// Det aktive vinduet før klikket, hvis det hører til appen (samme program/app-ID),
+    /// selv om det ikke er et av vinduene vi listet (Steam, Discord har egne hjelpevinduer).
+    fn front_window_of(k: &Key) -> Option<HWND> {
+        let last = LAST_FG.load(std::sync::atomic::Ordering::Relaxed);
+        if last == 0 {
+            return None;
+        }
+        let last = HWND(last as _);
+        unsafe {
+            if !IsWindow(Some(last)).as_bool() || !IsWindowVisible(last).as_bool() || IsIconic(last).as_bool() {
+                return None;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(last, Some(&mut pid));
+            let w = Win { hwnd: last, exe: exe_of_pid(pid)?, aumid: aumid_of_window(last) };
+            matches(k, &w).then_some(last)
+        }
+    }
+
+    fn minimize(hwnds: &[HWND]) {
+        unsafe {
+            for h in hwnds {
+                let _ = ShowWindow(*h, SW_MINIMIZE);
+            }
+        }
+    }
+
+    /// For åpne vinduer uten festet app (høyre del av dokken).
+    pub fn focus_or_minimize(hwnd: isize) -> bool {
+        let h = HWND(hwnd as _);
+        if was_in_front(&[h]) {
+            minimize(&[h]);
+            return true;
+        }
+        focus(hwnd)
+    }
+
+    /// Synlig/klikkbar del av dokkvinduet: rektangelet fra `top` og ned (vinduskoordinater).
+    pub fn set_clip(hwnd_raw: isize, w: i32, h: i32, top: i32) {
+        use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+        static LAST: std::sync::Mutex<(isize, i32, i32, i32)> = std::sync::Mutex::new((0, 0, 0, 0));
+        if hwnd_raw == 0 {
+            return;
+        }
+        let mut last = LAST.lock().unwrap();
+        if *last == (hwnd_raw, w, h, top) {
+            return;
+        }
+        unsafe {
+            let rgn = CreateRectRgn(0, top, w, h);
+            // Windows eier regionen etterpå (skal ikke slettes av oss).
+            if SetWindowRgn(HWND(hwnd_raw as _), Some(rgn), true) != 0 {
+                *last = (hwnd_raw, w, h, top);
+            }
+        }
+    }
+
+    /// Har appen et synlig vindu (det dokken ville hentet fram)?
+    pub fn has_window(path: &str) -> bool {
+        let k = key_of(path);
+        app_windows().into_iter().any(|w| matches(&k, &w))
+    }
+
     /// Er appen allerede åpen, hentes vinduet fram. Ellers startes den.
+    /// Er den allerede fremst, minimeres den (som oppgavelinja i Windows).
     pub fn launch_or_focus(path: &str) -> Result<(), String> {
         let k = key_of(path);
-        if let Some(w) = app_windows().into_iter().find(|w| matches(&k, w)) {
+        let mut found: Vec<Win> = app_windows().into_iter().filter(|w| matches(&k, w)).collect();
+        let mut hwnds: Vec<HWND> = found.iter().map(|w| w.hwnd).collect();
+        // Feilsøking (Steam/Discord minimeres ikke): skriv hva dokken ser til loggen.
+        {
+            let last = HWND(LAST_FG.load(std::sync::atomic::Ordering::Relaxed) as _);
+            let mut pid = 0u32;
+            unsafe { GetWindowThreadProcessId(last, Some(&mut pid)) };
+            crate::logfile::write(&format!(
+                "dokk-klikk: {path} | nøkkel exe={:?} aumid={:?} | fant {} vindu(er) | aktivt før: exe={:?} klasse={} aumid={:?} minimert={}",
+                k.exe, k.aumid, found.len(),
+                exe_of_pid(pid), class_name(last), aumid_of_window(last),
+                unsafe { IsIconic(last).as_bool() },
+            ));
+        }
+        if let Some(front) = front_window_of(&k) {
+            if !hwnds.contains(&front) {
+                hwnds.push(front);
+            }
+            minimize(&hwnds);
+            return Ok(());
+        }
+        if !hwnds.is_empty() && was_in_front(&hwnds) {
+            minimize(&hwnds);
+            return Ok(());
+        }
+        // Flere vinduer (f.eks. Steam + vennelista): ta hovedvinduet (tittel = appnavnet) først.
+        let stem = std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+        found.sort_by_key(|w| {
+            let mut buf = [0u16; 256];
+            let n = unsafe { GetWindowTextW(w.hwnd, &mut buf) };
+            String::from_utf16_lossy(&buf[..n.max(0) as usize]).to_lowercase() != stem
+        });
+        if let Some(w) = found.first() {
             if focus(w.hwnd.0 as isize) {
                 return Ok(());
             }
         }
-        launch(path)
+        // Virker ikke den lagrede stien (gammel versjonsmappe, app-ID Windows ikke
+        // kjenner igjen …), prøv samme app via Start-menyen o.l.
+        let shell_ok = !path.to_ascii_lowercase().starts_with("shell:") || shell_item_ok(path);
+        if shell_ok {
+            if launch(path).is_ok() {
+                return Ok(());
+            }
+        }
+        for alt in icon_source(path) {
+            if alt != path && launch(&alt).is_ok() {
+                crate::logfile::write(&format!("start: {path} virket ikke, startet {alt}"));
+                return Ok(());
+            }
+        }
+        Err(format!("Couldn't start {path}"))
+    }
+
+    /// Kjenner Windows igjen denne shell:AppsFolder\…-stien?
+    pub fn shell_item_ok(path: &str) -> bool {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let mut pidl: *mut windows::Win32::UI::Shell::Common::ITEMIDLIST = std::ptr::null_mut();
+            let ok = windows::Win32::UI::Shell::SHParseDisplayName(&HSTRING::from(path), None, &mut pidl, 0, None).is_ok()
+                && !pidl.is_null();
+            if !pidl.is_null() {
+                CoTaskMemFree(Some(pidl as *const _));
+            }
+            ok
+        }
     }
 
     fn launch(path: &str) -> Result<(), String> {
+        // Steam: å starte steam.exe på nytt mens den kjører (i systemstatusfeltet)
+        // blir ofte ignorert. steam://open/main viser alltid hovedvinduet (og starter
+        // Steam hvis den ikke kjører).
+        let steam = target_exe(path).filter(|e| e.ends_with("\\steam.exe"));
+        let steam_running = steam.is_some()
+            && crate::modules::dock::tray::running_exes().iter().any(|e| e.ends_with("\\steam.exe"));
+        let path = if steam_running { "steam://open/main" } else { path };
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let p = HSTRING::from(path);
             let r = ShellExecuteW(None, w!("open"), &p, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
             // ShellExecute gir et tall > 32 når det gikk bra.
             if r.0 as isize > 32 {
+                if steam_running {
+                    // Steam viser vinduet, men ofte bak andre: vent litt og hent det fram.
+                    let k = Key { aumid: None, exe: steam.clone() };
+                    for _ in 0..20 {
+                        std::thread::sleep(std::time::Duration::from_millis(200));
+                        if let Some(w) = app_windows().into_iter().find(|w| matches(&k, w)) {
+                            focus(w.hwnd.0 as isize);
+                            break;
+                        }
+                    }
+                }
                 Ok(())
             } else {
-                Err(format!("Kunne ikke starte {path}"))
+                Err(format!("Couldn't start {path}"))
             }
         }
     }
@@ -356,6 +562,55 @@ mod imp {
         }
     }
 
+    /// Andre steder å hente ikonet fra når selve stien ikke gir noe
+    /// (Discord/Medal/Brave festet fra et åpent vindu, eller en gammel versjonsmappe).
+    pub fn icon_source(path: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        // 1) Et åpent vindu med samme app-ID: bruk exe-en det kjører fra.
+        let k = key_of(path);
+        if let Some(w) = app_windows().into_iter().find(|w| matches(&k, w)) {
+            out.push(w.exe.clone());
+        }
+        // 2) Squirrel-apper (Discord, Medal …): exe i en gammel app-x.y.z-mappe.
+        let pb = std::path::Path::new(path);
+        if !path.to_ascii_lowercase().starts_with("shell:") && !pb.exists() {
+            if let (Some(name), Some(ver)) = (pb.file_name(), pb.parent()) {
+                if let Some(root) = ver.parent() {
+                    let mut dirs: Vec<_> = std::fs::read_dir(root)
+                        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| {
+                            p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("app-")) && p.join(name).is_file()
+                        }).collect())
+                        .unwrap_or_default();
+                    dirs.sort();
+                    if let Some(d) = dirs.last() {
+                        out.push(d.join(name).to_string_lossy().to_string());
+                    }
+                }
+            }
+        }
+        // 3) Start-menyen: snarvei med samme app-ID, ellers samme navn.
+        let id = aumid_of_path(path).unwrap_or_default();
+        let last = id.rsplit(['.', '\\']).next().unwrap_or("").to_lowercase();
+        let stem = pb.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let menu = crate::modules::jarvis::actions::start_menu();
+        if !id.is_empty() {
+            for (_, lnk) in &menu {
+                if lnk.to_lowercase().ends_with(".lnk") && aumid_of_path(lnk).is_some_and(|a| a.eq_ignore_ascii_case(&id)) {
+                    out.push(lnk.clone());
+                }
+            }
+        }
+        for want in [last, stem] {
+            if want.len() >= 3 {
+                if let Some((_, lnk)) = menu.iter().find(|(n, _)| n.to_lowercase() == want) {
+                    out.push(lnk.clone());
+                }
+            }
+        }
+        out.dedup();
+        out
+    }
+
     /// Alle vinduer som oppgavelinja ville vist.
     fn app_windows() -> Vec<Win> {
         unsafe extern "system" fn cb(hwnd: HWND, data: LPARAM) -> BOOL {
@@ -424,6 +679,10 @@ mod imp {
             _ => {}
         }
         let Some(exe) = &k.exe else { return false };
+        // Steam: vinduene tilhører steamwebhelper.exe, ikke steam.exe.
+        if exe.ends_with("\\steam.exe") && w.exe.ends_with("\\steamwebhelper.exe") {
+            return true;
+        }
         if *exe != w.exe {
             return false;
         }
@@ -442,7 +701,25 @@ mod imp {
             if IsIconic(hwnd).as_bool() {
                 let _ = ShowWindow(hwnd, SW_RESTORE);
             }
-            SetForegroundWindow(hwnd).as_bool()
+            if SetForegroundWindow(hwnd).as_bool() && GetForegroundWindow() == hwnd {
+                return true;
+            }
+            // Windows lar ikke alltid et annet program hente fram vinduer. Et kort
+            // Alt-trykk (som ikke gjør noe annet) gir oss lov, så prøver vi igjen.
+            let key = |up: bool| INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VIRTUAL_KEY(0x12),
+                        dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() },
+                        ..Default::default()
+                    },
+                },
+            };
+            SendInput(&[key(false), key(true)], std::mem::size_of::<INPUT>() as i32);
+            let _ = BringWindowToTop(hwnd);
+            let _ = SetForegroundWindow(hwnd);
+            GetForegroundWindow() == hwnd
         }
     }
 
@@ -457,7 +734,7 @@ mod imp {
             let pf: IPersistFile = link.cast().ok()?;
             pf.Load(&HSTRING::from(path), STGM_READ).ok()?;
             let mut buf = [0u16; MAX_PATH as usize * 2];
-            link.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
+            let _ = link.GetPath(&mut buf, std::ptr::null_mut(), 0);
             let n = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
             let t = String::from_utf16_lossy(&buf[..n]);
             let mut ab = [0u16; 2048];
@@ -485,7 +762,35 @@ mod imp {
             link.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
             let n = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
             let t = String::from_utf16_lossy(&buf[..n]).to_lowercase();
-            (t.ends_with(".exe")).then_some(t)
+            if !t.ends_with(".exe") {
+                return None;
+            }
+            // Discord o.l. (Squirrel): snarveien starter Update.exe --processStart Discord.exe,
+            // men vinduet tilhører app-x.y.z\Discord.exe. Bruk den nyeste av dem.
+            if t.ends_with("\\update.exe") {
+                let mut ab = [0u16; 2048];
+                let _ = link.GetArguments(&mut ab);
+                let n = ab.iter().position(|c| *c == 0).unwrap_or(ab.len());
+                let args = String::from_utf16_lossy(&ab[..n]);
+                let mut it = args.split_whitespace();
+                while let Some(a) = it.next() {
+                    if a.eq_ignore_ascii_case("--processStart") {
+                        if let (Some(exe), Some(root)) = (it.next(), std::path::Path::new(&t).parent()) {
+                            let exe = exe.trim_matches('"');
+                            let mut dirs: Vec<_> = std::fs::read_dir(root)
+                                .map(|rd| rd.flatten().map(|e| e.path())
+                                    .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("app-")) && p.join(exe).is_file())
+                                    .collect())
+                                .unwrap_or_default();
+                            dirs.sort();
+                            if let Some(d) = dirs.last() {
+                                return Some(d.join(exe).to_string_lossy().to_lowercase());
+                            }
+                        }
+                    }
+                }
+            }
+            Some(t)
         }
     }
 
@@ -701,6 +1006,23 @@ mod imp {
         false
     }
 
+    /// Som tray_click, men med løs navnematch (tray-tipset kan ha ekstra tekst).
+    pub fn tray_invoke(name: &str) -> bool {
+        use windows::Win32::UI::Accessibility::*;
+        let best = tray_buttons()
+            .into_iter()
+            .map(|(n, e)| (super::super::tray::name_match(&n, name), e))
+            .filter(|(sc, _)| *sc >= 50)
+            .max_by_key(|(sc, _)| *sc);
+        let Some((_, e)) = best else { return false };
+        unsafe {
+            match e.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId) {
+                Ok(p) => p.Invoke().is_ok(),
+                Err(_) => false,
+            }
+        }
+    }
+
     // ---------- Skjul oppgavelinja helt ----------
 
     pub fn taskbars() -> Vec<HWND> {
@@ -893,11 +1215,12 @@ mod imp {
             if pid == GetCurrentProcessId() || SHELL.contains(&class_name(fg).as_str()) {
                 return false;
             }
-            if IsZoomed(fg).as_bool() {
-                return false;
-            }
+            // Vanlige maksimerte vinduer (med tittellinje) skal ikke skjule dokken.
+            // Nettleser-fullskjerm (YouTube i Brave/Chrome) kan derimot stå som
+            // "maksimert" uten tittellinje, og noen spill beholder stilbitene,
+            // så det avgjørende er at vinduet dekker hele skjermen.
             let style = GetWindowLongPtrW(fg, GWL_STYLE) as u32;
-            if style & WS_CAPTION.0 == WS_CAPTION.0 {
+            if IsZoomed(fg).as_bool() && style & WS_CAPTION.0 == WS_CAPTION.0 {
                 return false;
             }
             let hm = MonitorFromWindow(fg, MONITOR_DEFAULTTOPRIMARY);

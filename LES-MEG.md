@@ -5,7 +5,7 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.12.3_x64-setup.exe` ligger ved siden av denne
+**Ferdig installer:** `PrivatDesktop_0.14.14_x64-setup.exe` ligger ved siden av denne
 filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
@@ -93,6 +93,130 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   Claude-vinduet og dokken til det som ligger under (f.eks. spillet). Panelene blir svakere så du ser det.
 - **Pause**: standard er nå bare når et spill/program er i **fullskjerm** (ikke når f.eks. Discord er maksimert),
   og bare på skjermen der programmet er.
+
+## Nytt i 0.14.14
+
+- Dokken skriver en linje i loggen for hvert klikk (for å finne ut hvorfor Steam/Discord
+  ikke minimeres). Ingen andre endringer.
+
+## Nytt i 0.14.13
+
+- **Minimer ved klikk virker nå også for Discord og Steam** (i dokken og boblen).
+  Discord-snarveien starter Update.exe, og Steam-vinduene tilhører steamwebhelper.exe,
+  så dokken kjente ikke igjen det aktive vinduet før.
+
+## Nytt i 0.14.12
+
+- **Klikk i dokken som på oppgavelinja:** er appen allerede fremst, minimeres den.
+  Klikk igjen for å hente den fram. Gjelder også åpne apper til høyre i dokken og boblen.
+
+## Nytt i 0.14.11
+
+- **Steam fra dokken igjen:** er Steam helt lukket, startes den som før (steam.exe).
+  Kjører den i bakgrunnen, vises hovedvinduet og hentes fram foran andre vinduer.
+
+## Nytt i 0.14.10
+
+- **Steam i dokken:** et åpent Steam-vindu hentes nå fram (vinduene til Steam hører til
+  steamwebhelper.exe, så dokken kjente dem ikke igjen før). Steam vises også som åpen.
+
+## Nytt i 0.14.9
+
+- **Dokken:** åpne programmer bytter ikke lenger plass når du klikker på dem.
+  Henting av vinduer virker oftere (Windows nektet av og til), og Steam åpnes alltid
+  (via steam://open/main i stedet for å starte steam.exe på nytt).
+
+## Nytt i 0.14.7
+
+- **Mindre arbeid i bakgrunnen:** dokken slutter å spørre etter åpne apper, volum og
+  språk mens den er skjult (f.eks. i spill), og oppdaterer med en gang den vises igjen.
+  Musikkpanelet tegner ikke tidslinja når det er skjult. Lydanalysen hoppes over mens
+  bakgrunnen står på pause, og fargesjekken hvert 4. sekund gjøres bare for video.
+
+## Nytt i 0.14.5
+
+- **Minne:** alle vinduene deler nå én renderer-prosess. Bilder og levende bakgrunner
+  holdes i skjermstørrelse, ikke i full filstørrelse (et 8K-bilde tok før 130 MB).
+  Skjulte paneler og bakgrunn på pause ber WebView2 om å frigjøre minne.
+- **Tips:** 4K-videoer bruker mest minne (videodekoding). En 1440p- eller 1080p-video ser
+  nesten lik ut som bakgrunn og bruker langt mindre.
+
+## Nytt i 0.14.1
+
+- **Mindre minne og færre prosesser:** alle vinduene deler nå én innebygd nettleser
+  i stedet for tre (Claude-panelet har fortsatt sin egen). Musikk-, system-, bakgrunns-
+  og Claude-panelet lukkes helt når de har vært skjult i 5 minutter. Lyddata til
+  bakgrunnen stopper mens bakgrunnen står på pause (f.eks. når du spiller).
+
+## Nytt i 0.13.11
+
+- **Apper som ikke startet fra boblen/dokken** (Discord, Brave, Medal): virker ikke den
+  lagrede stien, startes appen via Start-menyen/nyeste versjon i stedet, og stien repareres ved oppstart.
+
+## Nytt i 0.13.10
+
+- **Ikoner for Discord, Brave, Medal o.l.:** finner ikonet via det åpne vinduet,
+  nyeste versjonsmappe (Discord/Medal) eller Start-menyen når den lagrede stien ikke gir noe.
+
+## Nytt i 0.13.9
+
+- **Tale og Jarvis med bare Gemini-nøkkel:** har du ingen Groq-nøkkel, bruker
+  mikrofonknappen og Jarvis Gemini i stedet. Groq brukes fortsatt når den finnes (raskere).
+- **App-ikoner i boblen/dokken:** ikoner som er funnet én gang lagres, så de ikke
+  forsvinner etter omstart. Brave-apper festet fra åpne vinduer finner nå ikonet sitt.
+
+## Nytt i 0.13.8
+
+- **Claude-vinduet (og de andre panelene):** ligger det bak andre vinduer, henter
+  dokk-knappen/hurtigtasten det fram i stedet for å skjule det. Trykk igjen for å skjule.
+  "Alltid øverst" settes på nytt hver gang det vises.
+
+## Nytt i 0.13.7
+
+- **Flere skjermer / stor TV:** bakgrunnen ble koblet på igjen hvert 3. sekund når
+  du har mer enn én skjerm (det så ut som glitching). Fikset. Jarvis-bakgrunnen tegnes
+  maks 2560 piksler bredt på 4K, så den går jevnere.
+- **TV som går i dvale:** når en skjerm forsvinner, venter appen 20 sekunder før den
+  flytter noe. Da slutter løkka der TV-en våkner igjen fordi appen flytter seg.
+
+## Nytt i 0.13.6
+
+- **Fikset krasjet ved oppstart** (Jarvis-tilstanden ble brukt før den fantes).
+
+## Nytt i 0.13.5
+
+- **Sikker modus:** hvis appen ikke fikk lastet vinduene sine forrige gang, starter
+  den neste gang uten GPU (og uten boble, Jarvis og skjermsparer). Hvis det heller
+  ikke går, hoppes også bakgrunnen over. Start appen på nytt én–to ganger hvis den krasjer.
+- **Bakgrunnen kommer tilbake** av seg selv når du bytter Windows-bakgrunn
+  (f.eks. til ensfarget svart) eller Explorer starter på nytt.
+
+## Nytt i 0.13.4
+
+- Fikset krasj ved oppstart i 0.13.2/0.13.3 (boblen delte nettleser-mappe med bakgrunnen).
+- **Sikker modus:** krasjer appen ved oppstart, starter den neste gang uten boble, Jarvis-stemme, skjermsparer og
+  lydvisualisering, til neste versjon kommer. Da kan den alltid oppdatere seg selv.
+
+## Nytt i 0.13.3
+
+- Brave-apper (YouTube Music, Google Dokumenter …) viser sitt eget ikon i boblen og dokken, ikke Brave-ikonet.
+  Appen leter nå i alle Brave/Chrome/Edge-profiler, og bruker også ikonet nettleseren lagde til snarveien.
+
+## Nytt i 0.13.2
+
+- **Boblen:** fikset at app-ikonene kunne bli grå og ikke klikkbare (Windows trodde boblen var dekket til og
+  stoppet den). Snarveier som pekte til gamle stier (f.eks. etter ny Windows) finnes igjen automatisk, også i dokken.
+  Apper som ikke finnes lenger vises grå med stiplet kant: høyreklikk → *Fjern fra boblen*.
+
+## Nytt i 0.13.1: Låseskjerm i Jarvis-stil og alltid autostart
+
+- **Låseskjermen** viser bakgrunnen du har nå, med Jarvis-hjørner, linjer og reaktor-ringer i din Jarvis-farge
+  (Jarvis-scenen vises som den er). Den oppdateres når bakgrunnen eller fargen bytter.
+- **PIN-/innloggingsskjermen** bruker det samme bildet bak PIN-feltet (Windows gjør det uskarpt). Selve PIN-feltet,
+  klokka og knappene kan ikke endres av apper. Står låseskjermen på *Windows Spotlight*, tar appen over med bildet.
+- Av/på: ⚙ i dokken → *Låseskjerm i Jarvis-stil*.
+- **Start med Windows** slås nå alltid på når appen installeres eller oppdateres (også hvis den var slått av i
+  Oppgavebehandling → Oppstartsapper).
 
 ## Nytt i 0.12.3
 
@@ -390,6 +514,18 @@ Nøkkelen sendes aldri inn i chatvinduet, bare direkte fra appen til Groq/Gemini
 **Hvor finner jeg animerte bakgrunner?** Videoer i **MP4** eller **WebM** virker best. Gratis kilder er
 f.eks. **pexels.com/videos** og **pixabay.com/videos** (søk "loop" eller "background").
 Bruk filer i samme oppløsning som skjermen din (f.eks. 2560×1440) for best kvalitet uten å bruke ekstra grafikkort.
+
+## 8. Jarvis-skjermsparer
+
+Går du fra PC-en, starter skjermspareren etter 2 minutter (standard) og blar gjennom
+bildene, de levende bildene og videoene i bakgrunnsbiblioteket, med klokke og Jarvis-HUD
+i Jarvis-fargen. Rør musa, trykk en tast eller bruk håndkontrollen, så forsvinner den.
+
+* Innstillinger: dokkens ⚙ → **Skjermsparer** (på/av, «Starter etter», «Slå av skjermen etter», «Vis nå»).
+* Den starter ikke når et spill/program er i fullskjerm, når en video spilles (noe holder skjermen på), eller når PC-en er låst.
+* «Slå av skjermen etter» er Windows sin egen innstilling. Første gang løftes den til 20 min hvis den var kortere enn skjermsparer-tida.
+* Windows sin egen skjermsparer slås av mens denne er på (og på igjen hvis du slår denne av).
+* Starter den ikke? Se `privat-desktop.log` (linjer med «skjermsparer: venter: …» sier hvorfor).
 
 ## Hvis noe ikke virker
 

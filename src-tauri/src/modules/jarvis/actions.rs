@@ -30,18 +30,18 @@ pub fn run(app: &AppHandle, cmd: &str) -> Result<String, String> {
     let or = |d: String| if reply.is_empty() { d } else { reply.clone() };
     match action.as_str() {
         "launch" => {
-            let (name, how) = find_app(app, &target).ok_or_else(|| format!("Fant ikke «{target}» på PC-en"))?;
+            let (name, how) = find_app(app, &target).ok_or_else(|| format!("Couldn't find “{target}” on the PC"))?;
             start(&how)?;
             Ok(format!("Starter {name}"))
         }
         "youtube_channel" => {
             let url = youtube_channel(&target);
             open_url(&url)?;
-            Ok(or(format!("Åpner {target} på YouTube")))
+            Ok(or(format!("Opening {target} on YouTube")))
         }
         "youtube_search" => {
             open_url(&format!("https://www.youtube.com/results?search_query={}", enc(&target)))?;
-            Ok(or(format!("Søker etter «{target}» på YouTube")))
+            Ok(or(format!("Searching for “{target}” on YouTube")))
         }
         "open_url" => {
             let url = if target.starts_with("https://") || target.starts_with("http://") {
@@ -50,11 +50,11 @@ pub fn run(app: &AppHandle, cmd: &str) -> Result<String, String> {
                 format!("https://{}", target.trim_start_matches('/'))
             };
             open_url(&url)?;
-            Ok(or(format!("Åpner {url}")))
+            Ok(or(format!("Opening {url}")))
         }
         "web_search" => {
             open_url(&format!("https://www.google.com/search?q={}", enc(&target)))?;
-            Ok(or(format!("Søker etter «{target}»")))
+            Ok(or(format!("Searching for “{target}”")))
         }
         "media" => {
             media_key(&target);
@@ -67,9 +67,9 @@ pub fn run(app: &AppHandle, cmd: &str) -> Result<String, String> {
             // Gi chatten tid til å laste hvis den nettopp ble åpnet.
             std::thread::sleep(std::time::Duration::from_millis(if existed { 300 } else { 2500 }));
             let _ = app.emit_to("chat", "chat-ask", q);
-            Ok(or("Spør AI-chatten".into()))
+            Ok(or("Asking the AI chat".into()))
         }
-        _ => Err(format!("Skjønte ikke «{cmd}»")),
+        _ => Err(format!("Didn't understand “{cmd}”")),
     }
 }
 
@@ -316,7 +316,7 @@ pub(crate) fn steam_path() -> Option<String> {
 }
 
 /// Snarveier i Start-menyen (for alle brukere og for deg): (navn, sti).
-fn start_menu() -> Vec<(String, String)> {
+pub(crate) fn start_menu() -> Vec<(String, String)> {
     let mut roots = Vec::new();
     if let Ok(p) = std::env::var("ProgramData") {
         roots.push(format!("{p}\\Microsoft\\Windows\\Start Menu\\Programs"));

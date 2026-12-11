@@ -27,6 +27,17 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, Windo
 /// Hendelse som sendes til alle vinduer når noe endres (bakgrunn, pause, innstillinger).
 pub const EVT_CHANGED: &str = "wallpaper-changed";
 /// Hendelse når biblioteket har fått nye/fjernede filer.
+/// Står alle bakgrunnene stille (spill i fullskjerm, pause …)? Da trengs ikke lyddata.
+pub fn all_paused(app: &AppHandle) -> bool {
+    match app.try_state::<WallpaperState>() {
+        Some(st) => {
+            let rt = st.rt.lock().unwrap();
+            rt.attached.is_empty() || rt.manual_pause || (!rt.paused.is_empty() && rt.paused.iter().all(|p| p.is_some()))
+        }
+        None => true,
+    }
+}
+
 pub const EVT_LIBRARY: &str = "wallpaper-library-changed";
 
 #[derive(Default)]
@@ -96,6 +107,8 @@ pub struct ViewState {
     paused: Option<String>,
     frame: bool,
     frame_size: u8,
+    /// Fokusmodus: ikke lag låseskjermbilde eller meld farge fra dette bildet.
+    focus: bool,
 }
 
 // ---------- Hjelpere ----------
@@ -157,7 +170,7 @@ fn ensure_scanned(app: &AppHandle) {
     }
 }
 
-fn items(app: &AppHandle) -> Vec<Item> {
+pub(crate) fn items(app: &AppHandle) -> Vec<Item> {
     ensure_scanned(app);
     app.state::<WallpaperState>().lib.lock().unwrap().items.clone()
 }
@@ -202,6 +215,20 @@ fn slot_for(c: &WallpaperSettings, i: usize) -> usize {
 
 /// Hva som skal vises på skjerm `i`.
 fn showing(app: &AppHandle, c: &WallpaperSettings, i: usize) -> Option<Item> {
+    // Fokusmodus (spill i fokus): samme stillbilde på alle skjermer.
+    if crate::modules::focus::active() {
+        if let Some(p) = crate::modules::focus::image_path(app) {
+            return Some(Item {
+                path: p.to_string_lossy().into_owned(),
+                name: "Fokusmodus".into(),
+                category: String::new(),
+                kind: "image".into(),
+                size: 0,
+                mtime: 0,
+                thumb_key: "fokusmodus".into(),
+            });
+        }
+    }
     let slot = slot_for(c, i);
     let wanted = c.current.get(slot).or_else(|| c.current.first()).cloned();
     if let Some(p) = wanted {
@@ -222,7 +249,7 @@ fn notify(app: &AppHandle) {
 /// Lager/fjerner bakgrunnsvinduer så det stemmer med innstillingene og skjermene.
 fn ensure_windows(app: &AppHandle) {
     let c = cfg(app);
-    let mons = desktop::monitors();
+    let mons = desktop::stable_monitors();
     let wanted = wanted_monitors(&c, &mons);
     let st = app.state::<WallpaperState>();
     {
@@ -265,6 +292,7 @@ fn ensure_windows(app: &AppHandle) {
                 let ok = attached.map(|(hw, p)| desktop::is_attached(hw, p)).unwrap_or(false);
                 if !ok {
                     // F.eks. etter at Utforsker (explorer.exe) har startet på nytt.
+                    crate::logfile::write(&format!("bakgrunn: kobler skjerm {i} på igjen"));
                     attach_on_main(app, i, &w, mons[i].clone());
                 }
             }
@@ -275,13 +303,8 @@ fn ensure_windows(app: &AppHandle) {
 fn create_window(app: &AppHandle, i: usize, m: &Monitor) -> tauri::Result<()> {
     // Eget WebView2-oppsett for bakgrunnen, så vi kan slå av at Edge/WebView2
     // stopper videoen fordi den tror vinduet er skjult bak noe.
-    let data_dir = app
-        .path()
-        .app_local_data_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
-        .join("wallpaper-webview");
     let win = WebviewWindowBuilder::new(app, label(i), WebviewUrl::App("wallpaper/wallpaper.html".into()))
-        .title("Privat Desktop – bakgrunn")
+        .title("Privat Desktop – wallpaper")
         .decorations(false)
         .resizable(false)
         .skip_taskbar(true)
@@ -291,11 +314,8 @@ fn create_window(app: &AppHandle, i: usize, m: &Monitor) -> tauri::Result<()> {
         .inner_size(m.width as f64, m.height as f64)
         .background_color(tauri::window::Color(0, 0, 0, 255))
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
-        .data_directory(data_dir)
-        .additional_browser_args(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
-             --autoplay-policy=no-user-gesture-required",
-        )
+        .data_directory(crate::shared_webview::dir(app))
+        .additional_browser_args(crate::shared_webview::ARGS)
         .build()?;
 
     let w = win.clone();
@@ -462,7 +482,7 @@ pub fn start(app: &AppHandle) {
             }
             // Sjekk skjermer og at vinduene henger bak ikonene (hvert 3. sekund).
             if tick.is_multiple_of(3) {
-                let mons = desktop::monitors();
+                let mons = desktop::stable_monitors();
                 let changed = h.state::<WallpaperState>().rt.lock().unwrap().monitors != mons;
                 ensure_windows(&h);
                 if changed {
@@ -506,9 +526,9 @@ fn update_pause(app: &AppHandle, c: &WallpaperSettings) {
         return;
     }
     let mut reasons: Vec<Option<String>> = if manual {
-        vec![Some("Pauset av deg".into()); mons.len()]
+        vec![Some("Paused by you".into()); mons.len()]
     } else if c.pause_on_battery && desktop::on_battery() {
-        vec![Some("PC-en går på batteri / strømsparing".into()); mons.len()]
+        vec![Some("The PC is on battery / power saving".into()); mons.len()]
     } else {
         desktop::busy_monitors(&c.pause_when, &mons)
     };
@@ -520,11 +540,17 @@ fn update_pause(app: &AppHandle, c: &WallpaperSettings) {
     let changed = {
         let mut rt = st.rt.lock().unwrap();
         let changed = rt.paused != reasons;
-        rt.paused = reasons;
+        rt.paused = reasons.clone();
         changed
     };
     if changed {
         notify(app);
+        // Pauset (f.eks. spill i fullskjerm): be WebView2 frigjøre det den kan.
+        for (i, r) in reasons.iter().enumerate() {
+            if let Some(w) = app.get_webview_window(&label(i)) {
+                crate::shared_webview::set_low_memory(&w, r.is_some());
+            }
+        }
     }
 }
 
@@ -586,6 +612,7 @@ pub fn wallpaper_view(app: AppHandle, window: tauri::WebviewWindow) -> ViewState
         .and_then(|n| n.parse().ok())
         .unwrap_or(0);
     let c = cfg(&app);
+    let focus = crate::modules::focus::active();
     let paused = app
         .state::<WallpaperState>()
         .rt
@@ -604,8 +631,9 @@ pub fn wallpaper_view(app: AppHandle, window: tauri::WebviewWindow) -> ViewState
         speed: c.speed,
         transition: c.transition,
         paused,
-        frame: c.frame,
+        frame: c.frame && !focus,
         frame_size: c.frame_size.min(40),
+        focus,
     }
 }
 
@@ -637,6 +665,7 @@ pub async fn wallpaper_save_config(app: AppHandle, mut config: WallpaperSettings
 /// Velg bakgrunn. `monitor` = None betyr alle skjermer.
 #[tauri::command]
 pub async fn wallpaper_set(app: AppHandle, path: String, monitor: Option<usize>) {
+    crate::modules::focus::user_override(&app);
     let c = cfg(&app);
     match monitor {
         Some(m) if c.monitor_mode == "each" => set_current(&app, m, path),
@@ -653,6 +682,7 @@ pub async fn wallpaper_set(app: AppHandle, path: String, monitor: Option<usize>)
 
 #[tauri::command]
 pub async fn wallpaper_next(app: AppHandle) {
+    crate::modules::focus::user_override(&app);
     next(&app);
 }
 
@@ -706,7 +736,7 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) {
 #[tauri::command]
 pub fn wallpaper_save_thumb(app: AppHandle, key: String, data: String) -> Result<String, String> {
     if key.is_empty() || !key.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err("ugyldig nøkkel".into());
+        return Err("invalid key".into());
     }
     let b64 = data.split_once(',').map(|(_, b)| b).unwrap_or(&data);
     let bytes = base64::engine::general_purpose::STANDARD
@@ -725,7 +755,7 @@ pub async fn wallpaper_pick_folder(app: AppHandle) -> Option<String> {
     use tauri_plugin_dialog::DialogExt;
     app.dialog()
         .file()
-        .set_title("Velg en mappe med bakgrunner")
+        .set_title("Choose a folder with wallpapers")
         .blocking_pick_folder()
         .and_then(|p| p.into_path().ok())
         .map(|p| p.to_string_lossy().to_string())
@@ -735,7 +765,7 @@ pub async fn wallpaper_pick_folder(app: AppHandle) -> Option<String> {
 #[tauri::command]
 pub fn wallpaper_open_folder(path: String) -> Result<(), String> {
     if !Path::new(&path).is_dir() {
-        return Err("Mappa finnes ikke".into());
+        return Err("The folder doesn't exist".into());
     }
     #[cfg(windows)]
     {
@@ -751,7 +781,7 @@ pub fn wallpaper_open_folder(path: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn wallpaper_create_folder(app: AppHandle, path: String) -> Result<(), String> {
     let root = PathBuf::from(&path);
-    std::fs::create_dir_all(&root).map_err(|e| format!("Kunne ikke lage {path}: {e}"))?;
+    std::fs::create_dir_all(&root).map_err(|e| format!("Couldn't create {path}: {e}"))?;
     for cat in ["Natur", "Anime", "Spill", "Rolig"] {
         let _ = std::fs::create_dir_all(root.join(cat));
     }

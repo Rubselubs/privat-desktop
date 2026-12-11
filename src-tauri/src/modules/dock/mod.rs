@@ -14,7 +14,7 @@
 //! første gang) henger hele appen på Windows. Det var feilen i 0.4.0.
 
 mod tray;
-mod win;
+pub(crate) mod win;
 
 use crate::panels;
 use crate::settings::{DockApp, SettingsState};
@@ -33,6 +33,8 @@ const HEIGHT: f64 = 104.0;
 const MARGIN: f64 = 6.0;
 /// Hvor mye plass nederst som holdes av til dokken når den erstatter oppgavelinja.
 const RESERVE: f64 = 76.0;
+/// Ekstra høyde over dokken mens den loddrette volum-glidebryteren vises.
+const TALL_EXTRA: f64 = 110.0;
 /// Sendes når dokkens innstillinger/apper endres.
 pub const EVT_DOCK: &str = "dock-changed";
 
@@ -49,6 +51,8 @@ pub struct DockState {
     hidden_for_fullscreen: AtomicBool,
     /// Dokken holder av plass nederst (som oppgavelinja).
     appbar: AtomicBool,
+    /// Høyere vindu mens volum-glidebryteren er åpen (vokser oppover).
+    tall: AtomicBool,
 }
 
 fn dock_hwnd(app: &AppHandle) -> isize {
@@ -224,6 +228,8 @@ fn import_desktop(app: &AppHandle) -> usize {
 // ---------- Vinduet ----------
 
 pub fn start(app: &AppHandle) {
+    // Hovedtråden: følg med på hvilket vindu som er aktivt (klikk = minimer når fremst).
+    win::watch_foreground();
     let mut s = app.state::<SettingsState>().get().dock;
     // 0.7: dokken erstatter oppgavelinja: bruk appene som er festet der, og skjul linja.
     if s.source_version < 2 {
@@ -297,7 +303,9 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         *g
     };
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("dock/dock.html".into()))
-        .title("Privat Desktop – apper")
+        .title("Privat Desktop – apps")
+        .data_directory(crate::shared_webview::dir(app))
+        .additional_browser_args(crate::shared_webview::ARGS)
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -308,7 +316,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         .always_on_top(true)
         .focused(false)
         .visible(false)
-        .inner_size(w0, HEIGHT)
+        .inner_size(w0, HEIGHT + TALL_EXTRA)
         .build()?;
     place(app, &win)?;
     win.show()?;
@@ -327,13 +335,19 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
 /// Midt nederst på hovedskjermen, rett over oppgavelinja (eller helt nederst
 /// når oppgavelinja er skjult).
 fn place(app: &AppHandle, win: &tauri::WebviewWindow) -> tauri::Result<()> {
+    if crate::modules::wallpaper::desktop::monitors_settling() {
+        return Ok(()); // vent til skjermene har roet seg
+    }
     let Some(m) = app.primary_monitor()?.or(win.current_monitor()?) else { return Ok(()) };
     let scale = m.scale_factor();
     let wa = m.work_area();
     let mon = m.size();
     let want = *app.state::<DockState>().width.lock().unwrap();
     let w = ((want * scale).round() as u32).min(wa.size.width.saturating_sub(40)).max(200);
-    let h = (HEIGHT * scale).round() as u32;
+    // Vinduet er alltid høyt nok til volum-glidebryteren; plassen over dokken klippes
+    // bort (klikk går gjennom) til glidebryteren åpnes. Å endre størrelsen på vinduet
+    // ga et blink der dokken hoppet et øyeblikk.
+    let h = ((HEIGHT + TALL_EXTRA) * scale).round() as u32;
     let margin = (MARGIN * scale).round() as i32;
     // Holder dokken av plass selv (oppgavelinja skjult): helt nederst på skjermen.
     // Ellers rett over oppgavelinja.
@@ -351,7 +365,15 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow) -> tauri::Result<()> {
     if win.inner_size().ok() != Some(size) {
         win.set_size(size)?;
     }
+    apply_clip(app, w, h, scale);
     Ok(())
+}
+
+/// Klipper bort den usynlige plassen over dokken, unntatt mens volumet er åpent.
+fn apply_clip(app: &AppHandle, w: u32, h: u32, scale: f64) {
+    let tall = app.state::<DockState>().tall.load(Ordering::Relaxed);
+    let top = if tall { 0 } else { (TALL_EXTRA * scale).round() as i32 };
+    win::set_clip(dock_hwnd(app), w as i32, h as i32, top);
 }
 
 pub fn set_enabled(app: &AppHandle, on: bool) {
@@ -439,6 +461,7 @@ pub fn panel_changed(app: &AppHandle) {
 
 #[tauri::command]
 pub async fn dock_get(app: AppHandle) -> DockView {
+    crate::startup_ok();
     let s = app.state::<SettingsState>().get().dock;
     DockView {
         apps: s.apps,
@@ -506,9 +529,100 @@ fn pwa_of(path: &str) -> Option<(String, String, Option<String>)> {
     Some((target, id, arg("--profile-directory=")))
 }
 
+/// Bredde i en PNG (fra headeren).
+fn png_width(b: &[u8]) -> u32 {
+    if b.len() > 24 && b.starts_with(&[0x89, b'P', b'N', b'G']) {
+        u32::from_be_bytes([b[16], b[17], b[18], b[19]])
+    } else {
+        0
+    }
+}
+
+/// Største PNG i en mappe (og undermapper), maks 512 px.
+fn best_png(dir: &Path, depth: u32, best: &mut Option<(u32, Vec<u8>)>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            if depth < 3 && !p.file_name().map(|n| n.to_string_lossy().contains("Monochrome")).unwrap_or(false) {
+                best_png(&p, depth + 1, best);
+            }
+        } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("png")) {
+            if let Ok(b) = std::fs::read(&p) {
+                let w = png_width(&b);
+                if w > 0 && w <= 512 && best.as_ref().map_or(true, |(bw, _)| w > *bw) {
+                    *best = Some((w, b));
+                }
+            }
+        }
+    }
+}
+
+/// Største bilde i en .ico som er lagret som PNG (moderne ikoner er det).
+fn ico_png(b: &[u8]) -> Option<Vec<u8>> {
+    if b.len() < 6 || b[0..4] != [0, 0, 1, 0] {
+        return None;
+    }
+    let n = u16::from_le_bytes([b[4], b[5]]) as usize;
+    let mut best: Option<(u32, Vec<u8>)> = None;
+    for i in 0..n {
+        let d = 6 + i * 16;
+        if d + 16 > b.len() {
+            break;
+        }
+        let size = u32::from_le_bytes([b[d + 8], b[d + 9], b[d + 10], b[d + 11]]) as usize;
+        let off = u32::from_le_bytes([b[d + 12], b[d + 13], b[d + 14], b[d + 15]]) as usize;
+        let Some(img) = b.get(off..off + size) else { continue };
+        let w = png_width(img);
+        if w > 0 && best.as_ref().map_or(true, |(bw, _)| w > *bw) {
+            best = Some((w, img.to_vec()));
+        }
+    }
+    best.map(|(_, v)| v)
+}
+
+/// Ikoner vi har funnet før lagres på disk, så de overlever omstart/oppdatering
+/// selv om nettleseren en gang ikke gir dem fra seg.
+fn icon_cache_file(path: &str) -> PathBuf {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    path.to_lowercase().hash(&mut h);
+    crate::logfile::dir().join("ikon-cache").join(format!("{:016x}.png", h.finish()))
+}
+
 pub(crate) fn pwa_icon_png(path: &str) -> Option<Vec<u8>> {
+    let cache = icon_cache_file(path);
+    let r = pwa_icon_inner(path);
+    if let Some(b) = &r {
+        if std::fs::read(&cache).ok().as_deref() != Some(b.as_slice()) {
+            let _ = std::fs::create_dir_all(cache.parent().unwrap());
+            let _ = std::fs::write(&cache, b);
+        }
+        return r;
+    }
+    if let Ok(b) = std::fs::read(&cache) {
+        if png_width(&b) > 0 {
+            return Some(b);
+        }
+    }
+    if r.is_none() && (path.contains("_crx_") || path.to_lowercase().ends_with(".lnk")) {
+        if let Some((t, id, _)) = pwa_of(path) {
+            crate::logfile::write(&format!("ikon: fant ikke app-ikon for {path} ({t}, {id})"));
+        }
+    }
+    r
+}
+
+fn pwa_icon_inner(path: &str) -> Option<Vec<u8>> {
     let (browser, id, profile) = pwa_of(path)?;
-    for ud in user_data_dirs(&browser) {
+    // Først nettleseren snarveien peker på, så alle de andre (hvis gjenkjenningen bommer).
+    let mut dirs = user_data_dirs(&browser);
+    for d in user_data_dirs("") {
+        if !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    for ud in dirs {
         let mut profiles: Vec<PathBuf> = Vec::new();
         if let Some(p) = &profile {
             profiles.push(ud.join(p));
@@ -516,28 +630,50 @@ pub(crate) fn pwa_icon_png(path: &str) -> Option<Vec<u8>> {
         if let Ok(rd) = std::fs::read_dir(&ud) {
             profiles.extend(rd.flatten().map(|e| e.path()).filter(|p| p.join("Web Applications").is_dir()));
         }
-        for prof in profiles {
-            let base = prof.join("Web Applications").join("Manifest Resources").join(&id);
-            for sub in ["Icons", "Icons Maskable", "Icons Monochrome"] {
-                let Ok(rd) = std::fs::read_dir(base.join(sub)) else { continue };
-                // Største PNG (filnavnet er størrelsen, f.eks. 256.png).
-                let best = rd
-                    .flatten()
-                    .filter_map(|e| {
-                        let p = e.path();
-                        let n: u32 = p.file_stem()?.to_str()?.parse().ok()?;
-                        (p.extension()?.eq_ignore_ascii_case("png") && n <= 512).then_some((n, p))
-                    })
-                    .max_by_key(|(n, _)| *n);
-                if let Some((_, p)) = best {
-                    if let Ok(b) = std::fs::read(p) {
-                        return Some(b);
+        for prof in &profiles {
+            let wa = prof.join("Web Applications");
+            // 1) Ikonene fra nettsidens manifest (PNG opptil 512 px).
+            let mut best = None;
+            for d in id_dirs(&wa.join("Manifest Resources"), &id, "") {
+                best_png(&d, 0, &mut best);
+            }
+            if let Some((_, b)) = best {
+                return Some(b);
+            }
+        }
+        for prof in &profiles {
+            // 2) Ikonet nettleseren lagde til snarveien (.ico i _crx_<id>).
+            for d in id_dirs(&prof.join("Web Applications"), &id, "_crx_") {
+            let Ok(rd) = std::fs::read_dir(d) else { continue };
+            for e in rd.flatten() {
+                if e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("ico")) {
+                    if let Some(png) = std::fs::read(e.path()).ok().and_then(|b| ico_png(&b)) {
+                        return Some(png);
                     }
                 }
+            }
             }
         }
     }
     None
+}
+
+/// Mapper for app-id-en. Windows-ID-en (AUMID) kan ha en forkortet id
+/// (f.eks. 26 av 32 tegn), så godta mapper som starter med den.
+fn id_dirs(parent: &Path, id: &str, prefix: &str) -> Vec<PathBuf> {
+    let exact = parent.join(format!("{prefix}{id}"));
+    if exact.is_dir() {
+        return vec![exact];
+    }
+    let want = format!("{prefix}{id}").to_lowercase();
+    std::fs::read_dir(parent)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with(&want)))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Appens originale ikon som PNG (data-URL), bare for nettleser-apper. Ellers null.
@@ -556,7 +692,7 @@ pub fn launch_path(path: &str) -> Result<(), String> {
 /// Henter frem et bestemt åpent vindu (fra listen over andre åpne programmer).
 #[tauri::command]
 pub async fn dock_focus(hwnd: isize) -> bool {
-    tauri::async_runtime::spawn_blocking(move || win::focus(hwnd)).await.unwrap_or(false)
+    tauri::async_runtime::spawn_blocking(move || win::focus_or_minimize(hwnd)).await.unwrap_or(false)
 }
 
 /// Fester et åpent program i dokken (også Store-apper og nettleser-apper).
@@ -611,11 +747,12 @@ pub async fn dock_tray_items() -> Vec<tray::TrayItem> {
 
 /// Venstreklikk (åpne) eller høyreklikk (appens egen meny) på det ekte tray-ikonet.
 #[tauri::command]
-pub async fn dock_tray_activate(app: AppHandle, name: String, promoted: bool, right: bool) -> bool {
+pub async fn dock_tray_activate(app: AppHandle, name: String, exe: Option<String>, promoted: bool, right: bool) -> bool {
+    let exe = exe.unwrap_or_default();
     if let Some(w) = app.get_webview_window(TRAY) {
         let _ = w.hide();
     }
-    let ok = tauri::async_runtime::spawn_blocking(move || tray::activate(&name, promoted, right))
+    let ok = tauri::async_runtime::spawn_blocking(move || tray::activate(&name, &exe, promoted, right))
         .await
         .unwrap_or(false);
     if !ok {
@@ -628,7 +765,43 @@ pub async fn dock_tray_activate(app: AppHandle, name: String, promoted: bool, ri
 /// Åpner tray-boksen over ^-knappen. `x`/`y` = midten/toppen av knappen i dokken (logiske piksler).
 #[tauri::command]
 pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window(TRAY) {
+    open_flyout(&app, TRAY, "dock/tray.html", "System tray", "tray-open", x, y)
+}
+
+/// Boksen vet hvor stor den blir; plasser den over ^-knappen og vis den.
+#[tauri::command]
+pub async fn tray_flyout_place(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
+    place_flyout(&app, TRAY, w, h)
+}
+
+const BOOST: &str = "boostflyout";
+
+/// Lydboost-panelet over volumknappen (Equalizer APO).
+#[tauri::command]
+pub async fn dock_boost_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
+    open_flyout(&app, BOOST, "dock/boost.html", "Sound boost", "boost-open", x, y)
+}
+
+/// Lydmikseren i lydboost-panelet: åpne programmer med eget volum.
+#[tauri::command]
+pub async fn dock_mixer_get() -> Vec<crate::modules::music::volume::MixApp> {
+    tauri::async_runtime::spawn_blocking(crate::modules::music::volume::mixer).await.unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn dock_mixer_set(exe: String, volume: Option<u8>, mute: Option<bool>) {
+    let _ = tauri::async_runtime::spawn_blocking(move || crate::modules::music::volume::mixer_set(&exe, volume, mute)).await;
+}
+
+#[tauri::command]
+pub async fn boost_flyout_place(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
+    place_flyout(&app, BOOST, w, h)
+}
+
+static FLY_ANCHOR: Mutex<Option<(String, i32, i32)>> = Mutex::new(None);
+
+fn open_flyout(app: &AppHandle, label: &str, url: &str, title: &str, ev: &str, x: f64, y: f64) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(label) {
         if w.is_visible().unwrap_or(false) {
             let _ = w.hide();
             return Ok(());
@@ -637,14 +810,18 @@ pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), Stri
     let dock = app.get_webview_window(LABEL).ok_or("ingen dokk")?;
     let pos = dock.outer_position().map_err(|e| e.to_string())?;
     let scale = dock.scale_factor().unwrap_or(1.0);
-    *TRAY_ANCHOR.lock().unwrap() = (pos.x + (x * scale) as i32, pos.y + ((y - 14.0) * scale) as i32);
-    match app.get_webview_window(TRAY) {
+    let anchor = (pos.x + (x * scale) as i32, pos.y + ((y - 14.0) * scale) as i32);
+    *TRAY_ANCHOR.lock().unwrap() = anchor;
+    *FLY_ANCHOR.lock().unwrap() = Some((label.to_string(), anchor.0, anchor.1));
+    match app.get_webview_window(label) {
         Some(w) => {
-            let _ = w.emit("tray-open", ());
+            let _ = w.emit(ev, ());
         }
         None => {
-            let w = WebviewWindowBuilder::new(&app, TRAY, WebviewUrl::App("dock/tray.html".into()))
-                .title("Systemstatusfelt")
+            let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
+                .title(title)
+                .data_directory(crate::shared_webview::dir(app))
+                .additional_browser_args(crate::shared_webview::ARGS)
                 .decorations(false)
                 .transparent(true)
                 .shadow(false)
@@ -671,12 +848,13 @@ pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), Stri
     Ok(())
 }
 
-/// Boksen vet hvor stor den blir; plasser den over ^-knappen og vis den.
-#[tauri::command]
-pub async fn tray_flyout_place(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
-    let win = app.get_webview_window(TRAY).ok_or("ingen boks")?;
+fn place_flyout(app: &AppHandle, label: &str, w: f64, h: f64) -> Result<(), String> {
+    let win = app.get_webview_window(label).ok_or("ingen boks")?;
     let scale = win.scale_factor().unwrap_or(1.0);
-    let (ax, top) = *TRAY_ANCHOR.lock().unwrap();
+    let (ax, top) = match FLY_ANCHOR.lock().unwrap().clone() {
+        Some((l, x, y)) if l == label => (x, y),
+        _ => *TRAY_ANCHOR.lock().unwrap(),
+    };
     let (pw, ph) = ((w * scale) as i32, (h * scale) as i32);
     let mut x = ax - pw / 2;
     if let Some(m) = win.current_monitor().ok().flatten().or(app.primary_monitor().ok().flatten()) {
@@ -707,7 +885,15 @@ pub async fn dock_icon(app: AppHandle, path: String) -> Option<Icon> {
         return i.clone();
     }
     let p = path.clone();
-    let icon = tauri::async_runtime::spawn_blocking(move || win::icon_rgba(&p))
+    let icon = tauri::async_runtime::spawn_blocking(move || {
+        win::icon_rgba(&p).or_else(|| {
+            let r = win::icon_source(&p).iter().find_map(|alt| win::icon_rgba(alt));
+            if r.is_none() {
+                crate::logfile::write(&format!("ikon: fant ikke ikon for {p}"));
+            }
+            r
+        })
+    })
         .await
         .ok()
         .flatten()
@@ -715,7 +901,10 @@ pub async fn dock_icon(app: AppHandle, path: String) -> Option<Icon> {
             use base64::Engine;
             Icon { w, h, rgba: base64::engine::general_purpose::STANDARD.encode(px) }
         });
-    app.state::<DockState>().icons.lock().unwrap().insert(path, icon.clone());
+    // Husk bare treff, så et ikon som ikke fantes ved oppstart kan dukke opp senere.
+    if icon.is_some() {
+        app.state::<DockState>().icons.lock().unwrap().insert(path, icon.clone());
+    }
     icon
 }
 
@@ -729,8 +918,8 @@ pub async fn dock_add_apps(app: AppHandle, paths: Option<Vec<String>>) -> usize 
             let mut d = app
                 .dialog()
                 .file()
-                .set_title("Velg apper til dokken (snarveier eller programmer)")
-                .add_filter("Apper og snarveier", &["lnk", "exe", "url", "appref-ms"]);
+                .set_title("Choose apps for the dock (shortcuts or programs)")
+                .add_filter("Apps and shortcuts", &["lnk", "exe", "url", "appref-ms"]);
             if let Ok(ad) = std::env::var("APPDATA") {
                 let sm = PathBuf::from(ad).join("Microsoft\\Windows\\Start Menu\\Programs");
                 if sm.is_dir() {
@@ -780,6 +969,17 @@ pub async fn dock_set_hide_taskbar(app: AppHandle, hide: bool) {
     app.state::<SettingsState>().update(|s| s.dock.hide_taskbar = hide);
     apply_taskbar(&app);
     notify(&app);
+}
+
+/// dock.js: volum-glidebryteren åpnes/lukkes (vinduet vokser oppover).
+#[tauri::command]
+pub async fn dock_set_tall(app: AppHandle, tall: bool) {
+    app.state::<DockState>().tall.store(tall, Ordering::Relaxed);
+    if let Some(w) = app.get_webview_window(LABEL) {
+        if let (Ok(sz), Ok(scale)) = (w.inner_size(), w.scale_factor()) {
+            apply_clip(&app, sz.width, sz.height, scale);
+        }
+    }
 }
 
 /// dock.js melder hvor bred dokken må være (logiske piksler).

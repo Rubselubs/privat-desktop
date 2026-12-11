@@ -2,12 +2,14 @@
 // Tegnes med WebGL (lett for skjermkortet), går i en jevn løkke uten hopp.
 //
 // Scene-format (lagres som <bilde>.live.json ved siden av bildet):
-//   { v: 1, strength: 0..2, camera: bool, particles: "none"|"dust"|"snow"|"embers"|"rain",
-//     masks: { water, fall, drift, sway, glow }   // PNG data-URL-er (gjennomsiktig = står stille)
+//   { v: 1, strength: 0..2, camera: bool,
+//     particles: "none"|"dust"|"snow"|"embers"|"rain"|"petals", eller flere med + (f.eks. "petals+rain"),
+//     petals: bool (legger til blader), density: 0.05..2 (antall partikler, standard 1),
+//     masks: { water, fall, drift, sway, glow, energy }  (energy = lysstriper som flyter og gnistrer)   // PNG data-URL-er (gjennomsiktig = står stille)
 //   }
 
 (function () {
-  const EFFECTS = ["water", "fall", "drift", "sway", "glow"];
+  const EFFECTS = ["water", "fall", "drift", "sway", "glow", "energy"];
 
   const VS = `
 attribute vec2 p;
@@ -17,7 +19,7 @@ void main() { vUv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p
   const FS = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D uImg, uWater, uFall, uDrift, uSway, uGlow;
+uniform sampler2D uImg, uWater, uFall, uDrift, uSway, uGlow, uEnergy;
 uniform float uT, uStr, uCam;
 uniform vec2 uScale;     // tilpasning (cover/contain)
 uniform float uOutside;  // 1 = utenfor bildet (contain) blir svart
@@ -57,6 +59,7 @@ void main() {
   float md = texture2D(uDrift, uv).a;
   float ms = texture2D(uSway, uv).a;
   float mg = texture2D(uGlow, uv).a;
+  float me = texture2D(uEnergy, uv).a;
 
   vec2 off = vec2(0.0);
   // Vann: små bølger og krusninger.
@@ -66,6 +69,9 @@ void main() {
   // Vind: gress, trær, hår og tøy svaier.
   float gust = 0.65 + 0.35 * sin(uT * 0.37 + uv.x * 2.0);
   off += ms * s * gust * vec2(0.0045 * sin(uT * 1.4 + uv.x * 4.0 + uv.y * 3.0), 0.0016 * sin(uT * 1.1 + uv.x * 5.0));
+
+  // Energi: striper som skjelver litt.
+  off += me * s * 0.0011 * vec2(sin(uv.y * 70.0 + uT * 4.3), cos(uv.x * 63.0 + uT * 3.7));
 
   vec2 duv = clamp(uv + off, 0.0, 1.0);
   vec3 col = texture2D(uImg, duv).rgb;
@@ -81,6 +87,15 @@ void main() {
   col *= 1.0 + mg * s * pulse;
   col += mg * s * pulse * 0.08;
 
+  // Energi: lyse bølger som kryper langs stripene + gnister.
+  if (me > 0.003) {
+    float f1 = noise(uv * vec2(38.0, 52.0) + vec2(-uT * 1.6, uT * 0.5));
+    float f2 = noise(uv * 120.0 + vec2(uT * 2.4, -uT * 1.9));
+    float e = pow(f1, 3.0) * 1.6 + pow(f2, 4.0) * 0.9 + 0.12 * sin(uT * 2.6 + uv.x * 9.0);
+    vec3 tint = vec3(0.55, 0.8, 1.0);
+    col += me * s * e * tint * 0.55;
+  }
+
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -90,9 +105,28 @@ void main() {
       img.crossOrigin = "anonymous";
       img.decoding = "async";
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("Fant ikke bildet"));
+      img.onerror = () => reject(new Error("Image not found"));
       img.src = url;
     });
+  }
+
+  // Bilder større enn skjermen skaleres ned før de lastes opp til GPU-en,
+  // så verken det dekodede bildet eller teksturen blir større enn nødvendig.
+  function shrink(img) {
+    const dpr = window.devicePixelRatio || 1;
+    const mw = Math.min(3840, Math.round((screen.width || 1920) * dpr));
+    const mh = Math.min(2160, Math.round((screen.height || 1080) * dpr));
+    const k = Math.min(1, Math.max(mw / img.naturalWidth, mh / img.naturalHeight));
+    if (k >= 0.999) return img;
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k);
+    c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    c.naturalWidth = c.width;
+    c.naturalHeight = c.height;
+    c.complete = true;
+    img.src = "";
+    return c;
   }
 
   // ---------- Partikler (egen 2D-canvas oppå) ----------
@@ -106,16 +140,17 @@ void main() {
     const p = { x: r(), y: anywhere ? r() : kind === "embers" ? 1.05 : -0.05, z: 0.4 + r() * 0.6, ph: r() * 6.28 };
     if (kind === "snow") { p.vx = (r() - 0.5) * 0.01; p.vy = 0.02 + r() * 0.03; p.s = 1 + r() * 2.5; }
     else if (kind === "rain") { p.vx = -0.05; p.vy = 0.9 + r() * 0.5; p.s = 1; }
+    else if (kind === "petals") { p.vx = 0.012 + r() * 0.025; p.vy = 0.035 + r() * 0.04; p.s = 2.2 + r() * 2.6; p.rot = r() * 6.28; p.vr = (r() - 0.5) * 3; p.hue = 330 + r() * 22; p.lt = 72 + r() * 14; }
     else if (kind === "embers") { p.vx = (r() - 0.5) * 0.02; p.vy = -(0.03 + r() * 0.05); p.s = 1 + r() * 2; }
     else { p.vx = (r() - 0.5) * 0.008; p.vy = (r() - 0.5) * 0.006; p.s = 0.8 + r() * 1.8; }
     return p;
   }
   function drawParticles(ctx, w, h, P, kind, dt, t) {
-    ctx.clearRect(0, 0, w, h);
     if (!P.length) return;
     for (let i = 0; i < P.length; i++) {
       const p = P[i];
-      p.x += (p.vx + Math.sin(t * 0.7 + p.ph) * (kind === "rain" ? 0 : 0.004)) * dt * p.z;
+      const sway = kind === "rain" ? 0 : kind === "petals" ? 0.03 : 0.004;
+      p.x += (p.vx + Math.sin(t * (kind === "petals" ? 1.3 : 0.7) + p.ph) * sway) * dt * p.z;
       p.y += p.vy * dt * p.z;
       if (p.y > 1.08 || p.y < -0.08 || p.x < -0.08 || p.x > 1.08) {
         P[i] = newParticle(kind, false);
@@ -124,13 +159,28 @@ void main() {
       }
       const x = p.x * w, y = p.y * h;
       const tw = 0.55 + 0.45 * Math.sin(t * 2 + p.ph * 3);
+      const k = h / 1080;
       if (kind === "rain") {
-        ctx.strokeStyle = `rgba(200,215,255,${0.18 * p.z})`;
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = `rgba(200,215,255,${0.2 * p.z})`;
+        ctx.lineWidth = Math.max(1, k);
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x - 3 * p.z, y + 18 * p.z);
+        ctx.lineTo(x - 3 * p.z * k, y + 18 * p.z * k);
         ctx.stroke();
+      } else if (kind === "petals") {
+        // Kirsebærblad: liten oval som snurrer og vipper mens den daler.
+        p.rot += p.vr * dt;
+        const flip = Math.abs(Math.sin(t * 2.2 + p.ph * 2));
+        const r = p.s * p.z * k;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(p.rot);
+        ctx.scale(1, 0.35 + 0.65 * flip);
+        ctx.fillStyle = `hsla(${p.hue},85%,${p.lt}%,${0.85 * p.z})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.5, r, 0, 0, 6.283);
+        ctx.fill();
+        ctx.restore();
       } else {
         const col = kind === "embers" ? `rgba(255,${140 + 60 * tw | 0},60,${0.75 * tw * p.z})`
           : kind === "snow" ? `rgba(255,255,255,${0.7 * p.z})`
@@ -139,7 +189,7 @@ void main() {
         ctx.shadowColor = kind === "embers" ? "rgba(255,120,40,0.9)" : "rgba(255,255,255,0.5)";
         ctx.shadowBlur = kind === "snow" ? 0 : 6;
         ctx.beginPath();
-        ctx.arc(x, y, p.s * p.z * (h / 1080), 0, 6.283);
+        ctx.arc(x, y, p.s * p.z * k, 0, 6.283);
         ctx.fill();
       }
     }
@@ -163,7 +213,7 @@ void main() {
     let fit = opts.fit || "cover";
     let img = null;
     let raf = 0, running = false, speed = 1, t = (opts.t0 ?? 8), last = 0, dead = false;
-    let particles = [];
+    let groups = []; // [{ kind, P }]
     let partKind = "none";
     const S = { prog: null, tex: {}, uni: {} };
 
@@ -198,9 +248,9 @@ void main() {
       const loc = gl.getAttribLocation(pr, "p");
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      for (const u of ["uT", "uStr", "uCam", "uScale", "uOutside", "uImg", "uWater", "uFall", "uDrift", "uSway", "uGlow"])
+      for (const u of ["uT", "uStr", "uCam", "uScale", "uOutside", "uImg", "uWater", "uFall", "uDrift", "uSway", "uGlow", "uEnergy"])
         S.uni[u] = gl.getUniformLocation(pr, u);
-      ["uImg", "uWater", "uFall", "uDrift", "uSway", "uGlow"].forEach((u, i) => gl.uniform1i(S.uni[u], i));
+      ["uImg", "uWater", "uFall", "uDrift", "uSway", "uGlow", "uEnergy"].forEach((u, i) => gl.uniform1i(S.uni[u], i));
       for (const e of EFFECTS) S.tex[e] = makeTex(null);
     }
 
@@ -220,15 +270,25 @@ void main() {
           try { setMaskSource(e, await loadImage(masks[e])); } catch { setMaskSource(e, null); }
         })
       );
-      setParticles(scene.particles || "none");
+      setParticles(withPetals(scene));
+    }
+    // «petals: true» legger kirsebærblader til (eldre versjoner ignorerer feltet og viser bare regnet).
+    function withPetals(sc) {
+      const k = sc.particles || "none";
+      if (!sc.petals || k.includes("petals")) return k;
+      return k === "none" ? "petals" : k + "+petals";
     }
 
+    // «density» (0.05–2, standard 1) gir færre eller flere partikler.
     function setParticles(kind) {
-      if (kind === partKind) return;
-      partKind = kind;
-      const n = { none: 0, dust: 70, snow: 160, embers: 70, rain: 220 }[kind] || 0;
-      particles = makeParticles(kind, n);
-      if (!n) pctx.clearRect(0, 0, part.width, part.height);
+      const dens = Math.min(2, Math.max(0.05, Number(scene.density) || 1));
+      const key = kind + "@" + dens;
+      if (key === partKind) return;
+      partKind = key;
+      const N = { none: 0, dust: 70, snow: 160, embers: 70, rain: 220, petals: 90 };
+      groups = String(kind || "none").split("+").filter((k) => N[k])
+        .map((k) => ({ kind: k, P: makeParticles(k, Math.max(1, Math.round(N[k] * dens))) }));
+      pctx.clearRect(0, 0, part.width, part.height);
     }
 
     function resize() {
@@ -276,7 +336,10 @@ void main() {
       last = now;
       t += dt;
       draw();
-      drawParticles(pctx, part.width, part.height, particles, partKind, dt, t);
+      if (groups.length) {
+        pctx.clearRect(0, 0, part.width, part.height);
+        for (const g of groups) drawParticles(pctx, part.width, part.height, g.P, g.kind, dt, t);
+      }
     }
 
     const api = {
@@ -314,16 +377,16 @@ void main() {
       },
       setOptions(o) {
         Object.assign(scene, o);
-        if (o.particles !== undefined) setParticles(o.particles);
+        if (o.particles !== undefined || o.petals !== undefined || o.density !== undefined) setParticles(withPetals(scene));
         if (!running) draw();
       },
       setFit(f) { fit = f; draw(); },
     };
 
     api.ready = (async () => {
-      if (!gl) throw new Error("WebGL virker ikke her");
+      if (!gl) throw new Error("WebGL doesn't work here");
       setup();
-      img = await loadImage(opts.url);
+      img = shrink(await loadImage(opts.url));
       api.img = img;
       S.tex.img = makeTex(img);
       await loadScene(scene);

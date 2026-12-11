@@ -114,7 +114,7 @@ impl Default for ChatSettings {
             ollama_url: "http://localhost:11434".into(),
             ollama_think: false,
             claude_effort: "low".into(),
-            system_prompt: "Du er en hjelpsom assistent. Svar kort og tydelig, på norsk hvis jeg skriver norsk.".into(),
+            system_prompt: "You are a helpful assistant. Answer briefly and clearly, in the same language I write in.".into(),
             font_size: 14,
             theme: "jarvis".into(),
             enter_sends: true,
@@ -215,6 +215,26 @@ pub struct DockApp {
     pub name: String,
 }
 
+/// Jarvis-skjermsparer (bildene i bakgrunnsbiblioteket).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScreensaverSettings {
+    /// Slått av (standard: på).
+    pub off: bool,
+    /// Minutter uten mus/tastatur/håndkontroll før den starter.
+    pub delay_min: u32,
+    /// Har sjekket Windows sin «slå av skjermen etter» én gang.
+    pub display_checked: bool,
+    /// Windows sin egen skjermsparer var på før vi slo den av (settes tilbake hvis vår slås av).
+    pub win_saver_was_on: bool,
+}
+
+impl Default for ScreensaverSettings {
+    fn default() -> Self {
+        Self { off: false, delay_min: 2, display_checked: false, win_saver_was_on: false }
+    }
+}
+
 /// Såpeboblen til venstre på skrivebordet med festede apper.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -311,16 +331,27 @@ pub struct Settings {
     pub wallpaper: WallpaperSettings,
     pub dock: DockSettings,
     pub bubble: BubbleSettings,
+    pub screensaver: ScreensaverSettings,
     pub borders: BorderSettings,
     pub hotkeys: HotkeySettings,
     /// Settes til true første gang appen har slått på autostart.
     pub autostart_initialized: bool,
+    /// Versjonen som sist slo på autostart (ny versjon = slå på igjen).
+    pub autostart_version: String,
     /// Jarvis-fargen, f.eks. "#ff3347" (tom = standard rød).
     pub accent: String,
     /// Jarvis-fargen følger hovedfargen i bakgrunnen.
     pub accent_auto: bool,
     /// «Jarvis»-stemmekommandoer slått av (standard: på).
     pub jarvis_off: bool,
+    /// Låseskjerm/innlogging følger bakgrunnen i Jarvis-stil slått av (standard: på).
+    pub lockscreen_off: bool,
+    /// Fokusmodus i spill (stillbilde + Jarvis-rødt) slått av (standard: på).
+    pub focus_off: bool,
+    /// Windows-aksentfargen følger Jarvis-fargen slått av (standard: på).
+    pub win_accent_off: bool,
+    /// Windows sine egne farger fra før appen tok over (JSON), settes tilbake når det skrus av.
+    pub win_accent_backup: String,
 }
 
 impl Settings {
@@ -404,6 +435,7 @@ pub fn get_settings(state: tauri::State<SettingsState>) -> Settings {
 
 #[tauri::command]
 pub fn get_panel_settings(label: String, state: tauri::State<SettingsState>) -> PanelSettings {
+    crate::startup_ok();
     state.get().panel(&label)
 }
 

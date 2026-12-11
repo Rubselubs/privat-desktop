@@ -20,6 +20,13 @@ pub const W: f64 = 96.0;
 pub const H: f64 = 96.0;
 
 pub fn start(app: &AppHandle) {
+    // Reparer gamle stier i bakgrunnen (aldri krasj oppstarten for dette).
+    let a = app.clone();
+    std::thread::spawn(move || {
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| repair(&a))).is_ok() {
+            let _ = a.emit(EVT, ());
+        }
+    });
     let s = app.state::<SettingsState>().get().bubble;
     if !s.imported {
         let found = browser_apps();
@@ -57,7 +64,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     }
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("bubble/bubble.html".into()))
-        .title("Privat Desktop – boble")
+        .title("Privat Desktop – bubble")
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -69,6 +76,11 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         .focused(false)
         .visible(false)
         .inner_size(W, H)
+        // Boblen ligger under alle vinduer. Da kan WebView2 tro at den er dekket til og
+        // slutte å tegne/svare (ikonene blir grå og kan ikke klikkes). Slå av den sjekken,
+        .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
+        .data_directory(crate::shared_webview::dir(app))
+        .additional_browser_args(crate::shared_webview::ARGS)
         .build()?;
     if let Some(m) = app.primary_monitor()?.or(win.current_monitor()?) {
         let scale = m.scale_factor();
@@ -115,6 +127,71 @@ fn browser_apps() -> Vec<DockApp> {
     out
 }
 
+fn exists(path: &str) -> bool {
+    if path.to_ascii_lowercase().starts_with("shell:") {
+        return crate::modules::dock::win::shell_item_ok(path);
+    }
+    std::path::Path::new(path).exists()
+}
+
+/// Etter ny Windows/ny bruker: snarveiene i innstillingene kan peke til gamle stier.
+/// Finn appen igjen (samme fil under din brukermappe, eller samme navn i Start-menyen).
+fn find_again(old: &str, name: &str, menu: &[(String, String)]) -> Option<String> {
+    // C:\Users\gammel\… → C:\Users\deg\…
+    if let Ok(home) = std::env::var("USERPROFILE") {
+        let low = old.to_ascii_lowercase();
+        if let Some(i) = low.find("\\users\\") {
+            let rest = &old[i + 7..];
+            if let Some(j) = rest.find('\\') {
+                let cand = format!("{home}{}", &rest[j..]);
+                if std::path::Path::new(&cand).exists() {
+                    return Some(cand);
+                }
+            }
+        }
+    }
+    let n = name.trim().to_lowercase();
+    let stem = std::path::Path::new(old).file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+    menu.iter()
+        .find(|(m, _)| m.to_lowercase() == n || (!stem.is_empty() && m.to_lowercase() == stem))
+        .map(|(_, p)| p.clone())
+}
+
+/// Reparer stier i boblen og dokken som ikke finnes lenger.
+pub fn repair(app: &AppHandle) {
+    let s = app.state::<SettingsState>().get();
+    let broken = s.bubble.apps.iter().chain(s.dock.apps.iter()).any(|a| !exists(&a.path));
+    if !broken {
+        return;
+    }
+    let mut menu = crate::modules::jarvis::actions::start_menu();
+    for a in browser_apps() {
+        menu.push((a.name, a.path));
+    }
+    let mut fixed = 0;
+    app.state::<SettingsState>().update(|x| {
+        for a in x.bubble.apps.iter_mut().chain(x.dock.apps.iter_mut()) {
+            if !exists(&a.path) {
+                let alt = || crate::modules::dock::win::icon_source(&a.path).into_iter().find(|p| exists(p));
+                if let Some(p) = find_again(&a.path, &a.name, &menu).or_else(alt) {
+                    a.path = p;
+                    fixed += 1;
+                }
+            }
+        }
+    });
+    log::info!("boble/dokk: reparerte {fixed} snarveier");
+    crate::logfile::write(&format!("boble/dokk: reparerte {fixed} snarveier som pekte til gamle stier"));
+}
+
+#[derive(serde::Serialize)]
+pub struct BubbleApp {
+    path: String,
+    name: String,
+    /// Snarveien finnes ikke (lenger) på denne PC-en.
+    missing: bool,
+}
+
 fn notify(app: &AppHandle) {
     let _ = app.emit(EVT, ());
 }
@@ -122,8 +199,14 @@ fn notify(app: &AppHandle) {
 // ---------------- Kommandoer ----------------
 
 #[tauri::command]
-pub fn bubble_get(app: AppHandle) -> Vec<DockApp> {
-    app.state::<SettingsState>().get().bubble.apps
+pub fn bubble_get(app: AppHandle) -> Vec<BubbleApp> {
+    app.state::<SettingsState>()
+        .get()
+        .bubble
+        .apps
+        .into_iter()
+        .map(|a| BubbleApp { missing: !exists(&a.path), path: a.path, name: a.name })
+        .collect()
 }
 
 #[tauri::command]
@@ -142,8 +225,8 @@ pub async fn bubble_add_apps(app: AppHandle, paths: Option<Vec<String>>) -> usiz
             let mut d = app
                 .dialog()
                 .file()
-                .set_title("Velg apper til boblen (snarveier eller programmer)")
-                .add_filter("Apper og snarveier", &["lnk", "exe", "url", "appref-ms"]);
+                .set_title("Choose apps for the bubble (shortcuts or programs)")
+                .add_filter("Apps and shortcuts", &["lnk", "exe", "url", "appref-ms"]);
             if let Ok(ad) = std::env::var("APPDATA") {
                 let sm = PathBuf::from(ad).join("Microsoft\\Windows\\Start Menu\\Programs");
                 if sm.is_dir() {
@@ -240,6 +323,13 @@ mod imp {
         }
     }
 
+    /// Skjulte UWP-vinduer er «synlige», men usynlige på skjermen (cloaked).
+    fn cloaked(h: HWND) -> bool {
+        use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+        let mut v = 0u32;
+        unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut v as *mut _ as *mut _, 4).is_ok() && v != 0 }
+    }
+
     fn class_of(h: HWND) -> String {
         let mut buf = [0u16; 64];
         let n = unsafe { GetClassNameW(h, &mut buf) };
@@ -264,6 +354,8 @@ mod imp {
                 let c = class_of(h);
                 let skip = h == me
                     || !IsWindowVisible(h).as_bool()
+                    || IsIconic(h).as_bool()
+                    || cloaked(h)
                     || c == "Progman"
                     || c == "WorkerW"
                     || c == "Shell_TrayWnd"

@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="no">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Bakgrunner</title>
+  <title>Wallpapers</title>
   <link rel="stylesheet" href="../shared/panel.css" />
   <link rel="stylesheet" href="library.css" />
   <script src="../shared/accent.js"></script>
@@ -10,9 +10,9 @@
 <body>
   <div class="panel">
     <div class="panel-header">
-      <span class="panel-title">Bakgrunner</span>
-      <button class="icon-btn" data-action="settings" title="Innstillinger"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-      <button class="icon-btn close" data-action="close" title="Lukk (Ctrl+Alt+B åpner igjen)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <span class="panel-title">Wallpapers</span>
+      <button class="icon-btn" data-action="settings" title="Settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="icon-btn close" data-action="close" title="Close (Ctrl+Alt+B opens it again)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
     <div class="panel-body">
@@ -20,26 +20,26 @@
         <!-- Topplinje: faner, status og knapper -->
         <div class="topbar">
           <div class="tabs">
-            <button class="tab active" data-tab="library">Bibliotek</button>
-            <button class="tab" data-tab="studio" title="Lag en ny bakgrunn med Gemini">✦ Lag ny</button>
-            <button class="tab" data-tab="options">Innstillinger</button>
+            <button class="tab active" data-tab="library">Library</button>
+            <button class="tab" data-tab="studio" title="Create a new wallpaper with Gemini">✦ Create new</button>
+            <button class="tab" data-tab="options">Settings</button>
           </div>
           <div class="status" id="status"><span class="dot"></span><span id="statusText">…</span></div>
-          <button class="btn secondary" id="btnPause" title="Pause/fortsett bakgrunnen">⏸ Pause</button>
-          <button class="btn secondary" id="btnNext" title="Bytt til neste bakgrunn">⏭ Neste</button>
+          <button class="btn secondary" id="btnPause" title="Pause/resume the wallpaper">⏸ Pause</button>
+          <button class="btn secondary" id="btnNext" title="Switch to the next wallpaper">⏭ Next</button>
         </div>
 
         <!-- Bibliotek -->
         <div class="pane" data-pane="library">
           <aside class="sidebar">
-            <input type="search" id="search" placeholder="Søk …" spellcheck="false" />
+            <input type="search" id="search" placeholder="Search …" spellcheck="false" />
             <div id="cats"></div>
-            <button class="btn secondary small" id="btnOpenFolder" title="Åpne mappa i Utforsker (kategorien du har valgt, ellers hele biblioteket)">📂 Åpne mappe</button>
-            <button class="btn secondary small" id="btnRescan" title="Les mappene på nytt nå">↻ Skann på nytt</button>
+            <button class="btn secondary small" id="btnOpenFolder" title="Open the folder in Explorer (the selected category, otherwise the whole library)">📂 Open folder</button>
+            <button class="btn secondary small" id="btnRescan" title="Re-read the folders now">↻ Rescan</button>
           </aside>
           <section class="content">
             <div class="target-row hidden" id="targetRow">
-              <label>Bruk på</label>
+              <label>Apply to</label>
               <select id="target"></select>
             </div>
             <div class="empty hidden" id="empty"></div>
@@ -53,9 +53,9 @@
             <section class="st-stage" id="stStage">
               <div class="st-empty" id="stEmpty">
                 <div class="st-big">✦</div>
-                Beskriv bakgrunnen du vil ha til høyre, så lager Gemini den.<br>
-                Du kan endre den så mange ganger du vil før du går videre.<br>
-                <button class="btn secondary small" id="stOpenFile">Eller start med et bilde du har …</button>
+                Describe the wallpaper you want on the right, and Gemini will create it.<br>
+                You can change it as many times as you like before moving on.<br>
+                <button class="btn secondary small" id="stOpenFile">Or start with an image you have …</button>
               </div>
               <img id="stImg" class="hidden" alt="" />
               <canvas id="stLive" class="hidden"></canvas>
@@ -66,74 +66,77 @@
           </div>
           <aside class="st-side">
             <div class="st-steps" id="stSteps">
-              <button data-step="1" class="on">1 Bilde</button>
+              <button data-step="1" class="on">1 Image</button>
               <button data-step="2">2 4K</button>
-              <button data-step="3">3 Animer</button>
-              <button data-step="4">4 Lagre</button>
+              <button data-step="3">3 Animate</button>
+              <button data-step="4">4 Save</button>
             </div>
 
             <div class="st-step" data-step="1">
               <textarea id="stPrompt" rows="5" spellcheck="false"
-                placeholder="F.eks. «Japansk fjellandsby om natta, lanterner, snø, foss i bakgrunnen, filmatisk lys»"></textarea>
-              <button class="btn" id="stGo">✦ Lag bilde</button>
-              <p class="hint" id="stCost">Gemini lager bildet (ca. 50 øre per bilde eller endring). Neste melding endrer bildet du ser.</p>
+                placeholder="E.g. “Japanese mountain village at night, lanterns, snow, waterfall in the background, cinematic lighting”"></textarea>
+              <button class="btn" id="stGo">✦ Create image</button>
+              <p class="hint" id="stCost">Gemini creates the image (about $0.05 per image or edit). The next message edits the image you see.</p>
               <p class="st-note hidden" id="stNote"></p>
               <div class="st-row">
-                <button class="btn secondary small" id="stNew">Start på nytt</button>
-                <button class="btn small" id="stTo2" disabled>Neste: 4K →</button>
+                <button class="btn secondary small" id="stNew">Start over</button>
+                <button class="btn small" id="stTo2" disabled>Next: 4K →</button>
               </div>
             </div>
 
             <div class="st-step hidden" data-step="2">
-              <p>Bildet er nå <b id="stRes">–</b>.</p>
-              <button class="btn" id="stUp">⇱ Skaler til 4K</button>
-              <p class="hint">Skjer på ditt eget skjermkort med Real-ESRGAN, gratis. Første gang lastes verktøyet ned (45 MB).</p>
+              <p>The image is now <b id="stRes">–</b>.</p>
+              <button class="btn" id="stUp">⇱ Upscale to 4K</button>
+              <p class="hint">Runs on your own graphics card with Real-ESRGAN, for free. The first time, the tool is downloaded (45 MB).</p>
               <div class="st-row">
-                <button class="btn secondary small" data-goto="1">← Tilbake</button>
-                <button class="btn small" id="stTo3">Neste: animer →</button>
+                <button class="btn secondary small" data-goto="1">← Back</button>
+                <button class="btn small" id="stTo3">Next: animate →</button>
               </div>
             </div>
 
             <div class="st-step hidden" data-step="3">
-              <p class="hint">Velg hva som skal bevege seg, og mal over det i bildet. Det du ikke maler, står stille.</p>
+              <p class="hint">Choose what should move, and paint over it in the image. Anything you don't paint stays still.</p>
               <div class="st-fx" id="stFx">
-                <button data-fx="water" style="--c:#38bdf8">≈ Vann, bølger</button>
-                <button data-fx="fall" style="--c:#a78bfa">⇣ Foss, elv</button>
-                <button data-fx="drift" style="--c:#e5e7eb">☁ Skyer, røyk, tåke</button>
-                <button data-fx="sway" style="--c:#4ade80">❦ Vind (gress, trær, hår)</button>
-                <button data-fx="glow" style="--c:#fbbf24">✺ Lys som pulserer</button>
-                <button data-fx="erase" style="--c:#f87171">⌫ Visk ut</button>
+                <button data-fx="water" style="--c:#38bdf8">≈ Water, waves</button>
+                <button data-fx="fall" style="--c:#a78bfa">⇣ Waterfall, river</button>
+                <button data-fx="drift" style="--c:#e5e7eb">☁ Clouds, smoke, fog</button>
+                <button data-fx="sway" style="--c:#4ade80">❦ Wind (grass, trees, hair)</button>
+                <button data-fx="glow" style="--c:#fbbf24">✺ Pulsing light</button>
+                <button data-fx="energy" style="--c:#60a5fa">ϟ Energy streaks</button>
+                <button data-fx="erase" style="--c:#f87171">⌫ Erase</button>
               </div>
-              <div class="row"><label>Penselstørrelse</label><input type="range" id="stBrush" min="1" max="15" step="0.5" value="5" /></div>
-              <div class="row"><label>Styrke</label><input type="range" id="stStr" min="0.2" max="2" step="0.1" value="1" /></div>
-              <div class="row"><label>Partikler i hele bildet</label>
+              <div class="row"><label>Brush size</label><input type="range" id="stBrush" min="1" max="15" step="0.5" value="5" /></div>
+              <div class="row"><label>Strength</label><input type="range" id="stStr" min="0.2" max="2" step="0.1" value="1" /></div>
+              <div class="row"><label>Particles across the whole image</label>
                 <select id="stParticles">
-                  <option value="none">Ingen</option>
-                  <option value="dust">Svevende støv/lys</option>
-                  <option value="snow">Snø</option>
-                  <option value="rain">Regn</option>
-                  <option value="embers">Gnister/glør</option>
+                  <option value="none">None</option>
+                  <option value="dust">Floating dust/light</option>
+                  <option value="snow">Snow</option>
+                  <option value="rain">Rain</option>
+                  <option value="embers">Sparks/embers</option>
+                  <option value="petals">Cherry blossoms</option>
+                  <option value="petals+rain">Cherry blossoms + rain</option>
                 </select></div>
-              <div class="row"><label>Rolig kamerabevegelse</label><input type="checkbox" id="stCam" /></div>
-              <div class="row"><label>Vis det jeg har malt</label><input type="checkbox" id="stShowPaint" checked /></div>
+              <div class="row"><label>Gentle camera motion</label><input type="checkbox" id="stCam" /></div>
+              <div class="row"><label>Show what I've painted</label><input type="checkbox" id="stShowPaint" checked /></div>
               <div class="st-row">
-                <button class="btn secondary small" id="stClearFx">Tøm valgt effekt</button>
+                <button class="btn secondary small" id="stClearFx">Clear selected effect</button>
               </div>
               <div class="st-row">
-                <button class="btn secondary small" data-goto="2">← Tilbake</button>
-                <button class="btn small" id="stTo4">Neste: lagre →</button>
+                <button class="btn secondary small" data-goto="2">← Back</button>
+                <button class="btn small" id="stTo4">Next: save →</button>
               </div>
             </div>
 
             <div class="st-step hidden" data-step="4">
-              <div class="row"><label>Navn</label><input type="text" id="stName" spellcheck="false" /></div>
-              <div class="row"><label>Kategori</label><input type="text" id="stCat" list="stCats" spellcheck="false" value="Gemini" /></div>
+              <div class="row"><label>Name</label><input type="text" id="stName" spellcheck="false" /></div>
+              <div class="row"><label>Category</label><input type="text" id="stCat" list="stCats" spellcheck="false" value="Gemini" /></div>
               <datalist id="stCats"></datalist>
-              <div class="row"><label>Bruk som bakgrunn nå</label><input type="checkbox" id="stUse" checked /></div>
+              <div class="row"><label>Use as wallpaper now</label><input type="checkbox" id="stUse" checked /></div>
               <p class="hint" id="stSaveInfo"></p>
-              <button class="btn" id="stSave">💾 Lagre i biblioteket</button>
+              <button class="btn" id="stSave">💾 Save to library</button>
               <div class="st-row">
-                <button class="btn secondary small" data-goto="3">← Tilbake</button>
+                <button class="btn secondary small" data-goto="3">← Back</button>
               </div>
             </div>
           </aside>
@@ -141,83 +144,80 @@
 
         <!-- Innstillinger for bakgrunnen -->
         <div class="pane settings hidden" data-pane="options">
-          <h3>Bakgrunn</h3>
-          <div class="row"><label>Animert bakgrunn på</label><input type="checkbox" data-c="enabled" /></div>
-          <div class="row"><label>Jarvis-ramme rundt bakgrunnen</label><input type="checkbox" data-c="frame" /></div>
-          <div class="row"><label>Rammestørrelse</label>
+          <h3>Wallpaper</h3>
+          <div class="row"><label>Animated wallpaper on</label><input type="checkbox" data-c="enabled" /></div>
+          <div class="row"><label>Jarvis frame around the wallpaper</label><input type="checkbox" data-c="frame" /></div>
+          <div class="row"><label>Frame size</label>
             <input type="range" min="0" max="30" step="1" data-c="frame_size" /><span class="val" data-v="frame_size"></span></div>
-          <p class="hint">Bakgrunnen din vises i en boks i midten, med rød HUD rundt. Dra mot venstre for større bilde, mot høyre for mer HUD.</p>
-          <div class="row"><label>Spill av animasjon</label><input type="checkbox" data-c="animate" /></div>
-          <p class="hint">Av = viser bare første bilde av videoen/GIF-en som et vanlig stillbilde. Sparer mest strøm og grafikkort.</p>
-          <div class="row"><label>Tilpasning</label>
+          <p class="hint">Your wallpaper is shown in a box in the middle, with a red HUD around it. Drag left for a bigger image, right for more HUD.</p>
+          <div class="row"><label>Play animation</label><input type="checkbox" data-c="animate" /></div>
+          <p class="hint">Off = shows only the first frame of the video/GIF as a normal still image. Saves the most power and GPU.</p>
+          <div class="row"><label>Fit</label>
             <select data-c="fit">
-              <option value="cover">Fyll skjermen (kutter kantene)</option>
-              <option value="contain">Tilpass (hele bildet, svarte kanter)</option>
-              <option value="fill">Strekk</option>
-              <option value="center">Midtstill (original størrelse)</option>
+              <option value="cover">Fill the screen (crops the edges)</option>
+              <option value="contain">Fit (whole image, black bars)</option>
+              <option value="fill">Stretch</option>
+              <option value="center">Center (original size)</option>
             </select></div>
-          <div class="row"><label>Hastighet (video)</label>
+          <div class="row"><label>Speed (video)</label>
             <input type="range" min="0.25" max="2" step="0.25" data-c="speed" /><span class="val" data-v="speed"></span></div>
-          <div class="row"><label>Myk overgang ved bytte</label><input type="checkbox" data-c="transition" /></div>
+          <div class="row"><label>Smooth transition when switching</label><input type="checkbox" data-c="transition" /></div>
 
-          <h3>Lyd</h3>
-          <div class="row"><label>Demp lyden i videoer</label><input type="checkbox" data-c="muted" /></div>
-          <div class="row"><label>Volum</label>
+          <h3>Sound</h3>
+          <div class="row"><label>Mute sound in videos</label><input type="checkbox" data-c="muted" /></div>
+          <div class="row"><label>Volume</label>
             <input type="range" min="0" max="100" step="5" data-c="volume" /><span class="val" data-v="volume"></span></div>
-          <p class="hint">Lyd spilles bare på hovedskjermen.</p>
+          <p class="hint">Sound only plays on the main screen.</p>
 
-          <h3>Pause for å spare grafikkort</h3>
-          <div class="row"><label>Pause når</label>
+          <h3>Pause to save GPU</h3>
+          <div class="row"><label>Pause when</label>
             <select data-c="pause_when">
-              <option value="never">Aldri</option>
-              <option value="fullscreen">Et spill/program er i fullskjerm, også borderless (anbefalt)</option>
-              <option value="maximized">… i fullskjerm eller maksimert (f.eks. Discord)</option>
-              <option value="focused">Et hvilket som helst program er i bruk</option>
+              <option value="never">Never</option>
+              <option value="fullscreen">A game/program is fullscreen, including borderless (recommended)</option>
+              <option value="maximized">… fullscreen or maximized (e.g. Discord)</option>
+              <option value="focused">Any program is in use</option>
             </select></div>
-          <div class="row"><label>Pause gjelder</label>
+          <div class="row"><label>Pause applies to</label>
             <select data-c="pause_scope">
-              <option value="all">Alle skjermer</option>
-              <option value="monitor">Bare skjermen programmet er på</option>
+              <option value="all">All screens</option>
+              <option value="monitor">Only the screen the program is on</option>
             </select></div>
-          <div class="row"><label>Pause på batteri / strømsparing</label><input type="checkbox" data-c="pause_on_battery" /></div>
-          <p class="hint">Når et spill som Black Desert kjører i borderless fullskjerm, fryses bakgrunnen til et stillbilde og
-            videoen lastes ut, så spillet får hele grafikkortet. Appen ser bare på vindusstørrelser, akkurat som oppgavelinja.
-            Den rører ikke spillet.</p>
+          <div class="row"><label>Pause on battery / power saving</label><input type="checkbox" data-c="pause_on_battery" /></div>
+          <p class="hint">When a game like Black Desert runs in borderless fullscreen, the wallpaper freezes to a still image and the video is unloaded, so the game gets the whole graphics card. The app only looks at window sizes, just like the taskbar. It doesn't touch the game.</p>
 
-          <h3>Automatisk bytte</h3>
-          <div class="row"><label>Bytt bakgrunn automatisk</label><input type="checkbox" data-c="rotate" /></div>
-          <div class="row"><label>Hvert (minutter)</label><input type="number" min="1" max="1440" data-c="rotate_minutes" /></div>
-          <div class="row"><label>Rekkefølge</label>
+          <h3>Auto switch</h3>
+          <div class="row"><label>Switch wallpaper automatically</label><input type="checkbox" data-c="rotate" /></div>
+          <div class="row"><label>Every (minutes)</label><input type="number" min="1" max="1440" data-c="rotate_minutes" /></div>
+          <div class="row"><label>Order</label>
             <select data-c="rotate_order">
-              <option value="random">Tilfeldig</option>
-              <option value="order">I rekkefølge</option>
+              <option value="random">Random</option>
+              <option value="order">In order</option>
             </select></div>
-          <div class="row"><label>Velg fra</label>
+          <div class="row"><label>Pick from</label>
             <select data-c="rotate_source">
-              <option value="all">Hele biblioteket</option>
-              <option value="favorites">Bare favoritter ★</option>
-              <option value="category">En kategori</option>
+              <option value="all">Whole library</option>
+              <option value="favorites">Favorites only ★</option>
+              <option value="category">One category</option>
             </select></div>
-          <div class="row" id="rotateCatRow"><label>Kategori</label><select data-c="rotate_category" id="rotateCat"></select></div>
-          <p class="hint">Bytter ikke mens bakgrunnen er pauset (f.eks. mens du spiller).</p>
+          <div class="row" id="rotateCatRow"><label>Category</label><select data-c="rotate_category" id="rotateCat"></select></div>
+          <p class="hint">Doesn't switch while the wallpaper is paused (e.g. while you're gaming).</p>
 
-          <h3>Skjermer</h3>
-          <div class="row"><label>Flere skjermer</label>
+          <h3>Screens</h3>
+          <div class="row"><label>Multiple screens</label>
             <select data-c="monitor_mode">
-              <option value="same">Samme bakgrunn på alle</option>
-              <option value="each">Ulik bakgrunn på hver skjerm</option>
-              <option value="primary">Bare hovedskjermen</option>
+              <option value="same">Same wallpaper on all</option>
+              <option value="each">Different wallpaper on each screen</option>
+              <option value="primary">Main screen only</option>
             </select></div>
           <p class="hint" id="monitorInfo"></p>
 
-          <h3>Bibliotek-mapper</h3>
-          <p class="hint">Undermapper blir kategorier, f.eks. <code>Dokumenter\Egen desktop app\WallpaperLibrary\Natur</code>. Nye filer dukker opp av seg selv
-            (innen 20 sekunder). Formater: MP4, WebM, GIF, JPG, PNG, WebP, BMP, AVIF.</p>
+          <h3>Library folders</h3>
+          <p class="hint">Subfolders become categories, e.g. <code>Documents\Egen desktop app\WallpaperLibrary\Natur</code>. New files show up on their own (within 20 seconds). Formats: MP4, WebM, GIF, JPG, PNG, WebP, BMP, AVIF.</p>
           <div id="folders"></div>
-          <button class="btn" id="btnAddFolder">＋ Legg til mappe …</button>
+          <button class="btn" id="btnAddFolder">＋ Add folder …</button>
 
-          <h3>Hurtigtaster</h3>
-          <p class="hint"><b>Ctrl + Alt + B</b> åpner og lukker dette vinduet. Pause, neste og av/på finnes også i menyen på ikonet ved klokka.</p>
+          <h3>Shortcuts</h3>
+          <p class="hint"><b>Ctrl + Alt + B</b> opens and closes this window. Pause, next and on/off are also in the menu on the icon by the clock.</p>
         </div>
       </div>
 

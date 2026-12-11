@@ -79,24 +79,24 @@ const Panel = {
     function renderSettings() {
       const box = settingsView.querySelector("[data-common-settings]");
       box.innerHTML = `
-        <h3>Vindu</h3>
-        <div class="row"><label>Synlighet</label>
+        <h3>Window</h3>
+        <div class="row"><label>Opacity</label>
           <input type="range" min="10" max="100" step="5" data-k="opacity"><span class="val" data-v="opacity"></span></div>
-        <div class="row"><label>Alltid øverst</label><input type="checkbox" data-k="always_on_top"></div>
-        <div class="row"><label>Bredde</label><input type="number" min="200" max="2000" step="10" data-k="width"></div>
-        <div class="row"><label>Høyde</label><input type="number" min="100" max="2000" step="10" data-k="height"></div>
-        <p class="hint">Du kan også dra i kanten av vinduet for å endre størrelse, og i topplinja for å flytte det.</p>
-        <h3>Auto-skjul</h3>
-        <div class="row"><label>Ton ned når musa er borte</label><input type="checkbox" data-k="auto_hide"></div>
-        <div class="row"><label>Etter (sekunder)</label><input type="number" min="1" max="60" data-k="auto_hide_delay"></div>
-        <div class="row"><label>Synlighet når skjult</label>
+        <div class="row"><label>Always on top</label><input type="checkbox" data-k="always_on_top"></div>
+        <div class="row"><label>Width</label><input type="number" min="200" max="2000" step="10" data-k="width"></div>
+        <div class="row"><label>Height</label><input type="number" min="100" max="2000" step="10" data-k="height"></div>
+        <p class="hint">You can also drag the window edge to resize it, and the title bar to move it.</p>
+        <h3>Auto-hide</h3>
+        <div class="row"><label>Fade out when the mouse is away</label><input type="checkbox" data-k="auto_hide"></div>
+        <div class="row"><label>After (seconds)</label><input type="number" min="1" max="60" data-k="auto_hide_delay"></div>
+        <div class="row"><label>Opacity when hidden</label>
           <input type="range" min="0" max="100" step="5" data-k="auto_hide_opacity"><span class="val" data-v="auto_hide_opacity"></span></div>
-        <h3>Jarvis-farge</h3>
+        <h3>Jarvis color</h3>
         <div class="accent-row" data-accent></div>
-        <div class="row"><label>Følg bakgrunnen (bytter farge mykt)</label><input type="checkbox" data-accent-auto></div>
-        <p class="hint">Gjelder hele appen: dokken, panelene, bakgrunnen og vinduskantene.</p>
-        <h3>Oppstart</h3>
-        <div class="row"><label>Start når Windows starter</label><input type="checkbox" data-autostart></div>
+        <div class="row"><label>Follow the wallpaper (shifts color smoothly)</label><input type="checkbox" data-accent-auto></div>
+        <p class="hint">Applies to the whole app: the dock, the panels, the wallpaper and the window borders.</p>
+        <h3>Startup</h3>
+        <div class="row"><label>Start when Windows starts</label><input type="checkbox" data-autostart></div>
       `;
       const sizeNote = sizeBeforeSettings;
       for (const el of box.querySelectorAll("[data-k]")) {
@@ -142,7 +142,7 @@ const Panel = {
         }
         const pick = document.createElement("input");
         pick.type = "color";
-        pick.title = "Velg egen farge";
+        pick.title = "Pick a custom color";
         pick.addEventListener("input", () => { Accent.set(pick.value); mark(); });
         acc.append(pick);
         mark();

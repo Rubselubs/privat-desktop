@@ -9,7 +9,7 @@
 //! og bytter til YTMD-API-et når det er YTMD som spiller og du har koblet til.
 
 mod smtc;
-mod volume;
+pub(crate) mod volume;
 mod ytmd;
 
 use crate::settings::SettingsState;
@@ -198,7 +198,7 @@ pub async fn music_command(
                 other => client.command(other, None).await,
             }
         }
-        Target::Smtc(None) => Err("Ingenting spilles av akkurat nå".into()),
+        Target::Smtc(None) => Err("Nothing is playing right now".into()),
         Target::Smtc(Some(id)) => {
             blocking(move || match cmd.as_str() {
                 "volume" => volume::set(&id, value.unwrap_or(50.0).round().clamp(0.0, 100.0) as u8),

@@ -49,7 +49,7 @@ fn client() -> reqwest::Client {
 
 fn key(provider: &str, name: &str) -> Result<String, String> {
     keys::get(provider).ok_or_else(|| {
-        format!("Mangler API-nøkkel for {name}. Trykk ⚙ og lim inn nøkkelen under «API-nøkler».")
+        format!("Missing API key for {name}. Click ⚙ and paste the key under “API keys”.")
     })
 }
 
@@ -59,7 +59,7 @@ pub async fn stream(
     mut on: impl FnMut(Piece) + Send,
 ) -> Result<Option<String>, String> {
     if req.model.trim().is_empty() {
-        return Err("Ingen modell valgt. Velg en modell i lista over meldingsfeltet.".into());
+        return Err("No model selected. Pick a model in the list above the message box.".into());
     }
     match req.provider.as_str() {
         "claude" => claude(req, move |t| on(Piece::Text(t))).await,
@@ -74,7 +74,7 @@ pub async fn stream(
                 r => r,
             }
         }
-        other => Err(format!("Ukjent leverandør: {other}")),
+        other => Err(format!("Unknown provider: {other}")),
     }
 }
 
@@ -238,7 +238,7 @@ async fn groq(req: Request, on: &mut (impl FnMut(Piece) + Send)) -> Result<Optio
     let api_key = key("groq", "Groq")?;
     let can_search = groq_can_search(&req.model);
     if !can_search {
-        on(Piece::Note(format!("{} kan ikke søke på nettet. Velg en gpt-oss-modell for nettsøk.", req.model)));
+        on(Piece::Note(format!("{} can't search the web. Pick a gpt-oss model for web search.", req.model)));
     }
     // (nettsøk, tokens til samtalen). Prøves i rekkefølge ved 413/429.
     let mut steps: Vec<(bool, usize)> = Vec::new();
@@ -263,15 +263,15 @@ async fn groq(req: Request, on: &mut (impl FnMut(Piece) + Send)) -> Result<Optio
                 if i > 0 {
                     let mut why = Vec::new();
                     if can_search && !search {
-                        why.push("uten nettsøk");
+                        why.push("without web search");
                     }
                     if trimmed(&req.messages, budget) {
-                        why.push("bare med de siste meldingene");
+                        why.push("with only the latest messages");
                     }
                     if !why.is_empty() {
                         on(Piece::Note(format!(
-                            "Groq sin gratisgrense ble nådd, så dette svaret er laget {}.",
-                            why.join(" og ")
+                            "Groq's free limit was reached, so this reply was made {}.",
+                            why.join(" and ")
                         )));
                     }
                 }
@@ -506,9 +506,12 @@ pub async fn transcribe(audio: Vec<u8>, mime: &str) -> Result<String, String> {
 
 /// Som `transcribe`, men med et hint om ord som kan dukke opp (stavemåte).
 pub async fn transcribe_with(audio: Vec<u8>, mime: &str, prompt: Option<&str>) -> Result<String, String> {
-    let api_key = keys::get("groq").ok_or_else(|| {
-        "Tale bruker Groq. Legg inn en gratis Groq-nøkkel under ⚙ → API-nøkler.".to_string()
-    })?;
+    let Some(api_key) = keys::get("groq") else {
+        if let Some(g) = keys::get("gemini") {
+            return gemini_transcribe(&g, audio, mime, prompt).await;
+        }
+        return Err("Voice needs a Groq or Gemini key under ⚙ → API keys.".to_string());
+    };
     let ext = if mime.contains("ogg") { "ogg" } else if mime.contains("mp4") { "m4a" } else if mime.contains("wav") { "wav" } else { "webm" };
     let part = reqwest::multipart::Part::bytes(audio)
         .file_name(format!("tale.{ext}"))
@@ -536,9 +539,12 @@ pub async fn transcribe_with(audio: Vec<u8>, mime: &str, prompt: Option<&str>) -
 
 /// «Jarvis»: gjør en talt kommando om til JSON (handling + mål) med en rask Groq-modell.
 pub async fn jarvis_intent(system: &str, command: &str) -> Result<Value, String> {
-    let api_key = keys::get("groq").ok_or_else(|| {
-        "Jarvis bruker Groq. Legg inn en gratis Groq-nøkkel i AI-chatten under ⚙ → API-nøkler.".to_string()
-    })?;
+    let Some(api_key) = keys::get("groq") else {
+        if let Some(g) = keys::get("gemini") {
+            return gemini_intent(&g, system, command).await;
+        }
+        return Err("Jarvis needs a Groq or Gemini key in the AI chat under ⚙ → API keys.".to_string());
+    };
     let mut last = String::new();
     for model in ["openai/gpt-oss-20b", "openai/gpt-oss-120b"] {
         let body = json!({
@@ -576,12 +582,71 @@ pub async fn jarvis_intent(system: &str, command: &str) -> Result<Value, String>
                 return Ok(j);
             }
         }
-        last = "Groq ga et svar Jarvis ikke forsto".into();
+        last = "Groq gave a reply Jarvis didn't understand".into();
     }
     Err(last)
 }
 
 // ---------------- Google Gemini ----------------
+
+/// Én ikke-strømmet Gemini-forespørsel; gir teksten i svaret.
+async fn gemini_text(api_key: &str, body: Value) -> Result<String, String> {
+    let model = crate::settings::GEMINI_DEFAULT;
+    let resp = client()
+        .post(format!("{GEMINI_URL}/models/{model}:generateContent"))
+        .header("x-goog-api-key", api_key)
+        .timeout(Duration::from_secs(30))
+        .json(&body)
+        .send()
+        .await
+        .map_err(net_err)?;
+    let v: Value = check_status(resp, "Gemini").await?.json().await.map_err(|e| e.to_string())?;
+    let mut out = String::new();
+    for p in v["candidates"][0]["content"]["parts"].as_array().into_iter().flatten() {
+        if p["thought"].as_bool() != Some(true) {
+            out.push_str(p["text"].as_str().unwrap_or(""));
+        }
+    }
+    Ok(out.trim().to_string())
+}
+
+/// Tale til tekst med Gemini (brukes når det ikke finnes noen Groq-nøkkel).
+async fn gemini_transcribe(api_key: &str, audio: Vec<u8>, mime: &str, prompt: Option<&str>) -> Result<String, String> {
+    use base64::Engine;
+    let mut ask = String::from(
+        "Transcribe this audio exactly, in the language spoken (often Norwegian or English). \
+         Reply with only the transcript, no quotes or comments. If nothing is said, reply with nothing.",
+    );
+    if let Some(p) = prompt {
+        ask.push_str(&format!(" Words that may appear: {p}"));
+    }
+    let body = json!({
+        "contents": [{ "role": "user", "parts": [
+            { "inline_data": { "mime_type": mime.split(';').next().unwrap_or("audio/webm"),
+                               "data": base64::engine::general_purpose::STANDARD.encode(&audio) } },
+            { "text": ask },
+        ]}],
+        "generationConfig": { "temperature": 0 },
+    });
+    gemini_text(api_key, body).await
+}
+
+/// «Jarvis»-kommando til JSON med Gemini (når det ikke finnes noen Groq-nøkkel).
+async fn gemini_intent(api_key: &str, system: &str, command: &str) -> Result<Value, String> {
+    let body = json!({
+        "systemInstruction": { "parts": [{ "text": system }] },
+        "contents": [{ "role": "user", "parts": [{ "text": command }] }],
+        "generationConfig": { "temperature": 0.2, "responseMimeType": "application/json" },
+    });
+    let text = gemini_text(api_key, body).await?;
+    let (a, b) = (text.find('{'), text.rfind('}'));
+    if let (Some(a), Some(b)) = (a, b) {
+        if let Ok(j) = serde_json::from_str::<Value>(&text[a..=b]) {
+            return Ok(j);
+        }
+    }
+    Err("Gemini gave a reply Jarvis didn't understand".into())
+}
 
 async fn gemini(req: Request, on: &mut (impl FnMut(Piece) + Send)) -> Result<Option<String>, String> {
     let api_key = key("gemini", "Gemini")?;
@@ -589,11 +654,11 @@ async fn gemini(req: Request, on: &mut (impl FnMut(Piece) + Send)) -> Result<Opt
         // Google Search er ikke med i gratisnivået for alle modeller, eller grensen er nådd.
         Err(e) if e.starts_with("Gemini svarte") => {
             let why = if e.starts_with("Gemini svarte 429") {
-                "Gratisgrensen for nettsøk hos Gemini er nådd for nå"
+                "Gemini's free web search limit has been reached for now"
             } else {
-                "Gemini-nøkkelen din får ikke bruke Google-søk (ikke med i gratisnivået for denne modellen)"
+                "Your Gemini key can't use Google Search (not in the free tier for this model)"
             };
-            on(Piece::Note(format!("{why}, så dette svaret er uten nettet. Groq søker alltid på nettet.")));
+            on(Piece::Note(format!("{why}, so this reply is without the web. Groq always searches the web.")));
             gemini_once(&req, &api_key, false, on).await
         }
         r => r,
@@ -670,7 +735,7 @@ async fn gemini_once(
             None => {}
         }
         if let Some(r) = v["promptFeedback"]["blockReason"].as_str() {
-            return Err(format!("Gemini avviste spørsmålet ({r})."));
+            return Err(format!("Gemini rejected the question ({r})."));
         }
         Ok(())
     })
@@ -701,7 +766,7 @@ async fn ollama(req: &Request, think: bool, on: &mut (impl FnMut(Piece) + Send))
         .await
         .map_err(|e| {
             if e.is_connect() {
-                "Får ikke kontakt med Ollama. Er Ollama startet? (Ikonet skal ligge nede ved klokka.)".to_string()
+                "Can't reach Ollama. Is Ollama running? (Its icon should be down by the clock.)".to_string()
             } else {
                 net_err(e)
             }
@@ -778,7 +843,7 @@ pub async fn list_models(provider: &str, ollama_url: &str) -> Result<Vec<String>
                 .get(format!("{}/api/tags", ollama_base(ollama_url)))
                 .send()
                 .await
-                .map_err(|_| "Får ikke kontakt med Ollama. Er Ollama startet?".to_string())?;
+                .map_err(|_| "Can't reach Ollama. Is Ollama running?".to_string())?;
             let v: Value = check_status(resp, "Ollama").await?.json().await.map_err(|e| e.to_string())?;
             ids_from(&v["models"], "name")
         }
@@ -836,7 +901,7 @@ pub async fn list_models(provider: &str, ollama_url: &str) -> Result<Vec<String>
             }
             ids
         }
-        other => return Err(format!("Ukjent leverandør: {other}")),
+        other => return Err(format!("Unknown provider: {other}")),
     };
     if provider == "openai" {
         ids.sort();
@@ -855,7 +920,7 @@ fn ids_from(list: &Value, field: &str) -> Vec<String> {
 
 fn net_err(e: reqwest::Error) -> String {
     if e.is_connect() || e.is_timeout() {
-        "Får ikke kontakt med serveren. Sjekk internett-tilkoblingen.".into()
+        "Can't reach the server. Check your internet connection.".into()
     } else {
         format!("Nettverksfeil: {e}")
     }
@@ -878,11 +943,11 @@ async fn check_status(resp: reqwest::Response, name: &str) -> Result<reqwest::Re
         })
         .unwrap_or_else(|| text.chars().take(200).collect());
     let hint = match status.as_u16() {
-        401 | 403 => "API-nøkkelen ble ikke godtatt. Sjekk nøkkelen under ⚙ → API-nøkler.",
-        404 => "Fant ikke modellen. Velg en annen modell i lista.",
-        413 => "Samtalen er for lang. Start en ny fane (Ctrl + T).",
-        429 => "For mange forespørsler, eller tom for kreditt på kontoen. Vent litt og prøv igjen.",
-        529 | 503 => "Tjenesten er overbelastet akkurat nå. Prøv igjen om litt.",
+        401 | 403 => "The API key wasn't accepted. Check the key under ⚙ → API keys.",
+        404 => "Model not found. Pick another model in the list.",
+        413 => "The chat is too long. Start a new tab (Ctrl + T).",
+        429 => "Too many requests, or the account is out of credit. Wait a bit and try again.",
+        529 | 503 => "The service is overloaded right now. Try again in a bit.",
         _ => "",
     };
     Err(format!("{name} svarte {status}. {hint}\n{detail}").trim().to_string())

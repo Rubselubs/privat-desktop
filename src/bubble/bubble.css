@@ -67,3 +67,4 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .app:hover { box-shadow: 0 0 16px var(--a), inset 0 0 8px rgba(255,255,255,0.2); transform: scale(1.12) !important; transition-delay: 0s; }
 .wrap.open .app { opacity: 1; transform: none; }
 .app.add { font-size: 24px; font-weight: 300; color: var(--a); }
+.app.missing { filter: grayscale(1); opacity: 0.45 !important; border-style: dashed; cursor: default; }

@@ -9,8 +9,8 @@
   const { invoke, convertFileSrc } = window.__TAURI__.core;
   const { listen } = window.__TAURI__.event;
   const $ = (id) => document.getElementById(id);
-  const FX = window.LiveScene.EFFECTS; // water, fall, drift, sway, glow
-  const FX_COLOR = { water: "#38bdf8", fall: "#a78bfa", drift: "#e5e7eb", sway: "#4ade80", glow: "#fbbf24" };
+  const FX = window.LiveScene.EFFECTS; // water, fall, drift, sway, glow, energy
+  const FX_COLOR = { water: "#38bdf8", fall: "#a78bfa", drift: "#e5e7eb", sway: "#4ade80", glow: "#fbbf24", energy: "#60a5fa" };
   const MASK_W = 1024;
 
   const st = {
@@ -82,15 +82,15 @@
 
   function updateButtons() {
     const has = !!cur();
-    $("stGo").textContent = has ? "✦ Endre bildet" : "✦ Lag bilde";
+    $("stGo").textContent = has ? "✦ Edit image" : "✦ Create image";
     $("stPrompt").placeholder = has
-      ? "Hva vil du endre? F.eks. «gjør himmelen mer lilla», «fjern personen», «mer tåke over vannet»"
-      : "F.eks. «Japansk fjellandsby om natta, lanterner, snø, foss i bakgrunnen, filmatisk lys»";
+      ? "What do you want to change? E.g. “make the sky more purple”, “remove the person”, “more fog over the water”"
+      : "E.g. “Japanese mountain village at night, lanterns, snow, waterfall in the background, cinematic lighting”";
     $("stTo2").disabled = st.busy || !has;
     $("stTo2").dataset.off = has ? "" : "1";
     const v = cur();
     $("stRes").textContent = v ? `${v.width} × ${v.height}${v.width >= 3840 ? " (4K ✓)" : ""}` : "–";
-    $("stUp").textContent = v && v.width >= 3840 ? "✓ Allerede 4K" : "⇱ Skaler til 4K";
+    $("stUp").textContent = v && v.width >= 3840 ? "✓ Already 4K" : "⇱ Upscale to 4K";
   }
 
   // ---------- Versjoner ----------
@@ -142,7 +142,7 @@
     if (!prompt || st.busy) return;
     const base = cur();
     note("");
-    busy(true, base ? "Gemini endrer bildet …" : "Gemini lager bildet …");
+    busy(true, base ? "Gemini is editing the image …" : "Gemini is creating the image …");
     try {
       const res = await invoke("studio_generate", {
         prompt,
@@ -151,7 +151,7 @@
         aspect: st.aspect,
       });
       if (!st.firstPrompt) st.firstPrompt = prompt;
-      addVersion(res, base ? prompt : "Første bilde");
+      addVersion(res, base ? prompt : "First image");
       $("stPrompt").value = "";
       if (res.note) note("Gemini: " + res.note);
     } catch (e) {
@@ -175,7 +175,7 @@
       const res = await invoke("studio_open", { path: path ?? null });
       if (!res) return;
       reset(false);
-      addVersion(res, "Ditt bilde");
+      addVersion(res, "Your image");
     } catch (e) {
       note(String(e), true);
     }
@@ -205,7 +205,7 @@
   $("stUp").addEventListener("click", async () => {
     const v = cur();
     if (!v || st.busy || v.width >= 3840) return;
-    busy(true, "Skalerer til 4K …");
+    busy(true, "Upscaling to 4K …");
     try {
       const res = await invoke("studio_upscale", { path: v.path });
       addVersion(res, "4K");
@@ -289,7 +289,7 @@
           for (const e of FX) if (st.masks[e]?.used) st.live.setMask(e, st.masks[e].canvas);
           st.live.start(1);
         })
-        .catch((e) => note("Forhåndsvisningen virker ikke: " + e, true));
+        .catch((e) => note("The preview doesn't work: " + e, true));
     } else {
       st.live.start(1);
     }
@@ -460,7 +460,7 @@
   // ---------- Steg 4: lagre ----------
 
   function defaultName() {
-    const words = (st.firstPrompt || "Gemini-bakgrunn").replace(/[«»"']/g, "").split(/\s+/).slice(0, 5).join(" ");
+    const words = (st.firstPrompt || "Gemini wallpaper").replace(/[«»"']/g, "").split(/\s+/).slice(0, 5).join(" ");
     return words.replace(/[,.;:!?]+$/, "");
   }
 
@@ -473,7 +473,7 @@
     const v = cur();
     const anim = FX.some((e) => st.masks[e]?.used) || $("stCam").checked || $("stParticles").value !== "none";
     $("stSaveInfo").textContent = v
-      ? `${v.width} × ${v.height}${v.width < 3840 ? " (ikke 4K, gå til steg 2 for å skalere opp)" : ""} · ${anim ? "med animasjon" : "stillbilde uten animasjon"}`
+      ? `${v.width} × ${v.height}${v.width < 3840 ? " (not 4K, go to step 2 to upscale)" : ""} · ${anim ? "with animation" : "still image without animation"}`
       : "";
   }
 
@@ -486,7 +486,7 @@
     for (const e of FX) if (st.masks[e]?.used) masks[e] = st.masks[e].canvas.toDataURL("image/png");
     const opts = sceneOptions();
     const anim = Object.keys(masks).length || opts.camera || opts.particles !== "none";
-    busy(true, "Lagrer …");
+    busy(true, "Saving …");
     try {
       const path = await invoke("studio_save", {
         path: v.path,
@@ -495,9 +495,9 @@
         scene: anim ? { v: 1, ...opts, masks } : null,
       });
       if ($("stUse").checked) await invoke("wallpaper_set", { path, monitor: null });
-      $("stSaveInfo").textContent = `Lagret: ${path}`;
+      $("stSaveInfo").textContent = `Saved: ${path}`;
     } catch (e) {
-      $("stSaveInfo").textContent = "Kunne ikke lagre: " + e;
+      $("stSaveInfo").textContent = "Couldn't save: " + e;
     } finally {
       busy(false);
     }

@@ -19,9 +19,9 @@ let lastVolumeBeforeMute = 50;
 
 const VOLUME_LABEL = { ytmd: "YTMD", app: "App", system: "PC" };
 const VOLUME_HINT = {
-  ytmd: "Volumet i YouTube Music Desktop",
-  app: "Volumet til bare denne appen (som i Windows sin volummikser). Spillet påvirkes ikke.",
-  system: "Hovedvolumet til hele PC-en (fant ikke appen i volummikseren)",
+  ytmd: "The volume in YouTube Music Desktop",
+  app: "The volume of just this app (like in the Windows volume mixer). The game isn't affected.",
+  system: "The master volume of the whole PC (couldn't find the app in the volume mixer)",
 };
 
 async function poll() {
@@ -42,14 +42,14 @@ function showError(msg) {
 function render() {
   const s = state;
   if (!s) return;
-  panel.setTitle(s.sourceName ? `Musikk · ${s.sourceName}` : "Musikk");
+  panel.setTitle(s.sourceName ? `Music · ${s.sourceName}` : "Music");
 
   if (s.hasMedia && s.title) {
     el.title.textContent = s.title;
     el.artist.textContent = [s.artist, s.album].filter(Boolean).join(" · ") || " ";
   } else {
-    el.title.textContent = "Ingenting spilles";
-    el.artist.textContent = "Start musikk i YouTube Music eller nettleseren";
+    el.title.textContent = "Nothing playing";
+    el.artist.textContent = "Start music in YouTube Music or the browser";
   }
 
   if (s.thumbnail) {
@@ -74,7 +74,7 @@ function render() {
     setVolIcon(s.volume);
   }
   el.volTarget.textContent = VOLUME_LABEL[s.volumeTarget] || "";
-  el.volBox.title = VOLUME_HINT[s.volumeTarget] || "Volum";
+  el.volBox.title = VOLUME_HINT[s.volumeTarget] || "Volume";
 
   showError(s.error);
   renderProgress();
@@ -145,12 +145,12 @@ async function loadSources() {
   const sources = await invoke("music_list_sources");
   const current = settings.music.source;
   const opts = [
-    { id: "auto", name: "Automatisk (som medietastene)" },
+    { id: "auto", name: "Automatic (like the media keys)" },
     { id: "ytmd", name: "YouTube Music Desktop (API)" },
     ...sources.map((s) => ({ id: s.id, name: s.name + (s.playing ? " ▶" : "") })),
   ];
   if (!opts.some((o) => o.id === current)) {
-    opts.push({ id: current, name: "(ikke åpen nå)" });
+    opts.push({ id: current, name: "(not open now)" });
   }
   el.source.innerHTML = "";
   for (const o of opts) {
@@ -170,7 +170,7 @@ el.source.addEventListener("change", async () => {
 el.refreshSources.addEventListener("click", loadSources);
 
 function renderYtmd(connected, msg, isError) {
-  el.ytmdStatus.textContent = msg || (connected ? "Tilkoblet ✓" : "Ikke tilkoblet");
+  el.ytmdStatus.textContent = msg || (connected ? "Connected ✓" : "Not connected");
   el.ytmdStatus.className = isError ? "status-err" : connected ? "status-ok" : "";
   el.ytmdConnect.classList.toggle("hidden", connected);
   el.ytmdDisconnect.classList.toggle("hidden", !connected);
@@ -178,12 +178,12 @@ function renderYtmd(connected, msg, isError) {
 
 el.ytmdConnect.addEventListener("click", async () => {
   el.ytmdConnect.disabled = true;
-  renderYtmd(false, "Kobler til …");
+  renderYtmd(false, "Connecting …");
   try {
     const code = await invoke("ytmd_request_code");
     el.ytmdCode.textContent = code;
     el.ytmdCodeBox.classList.remove("hidden");
-    renderYtmd(false, "Venter på at du trykker Allow …");
+    renderYtmd(false, "Waiting for you to click Allow …");
     await invoke("ytmd_request_token", { code });
     renderYtmd(true);
     poll();
@@ -204,13 +204,13 @@ el.ytmdDisconnect.addEventListener("click", async () => {
 
 let panel;
 (async () => {
-  panel = await Panel.init("music", { title: "Musikk", onSettingsOpen: loadSources });
+  panel = await Panel.init("music", { title: "Music", onSettingsOpen: loadSources });
   poll();
   setInterval(() => {
     // Spør sjeldnere når panelet ikke er synlig, for å spare ressurser.
     if (document.visibilityState === "visible") poll();
   }, 1000);
-  setInterval(renderProgress, 250);
+  setInterval(() => document.visibilityState === "visible" && renderProgress(), 250);
 })();
 
 // ---------- Dra i tidslinja for å hoppe i sangen ----------

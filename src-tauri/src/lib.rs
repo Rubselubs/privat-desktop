@@ -12,6 +12,7 @@
 mod logfile;
 mod modules;
 mod panels;
+mod shared_webview;
 mod passthrough;
 mod settings;
 mod tray;
@@ -22,8 +23,49 @@ use tauri::Manager;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+static SAFE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SAFE2: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Kalles når et vindu har lastet (dokken/et panel): oppstarten gikk bra.
+pub fn startup_ok() {
+    let flag = logfile::dir().join("oppstart-pagar");
+    if flag.exists() && std::fs::remove_file(&flag).is_ok() {
+        logfile::write("oppstart: vinduene lastet OK");
+    }
+}
+
 pub fn run() {
     logfile::init();
+    // Sikker modus: lastet ikke vinduene forrige gang (krasj eller heng, f.eks. når
+    // skjermkortet til Edge/WebView2 krasjer), start uten skjermkort og uten de nyeste
+    // tilleggene til en ny versjon kommer. Da kan appen alltid oppdatere seg selv.
+    {
+        let ver = env!("CARGO_PKG_VERSION");
+        let flag = logfile::dir().join("oppstart-pagar");
+        let safe_file = logfile::dir().join("sikker-modus");
+        // Innhold: "<versjon>:<nivå>". Nivå 1 = uten skjermkort og tillegg, 2 = også uten bakgrunn.
+        let read = || {
+            let t = std::fs::read_to_string(&safe_file).unwrap_or_default();
+            let (v, l) = t.trim().split_once(':').unwrap_or((t.trim(), "1"));
+            if v == ver { l.parse::<u8>().unwrap_or(1) } else { 0 }
+        };
+        let mut level = read();
+        if flag.exists() {
+            level = (level + 1).min(2);
+            let _ = std::fs::write(&safe_file, format!("{ver}:{level}"));
+        }
+        let safe = level >= 1;
+        SAFE.store(safe, std::sync::atomic::Ordering::SeqCst);
+        SAFE2.store(level >= 2, std::sync::atomic::Ordering::SeqCst);
+        let _ = std::fs::write(&flag, "");
+        if safe {
+            // Gjelder alle appens WebView2-vinduer (overstyrer valgene per vindu).
+            std::env::set_var(
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+                &format!("--disable-gpu {}", crate::shared_webview::ARGS),
+            );
+        }
+    }
     tauri::Builder::default()
         // Starter du appen to ganger, vises bare musikkpanelet i den som kjører.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -37,6 +79,11 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .on_window_event(|w, e| {
+            if let tauri::WindowEvent::Focused(false) = e {
+                panels::note_blur(w.label());
+            }
+        })
         .setup(|app| {
             let handle = app.handle().clone();
             logfile::write("oppstart: leser innstillinger");
@@ -46,12 +93,24 @@ pub fn run() {
             app.manage(modules::chat::ChatState::default());
             app.manage(modules::wallpaper::WallpaperState::default());
             app.manage(modules::dock::DockState::default());
+            // Må finnes før noe vindu lastes: chat/dokk spør Jarvis om status med en gang.
+            app.manage(modules::jarvis::JarvisState::default());
 
             // Første gang: slå på "start med Windows".
             let st = app.state::<SettingsState>();
-            if !st.get().autostart_initialized {
+            // Ny versjon installert: slå alltid på «start med Windows» (Ruben vil ha det tvunget på).
+            let ver = app.package_info().version.to_string();
+            if !st.get().autostart_initialized || st.get().autostart_version != ver {
                 let _ = app.autolaunch().enable();
-                st.update(|s| s.autostart_initialized = true);
+                st.update(|s| {
+                    s.autostart_initialized = true;
+                    s.autostart_version = ver.clone();
+                });
+            }
+
+            let safe = SAFE.load(std::sync::atomic::Ordering::SeqCst);
+            if safe {
+                logfile::write("SIKKER MODUS: en tidligere oppstart feilet. Uten skjermkort i appens vinduer, og uten boble, Jarvis, skjermsparer og lydvisualisering til neste versjon.");
             }
 
             logfile::write("oppstart: tray-ikon");
@@ -62,7 +121,11 @@ pub fn run() {
             panels::restore_panels(&handle);
             logfile::write("oppstart: bakgrunn");
             // Animert bakgrunn bak ikonene (egen tråd: skann bibliotek, pause, rotasjon).
-            modules::wallpaper::start(&handle);
+            if !SAFE2.load(std::sync::atomic::Ordering::SeqCst) {
+                modules::wallpaper::start(&handle);
+            } else {
+                logfile::write("SIKKER MODUS 2: hopper over den animerte bakgrunnen.");
+            }
             // App-dokken på venstre side (erstatter skrivebordsikonene).
             logfile::write("oppstart: app-dokk");
             modules::dock::start(&handle);
@@ -70,11 +133,17 @@ pub fn run() {
             modules::borders::start(&handle);
             passthrough::start(&handle);
             updater::start(&handle);
-            modules::audioviz::start(&handle);
-            logfile::write("oppstart: boble");
-            modules::bubble::start(&handle);
-            logfile::write("oppstart: Jarvis");
-            modules::jarvis::start(&handle);
+            if !safe {
+                modules::audioviz::start(&handle);
+                logfile::write("oppstart: boble");
+                modules::bubble::start(&handle);
+                logfile::write("oppstart: Jarvis");
+                modules::jarvis::start(&handle);
+                logfile::write("oppstart: skjermsparer");
+                modules::screensaver::start(&handle);
+                logfile::write("oppstart: fokusmodus");
+                modules::focus::start(&handle);
+            }
             logfile::watchdog(&handle);
             logfile::write("oppstart: ferdig");
 
@@ -136,6 +205,8 @@ pub fn run() {
             modules::borders::accent_auto_get,
             modules::borders::accent_auto_set,
             modules::borders::accent_auto_report,
+            modules::borders::winaccent::win_accent_enabled,
+            modules::borders::winaccent::win_accent_set_enabled,
             modules::chat::chat_open_url,
             modules::dock::dock_launch,
             modules::dock::dock_focus,
@@ -152,6 +223,7 @@ pub fn run() {
             modules::dock::dock_toggle_panel,
             modules::dock::dock_set_hide_taskbar,
             modules::dock::dock_set_width,
+            modules::dock::dock_set_tall,
             modules::dock::dock_running,
             modules::dock::dock_import_taskbar,
             modules::dock::dock_volume,
@@ -161,10 +233,23 @@ pub fn run() {
             modules::borders::borders_set,
             modules::dock::dock_hide,
             modules::dock::app_icon_png,
+            modules::lockscreen::lockscreen_enabled,
+            modules::lockscreen::lockscreen_set_enabled,
+            modules::focus::focus_enabled,
+            modules::focus::focus_set_enabled,
+            modules::lockscreen::lockscreen_set,
             modules::dock::dock_tray_items,
             modules::dock::dock_tray_activate,
             modules::dock::dock_tray_flyout,
             modules::dock::tray_flyout_place,
+            modules::dock::dock_boost_flyout,
+            modules::dock::boost_flyout_place,
+            modules::dock::dock_mixer_get,
+            modules::dock::dock_mixer_set,
+            modules::boost::boost_get,
+            modules::boost::boost_set,
+            modules::boost::boost_grant,
+            modules::boost::boost_open,
             modules::bubble::bubble_get,
             modules::bubble::bubble_save,
             modules::bubble::bubble_add_apps,
@@ -175,6 +260,12 @@ pub fn run() {
             modules::jarvis::jarvis_get,
             modules::jarvis::jarvis_set_enabled,
             modules::jarvis::jarvis_status,
+            modules::screensaver::screensaver_get,
+            modules::screensaver::screensaver_set,
+            modules::screensaver::screensaver_set_display_off,
+            modules::screensaver::screensaver_show,
+            modules::screensaver::screensaver_stop,
+            modules::screensaver::screensaver_playlist,
         ])
         .build(tauri::generate_context!())
         .expect("Klarte ikke å starte Privat Desktop")

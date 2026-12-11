@@ -42,7 +42,7 @@ async function load() {
   const grid = $("grid");
   grid.innerHTML = "";
   $("empty").hidden = items.length > 0;
-  $("empty").textContent = "Ingen ikoner ved klokka";
+  $("empty").textContent = "No icons by the clock";
   for (const it of items) {
     const b = document.createElement("button");
     b.className = "it";
@@ -51,7 +51,7 @@ async function load() {
     const setImg = (url) => url && (b.innerHTML = `<img src="${url}" alt="" />`);
     if (it.png) setImg(it.png);
     else exeIcon(it.exe).then(setImg);
-    const act = (right) => invoke("dock_tray_activate", { name: it.name, promoted: it.promoted, right }).catch(() => {});
+    const act = (right) => invoke("dock_tray_activate", { name: it.name, exe: it.exe, promoted: it.promoted, right }).catch(() => {});
     b.addEventListener("click", () => act(false));
     b.addEventListener("contextmenu", (e) => {
       e.preventDefault();

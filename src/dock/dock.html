@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="no">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Apper</title>
+  <title>Apps</title>
   <link rel="stylesheet" href="../shared/panel.css" />
   <link rel="stylesheet" href="dock.css" />
   <script src="../shared/accent.js"></script>
@@ -14,15 +14,15 @@
   <div class="wrap">
     <div class="dock" id="dock">
       <!-- Start (Windows-menyen med søk) -->
-      <button class="start" id="btnStart" data-name="Start og søk (høyreklikk: søk)">
+      <button class="start" id="btnStart" data-name="Start and search (right-click: search)">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="3" y="3" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="3" width="8.2" height="8.2" rx="1"/><rect x="3" y="12.8" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1"/></svg>
       </button>
       <div class="apps" id="apps"></div>
-      <button class="app add" id="btnAdd" data-name="Legg til app"><span class="disc">+</span></button>
+      <button class="app add" id="btnAdd" data-name="Add app"><span class="disc">+</span></button>
 
       <!-- Den tykke røde delen: musikk og AI-chat -->
       <div class="accent">
-        <button class="sbtn" data-panel="music" data-name="Musikk">
+        <button class="sbtn" data-panel="music" data-name="Music">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
         </button>
         <button class="sbtn" data-panel="chat" data-name="AI-chat">
@@ -31,22 +31,24 @@
         <button class="sbtn" data-panel="claude" data-name="Claude.ai (Ctrl+Alt+A)">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>
         </button>
-        <button class="sbtn" data-panel="sysmon" data-name="System: CPU, GPU og RAM (Ctrl+Alt+S)">
+        <button class="sbtn" data-panel="sysmon" data-name="System: CPU, GPU and RAM (Ctrl+Alt+S)">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
         </button>
-        <button class="sbtn small" id="btnTray" data-name="Systemstatusfeltet: programmer som ligger ved klokka (f.eks. Black Desert)">
+        <button class="sbtn small" id="btnTray" data-name="System tray: programs by the clock (e.g. Black Desert)">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
         </button>
-        <div class="vol" id="vol" data-name="Lyd (rull for å endre, klikk = demp, høyreklikk = hurtiginnstillinger)">
+        <div class="vol" id="vol">
           <button class="sbtn" id="btnVol">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z" fill="currentColor"/><path id="volWave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path id="volMute" class="hidden" d="M16 9l5 6M21 9l-5 6"/></svg>
           </button>
-          <input type="range" min="0" max="100" id="volSlider" />
-          <span class="vol-val" id="volVal"></span>
+          <div class="vol-pop">
+            <span class="vol-val" id="volVal"></span>
+            <input type="range" min="0" max="100" id="volSlider" />
+          </div>
         </div>
-        <button class="lang" id="btnLang" data-name="Språk på tastaturet (klikk for å bytte, som Win + mellomrom)">NOR</button>
-        <button class="clock" id="clock" data-name="Varsler og kalender"><b id="clockTime">--:--</b><span id="clockDate"></span></button>
-        <button class="sbtn small" id="btnMenu" data-name="Innstillinger">
+        <button class="lang" id="btnLang" data-name="Keyboard language (click to switch, like Win + Space)">NOR</button>
+        <button class="clock" id="clock" data-name="Notifications and calendar"><b id="clockTime">--:--</b><span id="clockDate"></span></button>
+        <button class="sbtn small" id="btnMenu" data-name="Settings">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </button>
       </div>

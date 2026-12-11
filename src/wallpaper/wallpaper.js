@@ -23,6 +23,21 @@ function showMsg(text) {
   msg.classList.toggle("hidden", !text);
 }
 
+// Største bredde vi trenger å holde et bilde i: skjermen (med skalering), maks 4K.
+// Et 8K-bilde dekodet i full størrelse tar 130 MB; i skjermstørrelse en brøkdel.
+function maxPixels() {
+  const dpr = window.devicePixelRatio || 1;
+  return {
+    w: Math.min(3840, Math.round((screen.width || 1920) * dpr)),
+    h: Math.min(2160, Math.round((screen.height || 1080) * dpr)),
+  };
+}
+function capSize(w, h) {
+  const m = maxPixels();
+  const k = Math.min(1, Math.max(m.w / w, m.h / h)); // dekk skjermen (cover), aldri større
+  return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
+}
+
 function fitValue(fit) {
   return { cover: "cover", contain: "contain", fill: "fill", center: "none" }[fit] || "cover";
 }
@@ -75,6 +90,7 @@ function releaseVideo(L) {
 
 function drawToCanvas(L, source, w, h) {
   if (!w || !h) return false;
+  [w, h] = capSize(w, h);
   const c = L.canvas || document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -101,8 +117,8 @@ function videoError(L) {
   L.markReady();
   if (L === cur || !cur) {
     showMsg(
-      `Kan ikke spille av «${L.item.name}». Bruk MP4 (H.264) eller WebM. ` +
-        `Andre formater (f.eks. MKV eller HEVC) støttes ikke.`
+      `Can't play “${L.item.name}”. Use MP4 (H.264) or WebM. ` +
+        `Other formats (e.g. MKV or HEVC) aren't supported.`
     );
   }
 }
@@ -182,10 +198,24 @@ function showImg(L) {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.decoding = "async";
-  img.addEventListener("load", () => L.markReady());
+  img.addEventListener("load", () => {
+    // Stillbilder større enn skjermen: hold bare en kopi i skjermstørrelse.
+    if (L.item.kind === "image" && !L.dead) {
+      const [w, h] = capSize(img.naturalWidth, img.naturalHeight);
+      if (w < img.naturalWidth && drawToCanvas(L, img, img.naturalWidth, img.naturalHeight)) {
+        L.canvas.naturalWidth = w; // så «Følg bakgrunnen» og låseskjermen kan bruke den
+        L.canvas.naturalHeight = h;
+        L.canvas.complete = true;
+        img.remove();
+        img.src = "";
+        L.img = L.canvas;
+      }
+    }
+    L.markReady();
+  });
   img.addEventListener("error", () => {
     L.markReady();
-    showMsg(`Kan ikke vise «${L.item.name}».`);
+    showMsg(`Can't show “${L.item.name}”.`);
   });
   img.src = L.url;
   L.img = img;
@@ -220,7 +250,7 @@ function showBuiltin(L, anim) {
     L.el.appendChild(c);
     L.scene = window.BuiltinScenes?.create(L.item.path.replace(/^builtin:/, ""), c);
     if (!L.scene) {
-      showMsg(`Fant ikke den innebygde bakgrunnen «${L.item.name}».`);
+      showMsg(`Couldn't find the built-in wallpaper “${L.item.name}”.`);
       L.markReady();
       return;
     }
@@ -244,6 +274,7 @@ function showLive(L, anim) {
       .catch(() => ({}))
       .then((sc) => {
         if (L.dead) return;
+        L.accentHint = sc && sc.accent;
         const s = window.LiveScene.create(c, { url: L.url, scene: sc, fit: view?.fit || "cover" });
         L.scene = s;
         return s.ready.then(() => {
@@ -254,7 +285,7 @@ function showLive(L, anim) {
       })
       .catch((e) => {
         console.error(e);
-        showMsg(`Kan ikke vise «${L.item.name}».`);
+        showMsg(`Can't show “${L.item.name}”.`);
         L.markReady();
       });
     return;
@@ -329,6 +360,7 @@ async function swap(item) {
   // «Følg bakgrunnen»: finn fargen i det nye bildet NÅ, rett før det tones inn,
   // så Jarvis-fargen skifter samtidig med bakgrunnen (ikke opptil 4 s etter).
   reportColor(L);
+  scheduleLock();
   L.el.classList.toggle("instant", !fade);
   L.el.classList.add("show");
   if (old) {
@@ -351,7 +383,7 @@ async function refresh() {
     if (!view.item) {
       if (cur) destroyLayer(cur);
       cur = null;
-      showMsg("Ingen bakgrunner funnet. Åpne Bakgrunner fra ikonet ved klokka og legg filer i bibliotek-mappa.");
+      showMsg("No wallpapers found. Open Wallpapers from the icon by the clock and put files in the library folder.");
     } else if (!cur || cur.item.path !== view.item.path) {
       await swap(view.item);
     } else {
@@ -369,6 +401,18 @@ async function refresh() {
 }
 
 listen("wallpaper-changed", refresh);
+// Vakt: skulle en "wallpaper-changed" gå tapt (f.eks. når fokusmodus slutter etter
+// et spill), sjekk hvert 5. sekund at det som vises stemmer med det appen vil.
+setInterval(async () => {
+  if (busy) return;
+  try {
+    const v = await invoke("wallpaper_view");
+    const want = v.item ? v.item.path : null;
+    const have = cur ? cur.item.path : null;
+    const anim = !!(v.animate && !v.paused);
+    if (want !== have || anim !== !!wantsAnimation() || !!v.focus !== !!view?.focus) refresh();
+  } catch {}
+}, 5000);
 // Lyden fra PC-en (stolper + bølge) til Jarvis-scenen.
 listen("audio-viz", (e) => {
   window.AudioViz = e.payload;
@@ -390,6 +434,8 @@ sampleCanvas.width = 64;
 sampleCanvas.height = 36;
 function dominantColor(L = cur) {
   if (!L || L.item.kind === "builtin") return null;
+  // Et levende bilde kan ha valgt Jarvis-farge selv («accent» i .live.json).
+  if (/^#[0-9a-fA-F]{6}$/.test(L.accentHint || "")) return L.accentHint.toLowerCase();
   const src = L.video && L.video.readyState >= 2 ? L.video : L.img && L.img.complete && L.img.naturalWidth ? L.img : L.canvas;
   if (!src) return null;
   const g = sampleCanvas.getContext("2d", { willReadFrequently: true });
@@ -434,7 +480,7 @@ function dominantColor(L = cur) {
 }
 let lastSent = "";
 function reportColor(L = cur) {
-  if (!isFirstMonitor || !window.Accent?.auto) return;
+  if (!isFirstMonitor || !window.Accent?.auto || view?.focus) return;
   const hex = dominantColor(L);
   if (hex && hex !== lastSent) {
     lastSent = hex;
@@ -444,6 +490,105 @@ function reportColor(L = cur) {
 // Videoer endrer farge underveis: sjekk jevnlig også.
 if (isFirstMonitor) {
   setInterval(() => {
-    if (!document.hidden) reportColor();
+    // Bare video endrer seg underveis; bilder sjekkes allerede når de byttes.
+    if (!document.hidden && cur?.video && wantsAnimation()) reportColor();
   }, 4000);
+}
+
+// ---------- Låseskjermen i Jarvis-stil ----------
+// Skjerm 1 tegner det som vises nå (bilde, video eller Jarvis-scenen) med en
+// Jarvis-ramme i din farge, og appen setter det som låseskjermbilde. Windows viser
+// det samme bildet (uskarpt) bak PIN-feltet når du logger inn.
+let lockT = 0;
+let lastLock = ""; // samme bilde + farge som sist: ikke lag nytt låseskjermbilde
+function scheduleLock(ms = 5000, force = false) {
+  if (!isFirstMonitor) return;
+  clearTimeout(lockT);
+  lockT = setTimeout(() => makeLock(force), ms);
+}
+async function makeLock(force = false) {
+  try {
+    // Fokusmodus (spill): låseskjermen beholder det vanlige bildet.
+    if (view?.focus) return;
+    if (!(await invoke("lockscreen_enabled"))) return;
+    const L = cur;
+    if (!L) return;
+    const key = L.item.path + "|" + (window.Accent?.hex || "");
+    if (!force && key === lastLock) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.round(window.innerWidth * dpr), H = Math.round(window.innerHeight * dpr);
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d");
+    g.fillStyle = "#050203";
+    g.fillRect(0, 0, W, H);
+    const builtin = L.item.kind === "builtin";
+    const src = builtin
+      ? L.el.querySelector("canvas")
+      : L.video && L.video.readyState >= 2 ? L.video : L.img && L.img.complete && L.img.naturalWidth ? L.img : L.canvas;
+    if (!src) return;
+    const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+    if (!sw || !sh) return;
+    const k = Math.max(W / sw, H / sh);
+    g.drawImage(src, (W - sw * k) / 2, (H - sh * k) / 2, sw * k, sh * k);
+    if (!builtin) {
+      const hex = window.Accent?.hex || "#ff3347";
+      const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
+      const u = Math.min(W, H) / 1000;
+      // Mørkere kanter, litt Jarvis-glød nederst.
+      const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) / 2);
+      v.addColorStop(0, "rgba(0,0,0,0)");
+      v.addColorStop(1, "rgba(0,0,0,0.6)");
+      g.fillStyle = v;
+      g.fillRect(0, 0, W, H);
+      const b = g.createLinearGradient(0, H * 0.7, 0, H);
+      b.addColorStop(0, `rgba(${rgb},0)`);
+      b.addColorStop(1, `rgba(${rgb},0.22)`);
+      g.fillStyle = b;
+      g.fillRect(0, H * 0.7, W, H * 0.3);
+      // HUD-hjørner og tynne linjer.
+      g.strokeStyle = `rgba(${rgb},0.85)`;
+      g.shadowColor = `rgba(${rgb},0.9)`;
+      g.shadowBlur = 12 * u;
+      g.lineWidth = Math.max(2, 3 * u);
+      const m = 34 * u, a = 90 * u;
+      for (const [x, y, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
+        g.beginPath();
+        g.moveTo(x, y + dy * a);
+        g.lineTo(x, y);
+        g.lineTo(x + dx * a, y);
+        g.stroke();
+      }
+      g.lineWidth = Math.max(1, 1.2 * u);
+      g.strokeStyle = `rgba(${rgb},0.45)`;
+      g.beginPath();
+      g.moveTo(m + a + 20 * u, m);
+      g.lineTo(W - m - a - 20 * u, m);
+      g.moveTo(m + a + 20 * u, H - m);
+      g.lineTo(W - m - a - 20 * u, H - m);
+      g.stroke();
+      // Reaktor-ringer nede til høyre.
+      const cx = W - m - 110 * u, cy = H - m - 110 * u;
+      for (const [r, s, e, w] of [[70, 0.2, 1.7, 2.2], [56, 2.0, 3.6, 1.4], [84, 3.9, 5.6, 1.2]]) {
+        g.lineWidth = w * u;
+        g.strokeStyle = `rgba(${rgb},0.7)`;
+        g.beginPath();
+        g.arc(cx, cy, r * u, s * Math.PI / 2, e * Math.PI / 2);
+        g.stroke();
+      }
+      g.shadowBlur = 0;
+      g.fillStyle = `rgba(${rgb},0.9)`;
+      g.font = `${Math.round(16 * u)}px Bahnschrift, Segoe UI, sans-serif`;
+      g.fillText("J.A.R.V.I.S.", m + 8 * u, H - m - 14 * u);
+    }
+    await invoke("lockscreen_set", { image: c.toDataURL("image/jpeg", 0.92) });
+    lastLock = key;
+  } catch (e) {
+    console.warn("Låseskjerm", e);
+  }
+}
+if (isFirstMonitor) {
+  window.addEventListener("accent-done", () => scheduleLock());
+  listen("lockscreen-enabled", (e) => e.payload && scheduleLock(500, true));
 }

@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="no">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Musikk</title>
+  <title>Music</title>
   <link rel="stylesheet" href="../shared/panel.css" />
   <link rel="stylesheet" href="music.css" />
   <script src="../shared/accent.js"></script>
@@ -10,9 +10,9 @@
 <body>
   <div class="panel">
     <div class="panel-header">
-      <span class="panel-title">Musikk</span>
-      <button class="icon-btn" data-action="settings" title="Innstillinger"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-      <button class="icon-btn close" data-action="close" title="Skjul (Ctrl+Alt+M viser igjen)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <span class="panel-title">Music</span>
+      <button class="icon-btn" data-action="settings" title="Settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="icon-btn close" data-action="close" title="Hide (Ctrl+Alt+M shows it again)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
     <div class="panel-body">
@@ -23,14 +23,14 @@
           <div class="art-empty" id="artEmpty">♪</div>
         </div>
         <div class="info">
-          <div class="title" id="title">Ingenting spilles</div>
-          <div class="artist" id="artist">Start musikk i YouTube Music eller nettleseren</div>
+          <div class="title" id="title">Nothing playing</div>
+          <div class="artist" id="artist">Start music in YouTube Music or the browser</div>
           <div class="progress" id="progressBar" title=""><div class="progress-fill" id="progress"></div><div class="progress-knob" id="progressKnob"></div><div class="progress-time" id="progressTime"></div></div>
           <div class="controls">
-            <button class="ctl" id="prev" title="Forrige"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
-            <button class="ctl play" id="play" title="Spill / pause"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7z"/></svg></button>
-            <button class="ctl" id="next" title="Neste"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
-            <div class="volume" title="Volum">
+            <button class="ctl" id="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+            <button class="ctl play" id="play" title="Play / pause"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7z"/></svg></button>
+            <button class="ctl" id="next" title="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+            <div class="volume" title="Volume">
               <svg class="vol-icon" id="volIcon" viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path id="volWaves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               <input type="range" id="volume" min="0" max="100" step="1" />
               <span class="vol-target" id="volTarget"></span>
@@ -42,34 +42,33 @@
 
       <!-- Innstillinger -->
       <div class="view settings hidden" data-view="settings">
-        <h3>Musikkilde</h3>
+        <h3>Music source</h3>
         <div class="row">
           <select id="source"></select>
-          <button class="icon-btn" id="refreshSources" title="Oppdater listen"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+          <button class="icon-btn" id="refreshSources" title="Refresh the list"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
         </div>
         <p class="hint">
-          <b>Automatisk</b> styrer det samme som medietastene på tastaturet: det som sist spilte,
-          f.eks. YouTube i nettleseren eller YouTube Music Desktop.
+          <b>Automatic</b> controls the same thing as the media keys on your keyboard: whatever played last, e.g. YouTube in the browser or YouTube Music Desktop.
         </p>
 
         <h3>YouTube Music Desktop</h3>
-        <div class="row"><span id="ytmdStatus">Ikke tilkoblet</span>
-          <button class="btn" id="ytmdConnect">Koble til</button>
-          <button class="btn secondary hidden" id="ytmdDisconnect">Koble fra</button>
+        <div class="row"><span id="ytmdStatus">Not connected</span>
+          <button class="btn" id="ytmdConnect">Connect</button>
+          <button class="btn secondary hidden" id="ytmdDisconnect">Disconnect</button>
         </div>
         <div id="ytmdCodeBox" class="hidden">
-          <p class="hint">Et vindu har dukket opp i YouTube Music Desktop. Sjekk at koden er den samme, og trykk <b>Allow</b>:</p>
+          <p class="hint">A window has popped up in YouTube Music Desktop. Check that the code matches, and click <b>Allow</b>:</p>
           <div class="code" id="ytmdCode"></div>
         </div>
         <p class="hint">
-          Gir volumkontroll rett i YTMD. Krever at du i YTMD går til <i>Settings → Integrations</i> og slår på
-          <i>Companion server</i> og <i>Enable companion authorization</i>.
+          Gives volume control directly in YTMD. Requires that you go to <i>Settings → Integrations</i> in YTMD and turn on
+          <i>Companion server</i> and <i>Enable companion authorization</i>.
         </p>
 
         <div data-common-settings></div>
 
-        <h3>Hurtigtast</h3>
-        <p class="hint"><b>Ctrl + Alt + M</b> viser og skjuler musikkpanelet, også midt i et spill.</p>
+        <h3>Shortcut</h3>
+        <p class="hint"><b>Ctrl + Alt + M</b> shows and hides the music panel, even in the middle of a game.</p>
       </div>
     </div>
   </div>

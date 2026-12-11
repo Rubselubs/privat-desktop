@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.12.3"
+version = "0.14.24"
 description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 
@@ -31,6 +31,8 @@ log = "0.4"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core-62 = { package = "windows-core", version = "0.62" }
 # WinRT-lister (ordliste til talegjenkjenningen)
 windows-collections = "0.2"
 windows = { version = "0.61", features = [
@@ -78,6 +80,11 @@ windows = { version = "0.61", features = [
   "Win32_System_Registry",
   # Tray i dokken: hvilke programmer kjører
   "Win32_System_Diagnostics_ToolHelp",
+  # Skjermsparer: håndkontroller teller som aktivitet, låst skjerm
+  "Win32_UI_Input_XboxController",
+  "Win32_System_StationsAndDesktops",
+  # Låseskjermen i Jarvis-stil
+  "System_UserProfile",
 ] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]

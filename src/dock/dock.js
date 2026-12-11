@@ -44,7 +44,7 @@ async function iconFor(path) {
       url = c.toDataURL("image/png");
     }
   } catch {}
-  iconCache.set(path, url);
+  if (url) iconCache.set(path, url);
   return url;
 }
 
@@ -99,7 +99,7 @@ function renderOthers() {
       popup([
         {
           id: "pin",
-          text: `Fest ${o.name} til dokken`,
+          text: `Pin ${o.name} to the dock`,
           action: async () => {
             await invoke("dock_pin", { path: o.path, name: o.name });
             load();
@@ -107,7 +107,7 @@ function renderOthers() {
         },
         {
           id: "bubble",
-          text: "Legg i boblen på skrivebordet",
+          text: "Add to the desktop bubble",
           action: () => invoke("bubble_pin", { path: o.path, name: o.name }),
         },
       ]);
@@ -183,13 +183,17 @@ async function checkRunning() {
     const r = await invoke("dock_running", { paths: apps.map((a) => a.path) });
     [...$("apps").querySelectorAll(".app:not(.other)")].forEach((el, k) => el.classList.toggle("running", !!r.running[k]));
     const key = (list) => list.map((o) => o.path + "#" + o.hwnd).join("|");
-    if (key(r.others) !== key(others)) {
-      others = r.others;
+    // Behold rekkefølgen: et program som nettopp ble hentet fram skal ikke hoppe
+    // til en ny plass. Nye legges til på slutten.
+    const pos = new Map(others.map((o, k) => [o.path + "#" + o.hwnd, k]));
+    const next = [...r.others].sort((a, b) => (pos.get(a.path + "#" + a.hwnd) ?? 1e9) - (pos.get(b.path + "#" + b.hwnd) ?? 1e9));
+    if (key(next) !== key(others)) {
+      others = next;
       renderOthers();
     }
   } catch {}
 }
-setInterval(checkRunning, 2000);
+setInterval(() => !document.hidden && checkRunning(), 2000);
 
 // ---------- Forstørrelse ved hover (som på Mac, men litt roligere) ----------
 
@@ -296,16 +300,16 @@ function moveApp(i, to) {
 function appMenu(i) {
   const a = apps[i];
   popup([
-    { id: "open", text: `Åpne ${a.name}`, action: () => launch(i, $("apps").children[i]) },
+    { id: "open", text: `Open ${a.name}`, action: () => launch(i, $("apps").children[i]) },
     { item: "Separator" },
-    { id: "left", text: "Flytt til venstre", enabled: i > 0, action: () => moveApp(i, i - 1) },
-    { id: "right", text: "Flytt til høyre", enabled: i < apps.length - 1, action: () => moveApp(i, i + 1) },
-    { id: "loc", text: "Åpne filplassering", action: () => invoke("dock_open_location", { path: a.path }) },
-    { id: "bubble", text: "Legg i boblen på skrivebordet", action: () => invoke("bubble_pin", { path: a.path, name: a.name }) },
+    { id: "left", text: "Move left", enabled: i > 0, action: () => moveApp(i, i - 1) },
+    { id: "right", text: "Move right", enabled: i < apps.length - 1, action: () => moveApp(i, i + 1) },
+    { id: "loc", text: "Open file location", action: () => invoke("dock_open_location", { path: a.path }) },
+    { id: "bubble", text: "Add to the desktop bubble", action: () => invoke("bubble_pin", { path: a.path, name: a.name }) },
     { item: "Separator" },
     {
       id: "remove",
-      text: "Fjern fra dokken",
+      text: "Remove from the dock",
       action: () => {
         apps.splice(i, 1);
         save();
@@ -318,27 +322,32 @@ function appMenu(i) {
 async function dockMenu() {
   const jarvis = await invoke("jarvis_get").catch(() => ({ enabled: false }));
   const bubble = await invoke("bubble_enabled").catch(() => false);
+  const ss = await invoke("screensaver_get").catch(() => null);
+  const lock = await invoke("lockscreen_enabled").catch(() => false);
+  const focus = await invoke("focus_enabled").catch(() => false);
+  const winAcc = await invoke("win_accent_enabled").catch(() => false);
   popup([
-    { id: "add", text: "Legg til app …", action: addApps },
+    { id: "add", text: "Add app …", action: addApps },
     {
       id: "pins",
-      text: "Hent apper fra Windows-oppgavelinja",
+      text: "Import apps from the Windows taskbar",
       action: async () => {
         await invoke("dock_import_taskbar");
         load();
       },
     },
     { item: "Separator" },
-    { id: "wp", text: "Bakgrunner …", action: () => invoke("dock_toggle_panel", { label: "wallpapers" }) },
+    { id: "wp", text: "Wallpapers …", action: () => invoke("dock_toggle_panel", { label: "wallpapers" }) },
+    ...(ss ? [screensaverMenu(ss)] : []),
     {
       id: "taskbar",
-      text: "Skjul Windows-oppgavelinja",
+      text: "Hide the Windows taskbar",
       checked: hideTaskbar,
       action: () => invoke("dock_set_hide_taskbar", { hide: !hideTaskbar }),
     },
     {
       id: "borders",
-      text: "Jarvis-kanter på apper",
+      text: "Jarvis borders on apps",
       checked: borders,
       action: async () => {
         borders = !borders;
@@ -351,7 +360,7 @@ async function dockMenu() {
       items: [
         {
           id: "acc-auto",
-          text: "Følg bakgrunnen",
+          text: "Follow the wallpaper",
           checked: !!window.Accent?.auto,
           action: () => window.Accent.setAuto(!window.Accent.auto),
         },
@@ -362,13 +371,32 @@ async function dockMenu() {
           checked: !window.Accent.auto && window.Accent.hex === c,
           action: () => window.Accent.set(c),
         })),
+        { item: "Separator" },
+        {
+          id: "acc-win",
+          text: "Windows color follows Jarvis",
+          checked: !!winAcc,
+          action: () => invoke("win_accent_set_enabled", { on: !winAcc }),
+        },
       ],
     },
     {
       id: "bubble-on",
-      text: "Boble med apper på skrivebordet",
+      text: "App bubble on the desktop",
       checked: !!bubble,
       action: () => invoke("bubble_set_enabled", { on: !bubble }),
+    },
+    {
+      id: "lock",
+      text: "Jarvis-style lock screen (follows the wallpaper)",
+      checked: !!lock,
+      action: () => invoke("lockscreen_set_enabled", { on: !lock }),
+    },
+    {
+      id: "focus",
+      text: "Focus mode in games (still image + Jarvis red)",
+      checked: !!focus,
+      action: () => invoke("focus_set_enabled", { on: !focus }),
     },
     {
       id: "jarvis",
@@ -378,14 +406,62 @@ async function dockMenu() {
     },
     {
       id: "icons",
-      text: "Skjul ikonene på skrivebordet",
+      text: "Hide desktop icons",
       checked: hideIcons,
       action: () => invoke("dock_set_hide_icons", { hide: !hideIcons }),
     },
     { item: "Separator" },
-    { id: "off", text: "Skjul dokken (slå på igjen fra ikonet ved klokka)", action: () => invoke("dock_hide") },
-    { id: "quit", text: "Avslutt Privat Desktop", action: () => invoke("dock_quit") },
+    { id: "off", text: "Hide the dock (turn it back on from the icon by the clock)", action: () => invoke("dock_hide") },
+    { id: "quit", text: "Quit Privat Desktop", action: () => invoke("dock_quit") },
   ]);
+}
+
+// ⚙ → Skjermsparer: på/av, når den starter, og når Windows slår av skjermen.
+function screensaverMenu(ss) {
+  const fmt = (m) => (m >= 60 ? `${m / 60} h` : `${m} min`);
+  const offSec = ss.display_off_sec;
+  const offChoices = [5, 10, 15, 20, 30, 60, 120];
+  const offItems = offChoices.map((m) => ({
+    id: "ss-off-" + m,
+    text: fmt(m),
+    checked: offSec === m * 60,
+    action: () => invoke("screensaver_set_display_off", { minutes: m }),
+  }));
+  offItems.push({
+    id: "ss-off-0",
+    text: "Never",
+    checked: offSec === 0,
+    action: () => invoke("screensaver_set_display_off", { minutes: 0 }),
+  });
+  if (offSec != null && offSec !== 0 && !offChoices.some((m) => m * 60 === offSec)) {
+    const now = offSec < 60 ? `${offSec} sec` : fmt(Math.round(offSec / 60));
+    offItems.unshift({ id: "ss-off-now", text: `Now: ${now}`, checked: true, enabled: false }, { item: "Separator" });
+  }
+  return {
+    id: "ss",
+    text: "Screensaver",
+    items: [
+      {
+        id: "ss-on",
+        text: "Jarvis screensaver",
+        checked: !!ss.enabled,
+        action: () => invoke("screensaver_set", { enabled: !ss.enabled }),
+      },
+      {
+        id: "ss-delay",
+        text: `Starts after (${fmt(ss.delay_min)})`,
+        items: [1, 2, 3, 5, 10, 15, 30].map((m) => ({
+          id: "ss-d-" + m,
+          text: fmt(m),
+          checked: ss.delay_min === m,
+          action: () => invoke("screensaver_set", { delayMin: m }),
+        })),
+      },
+      { id: "ss-disp", text: "Turn off the display after", enabled: offSec != null, items: offItems },
+      { item: "Separator" },
+      { id: "ss-test", text: "Show now", action: () => invoke("screensaver_show") },
+    ],
+  };
 }
 
 async function addApps() {
@@ -407,20 +483,42 @@ function showVol(v) {
   if (!v) return;
   vol = v;
   $("volSlider").value = v.percent;
-  $("volVal").textContent = v.muted ? "av" : v.percent;
+  $("volVal").textContent = v.muted ? "off" : v.percent;
   $("volWave").classList.toggle("hidden", v.muted || v.percent === 0);
   $("volMute").classList.toggle("hidden", !(v.muted || v.percent === 0));
 }
 async function refreshVol() {
   showVol(await invoke("dock_volume", { set: null, mute: null }).catch(() => null));
 }
-$("btnVol").addEventListener("click", async () => {
+// Klikk = lydboost-panelet (Equalizer APO). Midtklikk = demp. Hover/rull = vanlig volum.
+$("btnVol").addEventListener("click", () => {
+  const r = $("btnVol").getBoundingClientRect();
+  invoke("dock_boost_flyout", { x: r.left + r.width / 2, y: r.top }).catch(() => {});
+});
+$("btnVol").addEventListener("auxclick", async (e) => {
+  if (e.button !== 1) return;
+  e.preventDefault();
   showVol(await invoke("dock_volume", { set: null, mute: !vol.muted }));
 });
 $("vol").addEventListener("contextmenu", (e) => {
   e.preventDefault();
   e.stopPropagation();
   invoke("dock_keys", { combo: "quick" });
+});
+// Hover: vinduet blir høyere oppover så den loddrette glidebryteren får plass.
+let volTimer = 0;
+$("vol").addEventListener("mouseenter", () => {
+  clearTimeout(volTimer);
+  if ($("vol").classList.contains("open")) return;
+  invoke("dock_set_tall", { tall: true }).catch(() => {});
+  $("vol").classList.add("open");
+});
+$("vol").addEventListener("mouseleave", () => {
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => {
+    $("vol").classList.remove("open");
+    setTimeout(() => !$("vol").classList.contains("open") && invoke("dock_set_tall", { tall: false }).catch(() => {}), 160);
+  }, 300);
 });
 $("volSlider").addEventListener("input", async (e) => {
   showVol(await invoke("dock_volume", { set: Number(e.target.value), mute: null }));
@@ -434,10 +532,10 @@ $("vol").addEventListener(
   },
   { passive: false }
 );
-setInterval(refreshVol, 3000);
+setInterval(() => !document.hidden && refreshVol(), 3000);
 refreshVol();
 
-const DAYS = ["søn", "man", "tir", "ons", "tor", "fre", "lør"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function tick() {
   const d = new Date();
   $("clockTime").textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -508,5 +606,9 @@ $("btnLang").addEventListener("click", async () => {
   await invoke("dock_keys", { combo: "lang" });
   setTimeout(checkLang, 400);
 });
-setInterval(checkLang, 1500);
+setInterval(() => !document.hidden && checkLang(), 1500);
+// Skjult dokk (spill i fullskjerm) spør ikke; oppdater med en gang den vises igjen.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { checkRunning(); refreshVol(); checkLang(); tick(); }
+});
 checkLang();

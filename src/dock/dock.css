@@ -80,18 +80,41 @@ html, body { background: transparent; overflow: hidden; }
 .start:hover { transform: translateY(-2px) scale(1.06); box-shadow: 0 0 0 2px hsl(calc(var(--jh, 354deg) + -2deg) calc(100% * var(--js, 1)) 75%), 0 0 18px var(--glow); }
 
 /* Lyd */
-.vol { display: flex; align-items: center; gap: 4px; }
-.vol input[type="range"] {
-  width: 0;
-  min-width: 0;
+.vol { position: relative; display: flex; align-items: center; }
+/* Loddrett glidebryter som spretter opp over knappen (flytter ikke dokken). */
+.vol-pop {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%) translateY(6px);
+  width: 40px;
+  height: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(14, 3, 6, 0.88);
+  box-shadow: inset 0 0 12px hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 56% / 0.18), 0 4px 14px rgba(0, 0, 0, 0.5);
   opacity: 0;
-  flex: none;
-  transition: width 0.18s, opacity 0.18s;
+  pointer-events: none;
+  transition: opacity 0.15s, transform 0.15s;
+}
+/* Usynlig bro så musa ikke "faller ut" mellom knappen og glidebryteren. */
+.vol-pop::after { content: ""; position: absolute; left: -6px; right: -6px; top: 100%; height: 22px; }
+.vol.open .vol-pop { opacity: 1; pointer-events: auto; transform: translateX(-50%); }
+.vol-pop input[type="range"] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 18px;
+  height: 92px;
+  margin: 0;
   accent-color: hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 96%);
 }
-.vol:hover input[type="range"], .vol.open input[type="range"] { width: 90px; opacity: 1; }
-.vol-val { width: 0; overflow: hidden; font: 600 11px var(--font); color: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 93%); transition: width 0.18s; }
-.vol:hover .vol-val, .vol.open .vol-val { width: 26px; }
+.vol-val { font: 600 11px var(--font); color: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 93%); }
 
 /* Klokke og dato */
 .clock {

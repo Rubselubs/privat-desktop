@@ -10,6 +10,9 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Du valgte bakgrunn selv mens fokusmodus sto på: ikke gå inn igjen før neste gang
+/// et spill kommer i fokus.
+static OVERRIDE: AtomicBool = AtomicBool::new(false);
 /// Fargen hele appen bruker i fokusmodus.
 pub const FOCUS_ACCENT: &str = "#e8132e";
 const ENTER_AFTER: Duration = Duration::from_secs(10);
@@ -35,6 +38,14 @@ pub fn image_path(app: &AppHandle) -> Option<std::path::PathBuf> {
     }
     let _ = app.asset_protocol_scope().allow_directory(&dir, false);
     Some(p)
+}
+
+/// Kalles når du bytter/pauser bakgrunnen selv: fokusmodus viker til neste spill.
+pub fn user_override(app: &AppHandle) {
+    if active() {
+        OVERRIDE.store(true, Ordering::SeqCst);
+        set(app, false, "du valgte bakgrunn selv");
+    }
 }
 
 #[tauri::command]
@@ -90,12 +101,13 @@ pub fn start(app: &AppHandle) {
                 Some(name) => {
                     away_since = None;
                     let t = *game_since.get_or_insert_with(Instant::now);
-                    if !active() && t.elapsed() >= ENTER_AFTER {
+                    if !active() && !OVERRIDE.load(Ordering::SeqCst) && t.elapsed() >= ENTER_AFTER {
                         set(&app, true, &name);
                     }
                 }
                 None => {
                     game_since = None;
+                    OVERRIDE.store(false, Ordering::SeqCst);
                     if active() {
                         let t = *away_since.get_or_insert_with(Instant::now);
                         if t.elapsed() >= LEAVE_AFTER {
@@ -118,7 +130,9 @@ mod imp {
         PROCESS_QUERY_LIMITED_INFORMATION,
     };
     use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
-    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONULL};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId};
 
     /// Mapper der spill ligger (Steam, Xbox/Game Pass, Epic, Riot, EA, Ubisoft, GOG, Black Desert).
     const GAME_DIRS: &[&str] = &[
@@ -135,7 +149,27 @@ mod imp {
     /// Programmer i spillmappene som ikke er spill.
     const NOT_GAMES: &[&str] = &["wallpaper_engine", "wallpaper32.exe", "wallpaper64.exe", "crashreport", "launcher.exe"];
 
-    fn exe_of_foreground() -> Option<String> {
+    /// Dekker vinduet hele skjermen sin?
+    fn covers_monitor(fg: HWND) -> bool {
+        unsafe {
+            let mut r = RECT::default();
+            if GetWindowRect(fg, &mut r).is_err() {
+                return false;
+            }
+            let hm = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
+            if hm.0.is_null() {
+                return false;
+            }
+            let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+            if !GetMonitorInfoW(hm, &mut mi).as_bool() {
+                return false;
+            }
+            let m = mi.rcMonitor;
+            r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
+        }
+    }
+
+    fn exe_of_foreground() -> Option<(String, HWND)> {
         unsafe {
             let fg = GetForegroundWindow();
             if fg.0.is_null() {
@@ -151,13 +185,13 @@ mod imp {
             let mut len = buf.len() as u32;
             let ok = QueryFullProcessImageNameW(hp, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
             let _ = CloseHandle(hp);
-            ok.then(|| String::from_utf16_lossy(&buf[..len as usize]))
+            ok.then(|| (String::from_utf16_lossy(&buf[..len as usize]), fg))
         }
     }
 
     /// Navnet på spillet i fokus, eller None.
     pub fn foreground_game() -> Option<String> {
-        let exe = exe_of_foreground()?;
+        let (exe, fg) = exe_of_foreground()?;
         let low = exe.to_lowercase();
         let name = exe.rsplit('\\').next().unwrap_or(&exe).to_string();
         if NOT_GAMES.iter().any(|n| low.contains(n)) {
@@ -166,7 +200,12 @@ mod imp {
         if GAME_DIRS.iter().any(|d| low.contains(d)) {
             return Some(name);
         }
-        // Andre spill i ekte fullskjerm (Direct3D) teller også.
+        // Andre spill i ekte fullskjerm (Direct3D) teller også, men bare når vinduet i
+        // fokus faktisk dekker skjermen (Windows kan henge igjen på «D3D-fullskjerm»
+        // etter et spill, og da ble skrivebordet regnet som spill).
+        if low.ends_with("\\explorer.exe") || !covers_monitor(fg) {
+            return None;
+        }
         let full = unsafe { SHQueryUserNotificationState() }.map(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN).unwrap_or(false);
         full.then_some(name)
     }

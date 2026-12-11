@@ -665,6 +665,7 @@ pub async fn wallpaper_save_config(app: AppHandle, mut config: WallpaperSettings
 /// Velg bakgrunn. `monitor` = None betyr alle skjermer.
 #[tauri::command]
 pub async fn wallpaper_set(app: AppHandle, path: String, monitor: Option<usize>) {
+    crate::modules::focus::user_override(&app);
     let c = cfg(&app);
     match monitor {
         Some(m) if c.monitor_mode == "each" => set_current(&app, m, path),
@@ -681,6 +682,7 @@ pub async fn wallpaper_set(app: AppHandle, path: String, monitor: Option<usize>)
 
 #[tauri::command]
 pub async fn wallpaper_next(app: AppHandle) {
+    crate::modules::focus::user_override(&app);
     next(&app);
 }
 

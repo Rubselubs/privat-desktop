@@ -35,6 +35,23 @@ public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, 
 $aktiv = [int]((Get-ItemProperty $reg).ScreenSaveActive -eq "1" -and (Get-ItemProperty $reg)."SCRNSAVE.EXE")
 [void][PD.Spi]::SystemParametersInfo(17, [uint32]$aktiv, [IntPtr]::Zero, 3)
 
+# Windows-bakgrunnen tilbake, hvis installasjonen byttet den
+$bgBackup = Join-Path $mappe "for-jarvis-bakgrunn.json"
+if (Test-Path $bgBackup) {
+    $g = Get-Content $bgBackup -Raw | ConvertFrom-Json
+    $naaBg = (Get-ItemProperty $reg).Wallpaper
+    if ($naaBg -match '(?i)Jarvis-bakgrunn') {
+        if ($null -ne $g.WallpaperStyle) { Set-ItemProperty $reg -Name WallpaperStyle -Value ([string]$g.WallpaperStyle) }
+        if ($null -ne $g.TileWallpaper) { Set-ItemProperty $reg -Name TileWallpaper -Value ([string]$g.TileWallpaper) }
+        Add-Type -Namespace PD -Name Bg -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern bool SystemParametersInfo(uint a, uint b, string c, uint d);
+'@
+        [void][PD.Bg]::SystemParametersInfo(20, 0, [string]$g.Wallpaper, 3)
+        Skriv "Den gamle Windows-bakgrunnen er tilbake." Green
+    }
+}
+
 Start-Sleep -Milliseconds 300
 Remove-Item $mappe -Recurse -Force -ErrorAction SilentlyContinue
 Skriv "Jarvis-skjermspareren er fjernet. Privat Desktop sin egen skjermsparer virker som før." Green

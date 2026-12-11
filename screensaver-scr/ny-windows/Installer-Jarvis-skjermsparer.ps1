@@ -57,7 +57,31 @@ public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, 
     Skriv " - Privat Desktop 0.14.15 eller nyere lar den stå på. (Eldre versjoner slår den av når appen starter.)"
     Skriv " - Endre ventetid: Innstillinger > Personalisering > Låseskjerm > Skjermsparer."
 
-    $svar = Read-Host "`nVil du se den nå? (J/N)"
+    # Valgfritt: samme bilde som Windows-bakgrunn, så det vises når appen er lukket.
+    $bilde = Join-Path $her "Jarvis-bakgrunn-4K.jpg"
+    if (Test-Path $bilde) {
+        $svar = Read-Host "`nVil du også ha Jarvis-bildet som Windows-bakgrunn (vises når appen er lukket)? (J/N)"
+        if ($svar -match '^[jJyY]') {
+            $bgBackup = Join-Path $mappe "for-jarvis-bakgrunn.json"
+            if (-not (Test-Path $bgBackup)) {
+                $p = Get-ItemProperty $reg
+                $gammel = [ordered]@{ Wallpaper = $p.Wallpaper; WallpaperStyle = $p.WallpaperStyle; TileWallpaper = $p.TileWallpaper }
+                [IO.File]::WriteAllText($bgBackup, ($gammel | ConvertTo-Json), $utf8)
+            }
+            $mal = Join-Path $mappe "Jarvis-bakgrunn-4K.jpg"
+            Copy-Item $bilde $mal -Force
+            Set-ItemProperty $reg -Name WallpaperStyle -Value "10"   # Fyll
+            Set-ItemProperty $reg -Name TileWallpaper -Value "0"
+            Add-Type -Namespace PD -Name Bg -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern bool SystemParametersInfo(uint a, uint b, string c, uint d);
+'@
+            [void][PD.Bg]::SystemParametersInfo(20, 0, $mal, 3)   # SPI_SETDESKWALLPAPER
+            Skriv "Windows-bakgrunnen er nå Jarvis-bildet." Green
+        }
+    }
+
+    $svar = Read-Host "`nVil du se skjermspareren nå? (J/N)"
     if ($svar -match '^[jJyY]') {
         Skriv "Ikke rør musa et par sekunder... (rør musa eller trykk en tast for å lukke)"
         Start-Sleep -Seconds 1

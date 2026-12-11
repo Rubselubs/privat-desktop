@@ -86,7 +86,9 @@ fn apply_windows_settings(app: &AppHandle, first: bool) {
     let st = app.state::<SettingsState>();
     #[cfg(windows)]
     {
-        if win::windows_saver_active() {
+        if win::windows_saver_active() && win::windows_saver_is_jarvis() {
+            log("Windows-skjermsparer er Jarvis-reserven: lar den stå på");
+        } else if win::windows_saver_active() {
             log("slår av Windows sin egen skjermsparer");
             win::set_windows_saver(false);
             st.update(|x| x.screensaver.win_saver_was_on = true);

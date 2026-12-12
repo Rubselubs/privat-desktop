@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Jarvis for YouTube Music og Google Docs",
+  "version": "1.0.0",
+  "description": "Privat Desktop: rødt Jarvis-HUD i YouTube Music og rundt Google Docs. Bare utseende, følger Jarvis-fargen.",
+  "permissions": ["storage"],
+  "background": { "service_worker": "bakgrunn.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "css": ["ytmusic-base.css", "ytmusic.css"],
+      "js": ["jarvis.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://docs.google.com/document/*"],
+      "css": ["docs.css"],
+      "js": ["jarvis.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

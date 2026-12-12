@@ -3,7 +3,7 @@
 //! Gjør ingenting hvis temaet ikke er installert.
 //! Samme for Discord-temaet (Vencord/BetterDiscord), som laster fila på nytt selv.
 
-fn hsl_rgb(h: f64, s: f64, l: f64) -> String {
+pub(super) fn hsl_rgb(h: f64, s: f64, l: f64) -> String {
     let h = ((h % 360.0) + 360.0) % 360.0 / 360.0;
     if s <= 0.0 {
         let v = (l * 255.0).round();
@@ -28,7 +28,7 @@ fn hsl_rgb(h: f64, s: f64, l: f64) -> String {
 }
 
 /// Jarvis-fargen som fargetone (grader) og metningsfaktor (js), som i appens CSS.
-fn hue_js(hex: &str) -> (String, f64, f64) {
+pub(super) fn hue_js(hex: &str) -> (String, f64, f64) {
     let hex = if hex.len() == 7 && hex.starts_with('#') && u32::from_str_radix(&hex[1..], 16).is_ok() { hex.to_lowercase() } else { "#ff3347".into() };
     let ch = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0) as f64 / 255.0;
     let (r, g, b) = (ch(1), ch(3), ch(5));

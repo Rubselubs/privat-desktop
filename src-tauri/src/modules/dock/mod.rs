@@ -968,6 +968,11 @@ static VP_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(
 fn volpop_hide(app: &AppHandle) {
     VP_GEN.fetch_add(1, Ordering::Relaxed);
     if let Some(w) = app.get_webview_window(VOLPOP) {
+        // Vist med ShowWindow direkte (uten fokus), så Tauri tror vinduet allerede er
+        // skjult og w.hide() gjør ingenting. Skjul det på samme måte som det ble vist.
+        #[cfg(windows)]
+        win::show_dock(w.hwnd().map(|h| h.0 as isize).unwrap_or(0), false);
+        #[cfg(not(windows))]
         let _ = w.hide();
     }
 }

@@ -33,8 +33,6 @@ const HEIGHT: f64 = 104.0;
 const MARGIN: f64 = 6.0;
 /// Hvor mye plass nederst som holdes av til dokken når den erstatter oppgavelinja.
 const RESERVE: f64 = 76.0;
-/// Ekstra høyde over dokken mens den loddrette volum-glidebryteren vises.
-const TALL_EXTRA: f64 = 110.0;
 /// Sendes når dokkens innstillinger/apper endres.
 pub const EVT_DOCK: &str = "dock-changed";
 
@@ -51,8 +49,6 @@ pub struct DockState {
     hidden_for_fullscreen: AtomicBool,
     /// Dokken holder av plass nederst (som oppgavelinja).
     appbar: AtomicBool,
-    /// Høyere vindu mens volum-glidebryteren er åpen (vokser oppover).
-    tall: AtomicBool,
 }
 
 fn dock_hwnd(app: &AppHandle) -> isize {
@@ -316,7 +312,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         .always_on_top(true)
         .focused(false)
         .visible(false)
-        .inner_size(w0, HEIGHT + TALL_EXTRA)
+        .inner_size(w0, HEIGHT)
         .build()?;
     place(app, &win)?;
     win.show()?;
@@ -344,10 +340,7 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow) -> tauri::Result<()> {
     let mon = m.size();
     let want = *app.state::<DockState>().width.lock().unwrap();
     let w = ((want * scale).round() as u32).min(wa.size.width.saturating_sub(40)).max(200);
-    // Vinduet er alltid høyt nok til volum-glidebryteren; plassen over dokken klippes
-    // bort (klikk går gjennom) til glidebryteren åpnes. Å endre størrelsen på vinduet
-    // ga et blink der dokken hoppet et øyeblikk.
-    let h = ((HEIGHT + TALL_EXTRA) * scale).round() as u32;
+    let h = (HEIGHT * scale).round() as u32;
     let margin = (MARGIN * scale).round() as i32;
     // Holder dokken av plass selv (oppgavelinja skjult): helt nederst på skjermen.
     // Ellers rett over oppgavelinja.
@@ -365,15 +358,7 @@ fn place(app: &AppHandle, win: &tauri::WebviewWindow) -> tauri::Result<()> {
     if win.inner_size().ok() != Some(size) {
         win.set_size(size)?;
     }
-    apply_clip(app, w, h, scale);
     Ok(())
-}
-
-/// Klipper bort den usynlige plassen over dokken, unntatt mens volumet er åpent.
-fn apply_clip(app: &AppHandle, w: u32, h: u32, scale: f64) {
-    let tall = app.state::<DockState>().tall.load(Ordering::Relaxed);
-    let top = if tall { 0 } else { (TALL_EXTRA * scale).round() as i32 };
-    win::set_clip(dock_hwnd(app), w as i32, h as i32, top);
 }
 
 pub fn set_enabled(app: &AppHandle, on: bool) {
@@ -971,15 +956,65 @@ pub async fn dock_set_hide_taskbar(app: AppHandle, hide: bool) {
     notify(&app);
 }
 
-/// dock.js: volum-glidebryteren åpnes/lukkes (vinduet vokser oppover).
+/// Loddrett volum-glidebryter i et eget lite vindu over volumknappen.
+/// (Å endre dokkvinduet selv ga et blink.) Vises mens musa er over knappen
+/// eller over glidebryteren; skjules 300 ms etter at den har forlatt begge.
+const VOLPOP: &str = "volpop";
+const VOLPOP_W: f64 = 48.0;
+const VOLPOP_H: f64 = 146.0;
+static VP_DOCK: AtomicBool = AtomicBool::new(false);
+static VP_POP: AtomicBool = AtomicBool::new(false);
+static VP_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 #[tauri::command]
-pub async fn dock_set_tall(app: AppHandle, tall: bool) {
-    app.state::<DockState>().tall.store(tall, Ordering::Relaxed);
-    if let Some(w) = app.get_webview_window(LABEL) {
-        if let (Ok(sz), Ok(scale)) = (w.inner_size(), w.scale_factor()) {
-            apply_clip(&app, sz.width, sz.height, scale);
-        }
+pub async fn dock_volpop(app: AppHandle, who: String, on: bool, x: Option<f64>, y: Option<f64>) -> Result<(), String> {
+    if who == "pop" { &VP_POP } else { &VP_DOCK }.store(on, Ordering::Relaxed);
+    let gen = VP_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    if !on {
+        let a = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            if VP_GEN.load(Ordering::Relaxed) == gen && !VP_DOCK.load(Ordering::Relaxed) && !VP_POP.load(Ordering::Relaxed) {
+                if let Some(w) = a.get_webview_window(VOLPOP) {
+                    let _ = w.hide();
+                }
+            }
+        });
+        return Ok(());
     }
+    let (Some(x), Some(y)) = (x, y) else { return Ok(()) };
+    let dock = app.get_webview_window(LABEL).ok_or("ingen dokk")?;
+    let pos = dock.outer_position().map_err(|e| e.to_string())?;
+    let scale = dock.scale_factor().unwrap_or(1.0);
+    let (pw, ph) = ((VOLPOP_W * scale).round() as i32, (VOLPOP_H * scale).round() as i32);
+    let px = pos.x + (x * scale) as i32 - pw / 2;
+    let py = pos.y + ((y - 6.0) * scale) as i32 - ph;
+    let win = match app.get_webview_window(VOLPOP) {
+        Some(w) => w,
+        None => WebviewWindowBuilder::new(&app, VOLPOP, WebviewUrl::App("dock/volpop.html".into()))
+            .title("Volume")
+            .data_directory(crate::shared_webview::dir(&app))
+            .additional_browser_args(crate::shared_webview::ARGS)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .resizable(false)
+            .skip_taskbar(true)
+            .always_on_top(true)
+            .focused(false)
+            .visible(false)
+            .inner_size(VOLPOP_W, VOLPOP_H)
+            .build()
+            .map_err(|e| e.to_string())?,
+    };
+    let _ = win.set_size(PhysicalSize::new(pw as u32, ph as u32));
+    let _ = win.set_position(PhysicalPosition::new(px, py));
+    let _ = win.emit("volpop-open", ());
+    #[cfg(windows)]
+    win::show_dock(win.hwnd().map(|h| h.0 as isize).unwrap_or(0), true);
+    #[cfg(not(windows))]
+    let _ = win.show();
+    Ok(())
 }
 
 /// dock.js melder hvor bred dokken må være (logiske piksler).

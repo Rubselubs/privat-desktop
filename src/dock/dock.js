@@ -482,8 +482,6 @@ let vol = { percent: 0, muted: false };
 function showVol(v) {
   if (!v) return;
   vol = v;
-  $("volSlider").value = v.percent;
-  $("volVal").textContent = v.muted ? "off" : v.percent;
   $("volWave").classList.toggle("hidden", v.muted || v.percent === 0);
   $("volMute").classList.toggle("hidden", !(v.muted || v.percent === 0));
 }
@@ -505,24 +503,12 @@ $("vol").addEventListener("contextmenu", (e) => {
   e.stopPropagation();
   invoke("dock_keys", { combo: "quick" });
 });
-// Hover: vinduet blir høyere oppover så den loddrette glidebryteren får plass.
-let volTimer = 0;
+// Hover: loddrett glidebryter i et eget lite vindu over knappen (dokken endres ikke).
 $("vol").addEventListener("mouseenter", () => {
-  clearTimeout(volTimer);
-  if ($("vol").classList.contains("open")) return;
-  invoke("dock_set_tall", { tall: true }).catch(() => {});
-  $("vol").classList.add("open");
+  const r = $("btnVol").getBoundingClientRect();
+  invoke("dock_volpop", { who: "dock", on: true, x: r.left + r.width / 2, y: r.top }).catch(() => {});
 });
-$("vol").addEventListener("mouseleave", () => {
-  clearTimeout(volTimer);
-  volTimer = setTimeout(() => {
-    $("vol").classList.remove("open");
-    setTimeout(() => !$("vol").classList.contains("open") && invoke("dock_set_tall", { tall: false }).catch(() => {}), 160);
-  }, 300);
-});
-$("volSlider").addEventListener("input", async (e) => {
-  showVol(await invoke("dock_volume", { set: Number(e.target.value), mute: null }));
-});
+$("vol").addEventListener("mouseleave", () => invoke("dock_volpop", { who: "dock", on: false, x: null, y: null }).catch(() => {}));
 $("vol").addEventListener(
   "wheel",
   async (e) => {

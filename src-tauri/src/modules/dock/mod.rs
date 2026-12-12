@@ -683,6 +683,7 @@ pub async fn dock_focus(hwnd: isize) -> bool {
 /// Fester et åpent program i dokken (også Store-apper og nettleser-apper).
 #[tauri::command]
 pub async fn dock_pin(app: AppHandle, path: String, name: String) -> bool {
+    let path = win::steam_fix(&path);
     let is_shell = path.to_ascii_lowercase().starts_with("shell:appsfolder\\");
     let p = PathBuf::from(&path);
     if !is_shell && !(p.is_file() && is_app_file(&p)) {

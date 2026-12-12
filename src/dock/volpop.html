@@ -46,9 +46,6 @@
       const p = Math.max(0, Math.min(100, vol.percent + (e.deltaY < 0 ? 2 : -2)));
       show(await invoke("dock_volume", { set: p, mute: null }));
     }, { passive: false });
-    const hover = (on) => invoke("dock_volpop", { who: "pop", on, x: null, y: null }).catch(() => {});
-    document.documentElement.addEventListener("mouseenter", () => hover(true));
-    document.documentElement.addEventListener("mouseleave", () => hover(false));
     listen("volpop-open", refresh);
     refresh();
   </script>

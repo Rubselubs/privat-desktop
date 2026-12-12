@@ -1,0 +1,87 @@
+/* Jarvis-laget for YouTube Music (Privat Desktop).
+   --jh = fargetone, --js = metning (settes av jarvis.js fra Jarvis-fargen i appen).
+   Grunnlaget (ytmusic-base.css) bruker --ctp-*-fargene; her blir de Jarvis-farger. */
+
+html:not(.style-scope) {
+  --jv-a: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60%);
+  --jv-line: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.38);
+  --jv-glow: hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 56% / 0.45);
+
+  --ctp-text: hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 95%);
+  --ctp-subtext1: hsl(var(--jh, 354deg) calc(38% * var(--js, 1)) 78%);
+  --ctp-subtext0: hsl(var(--jh, 354deg) calc(33% * var(--js, 1)) 68%);
+  --ctp-overlay2: hsl(var(--jh, 354deg) calc(22% * var(--js, 1)) 60%);
+  --ctp-overlay1: hsl(var(--jh, 354deg) calc(20% * var(--js, 1)) 52%);
+  --ctp-overlay0: hsl(var(--jh, 354deg) calc(20% * var(--js, 1)) 44%);
+  --ctp-surface2: hsl(var(--jh, 354deg) calc(40% * var(--js, 1)) 24%);
+  --ctp-surface1: hsl(var(--jh, 354deg) calc(40% * var(--js, 1)) 18%);
+  --ctp-surface0: hsl(var(--jh, 354deg) calc(40% * var(--js, 1)) 13%);
+  --ctp-base: hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 6%);
+  --ctp-mantle: hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 4.5%);
+  --ctp-crust: hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 3%);
+  --ctp-red: var(--jv-a);
+  --ctp-maroon: hsl(calc(var(--jh, 354deg) - 4deg) calc(85% * var(--js, 1)) 42%);
+  --ctp-mauve: var(--jv-a);
+  --ctp-accent: var(--jv-a) !important;
+}
+
+/* Myke røde gradienter bak alt (ingen skannelinjer) */
+body {
+  background:
+    radial-gradient(1100px 620px at 88% -8%, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 46% / 0.20), transparent 62%),
+    radial-gradient(900px 560px at -6% 108%, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 42% / 0.13), transparent 60%),
+    linear-gradient(180deg, hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 7%), hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 3.5%))
+    fixed !important;
+}
+div.background-gradient.style-scope.ytmusic-browse-response,
+ytmusic-player-page[is-mweb-modernization-enabled] .background-gradient.ytmusic-player-page {
+  background: transparent !important;
+}
+
+/* HUD-linjer: under toppfeltet, over spillerlinja, langs sidemenyen */
+ytmusic-app-layout #nav-bar-background.ytmusic-app-layout {
+  background: linear-gradient(180deg, hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 5% / 0.96), hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 6% / 0.90)) !important;
+  border-bottom: 1px solid var(--jv-line) !important;
+}
+ytmusic-app[is-bauhaus-sidenav-enabled] #guide-wrapper.ytmusic-app,
+ytmusic-app-layout #mini-guide-background.ytmusic-app-layout {
+  background: linear-gradient(180deg, hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 5% / 0.94), hsl(var(--jh, 354deg) calc(60% * var(--js, 1)) 9% / 0.90)) !important;
+  border-right: 1px solid var(--jv-line) !important;
+}
+div#player-bar-background.style-scope.ytmusic-app-layout {
+  background:
+    linear-gradient(90deg, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50% / 0.16), transparent 30%, transparent 70%, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50% / 0.16)),
+    hsl(var(--jh, 354deg) calc(45% * var(--js, 1)) 5%) !important;
+  border-top: 1px solid var(--jv-line) !important;
+  box-shadow: 0 -2px 18px -6px var(--jv-glow) !important;
+}
+
+/* Tidslinja og volum i Jarvis-farge, med glød */
+tp-yt-paper-slider#progress-bar.style-scope.ytmusic-player-bar,
+#volume-slider.ytmusic-player-bar,
+#expand-volume-slider.ytmusic-player-bar {
+  --paper-slider-active-color: var(--jv-a) !important;
+  --paper-slider-knob-color: var(--jv-a) !important;
+  --paper-slider-knob-start-color: var(--jv-a) !important;
+  --paper-slider-knob-start-border-color: var(--jv-a) !important;
+}
+#primaryProgress.tp-yt-paper-progress {
+  background: var(--jv-a) !important;
+  box-shadow: 0 0 8px var(--jv-glow) !important;
+}
+
+/* HUD-hjørner på store omslag (spillersiden) */
+ytmusic-player#player.ytmusic-player-page {
+  outline: 1px solid var(--jv-line);
+  outline-offset: 6px;
+  box-shadow: 0 0 40px -10px var(--jv-glow);
+}
+
+/* Valgt meny-element og knapper */
+ytmusic-guide-entry-renderer[active] tp-yt-paper-item.ytmusic-guide-entry-renderer {
+  background: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.16) !important;
+  box-shadow: inset 2px 0 0 var(--jv-a) !important;
+}
+a.yt-simple-endpoint.style-scope.ytmusic-chip-cloud-chip-renderer {
+  border: 1px solid var(--jv-line) !important;
+}

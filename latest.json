@@ -1,0 +1,11 @@
+{
+  "version": "0.14.27",
+  "notes": "Volume slider closes again",
+  "pub_date": "2026-12-12T02:36:26Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUblA3UysyV2FCcEVXS3hlRnp1a2lZUXBaNWdyNWZndGV6R2RFeWV1YWR2VDZpSDgxcWVUa2FtOWlabFBaNitNRjRrUFdMUE1QWXhKY2hVQUxLOWR5dE1kRVl2QTdLMmdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDQyOTc1CWZpbGU6UHJpdmF0IERlc2t0b3BfMC4xNC4yN194NjQtc2V0dXAuZXhlCXZlcnNpb246MC4xNC4yNwpYdjhqTzVZR0orazl3YkVmK28ydHVZaVNqS0xSU1ZBL2dDYWpCQlBNMUczMnhacFplcCsvL0drQys4MXI5bzFqazJmbTZ4ck8rL1FGczlPTmVFSERBZz09Cg==",
+      "url": "https://raw.githubusercontent.com/Rubselubs/privat-desktop/updates/PrivatDesktop_0.14.27_x64-setup.exe"
+    }
+  }
+}

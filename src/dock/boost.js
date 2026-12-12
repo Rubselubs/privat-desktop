@@ -19,6 +19,22 @@ function paint() {
   $("st").textContent = vals.boost > 0 ? "on " + fmt(vals.boost) : "off";
 }
 
+// Høyden måles fra innholdet (ikke fra boksen, som fyller hele vinduet:
+// da vokste panelet litt for hver gang det ble åpnet).
+let lastH = 0;
+async function placeBox(force) {
+  const hd = document.querySelector(".hd");
+  const h = Math.ceil(hd.offsetHeight + 8 + document.querySelector(".cols").offsetHeight + 20 + 2 + 10);
+  if (!force) {
+    // Bare endre størrelse mens panelet er åpent (place viser vinduet).
+    if (Math.abs(h - lastH) < 2) return;
+    const vis = await window.__TAURI__.window.getCurrentWindow().isVisible().catch(() => false);
+    if (!vis) return;
+  }
+  lastH = h;
+  invoke("boost_flyout_place", { w: 560, h }).catch(() => {});
+}
+
 function save() {
   clearTimeout(saveT);
   saveT = setTimeout(() => invoke("boost_set", { values: vals }).catch((e) => ($("st").textContent = String(e))), 120);
@@ -42,10 +58,7 @@ async function load() {
   else paint();
   refreshMute();
   await loadMixer();
-  requestAnimationFrame(() => {
-    const b = $("box");
-    invoke("boost_flyout_place", { w: 560, h: b.scrollHeight + 12 }).catch(() => {});
-  });
+  requestAnimationFrame(() => placeBox(true));
 }
 
 for (const k of KEYS) {
@@ -140,7 +153,7 @@ async function loadMixer() {
     exeIcon(a.exe).then((u) => u && (row.querySelector(".ic").innerHTML = `<img src="${u}" alt="" />`));
     box.appendChild(row);
   }
-  if (!$("box").hidden) requestAnimationFrame(() => invoke("boost_flyout_place", { w: 560, h: $("box").scrollHeight + 12 }).catch(() => {}));
+  requestAnimationFrame(() => placeBox(false));
 }
 setInterval(() => !document.hidden && loadMixer(), 3000);
 

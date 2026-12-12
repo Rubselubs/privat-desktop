@@ -764,6 +764,7 @@ const BOOST: &str = "boostflyout";
 /// Lydboost-panelet over volumknappen (Equalizer APO).
 #[tauri::command]
 pub async fn dock_boost_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
+    volpop_hide(&app);
     open_flyout(&app, BOOST, "dock/boost.html", "Sound boost", "boost-open", x, y)
 }
 
@@ -962,25 +963,22 @@ pub async fn dock_set_hide_taskbar(app: AppHandle, hide: bool) {
 const VOLPOP: &str = "volpop";
 const VOLPOP_W: f64 = 48.0;
 const VOLPOP_H: f64 = 146.0;
-static VP_DOCK: AtomicBool = AtomicBool::new(false);
-static VP_POP: AtomicBool = AtomicBool::new(false);
 static VP_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
+fn volpop_hide(app: &AppHandle) {
+    VP_GEN.fetch_add(1, Ordering::Relaxed);
+    if let Some(w) = app.get_webview_window(VOLPOP) {
+        let _ = w.hide();
+    }
+}
+
+/// Viser glidebryteren over volumknappen. Skjules av en tråd som følger musa:
+/// når den har vært utenfor både knappen og glidebryteren i ~300 ms.
+/// (Musehendelser i vinduene var upålitelige: den kunne bli stående åpen.)
 #[tauri::command]
 pub async fn dock_volpop(app: AppHandle, who: String, on: bool, x: Option<f64>, y: Option<f64>) -> Result<(), String> {
-    if who == "pop" { &VP_POP } else { &VP_DOCK }.store(on, Ordering::Relaxed);
-    let gen = VP_GEN.fetch_add(1, Ordering::Relaxed) + 1;
-    if !on {
-        let a = app.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(300));
-            if VP_GEN.load(Ordering::Relaxed) == gen && !VP_DOCK.load(Ordering::Relaxed) && !VP_POP.load(Ordering::Relaxed) {
-                if let Some(w) = a.get_webview_window(VOLPOP) {
-                    let _ = w.hide();
-                }
-            }
-        });
-        return Ok(());
+    if who != "dock" || !on {
+        return Ok(()); // musa-tråden avgjør når den skjules
     }
     let (Some(x), Some(y)) = (x, y) else { return Ok(()) };
     let dock = app.get_webview_window(LABEL).ok_or("ingen dokk")?;
@@ -1014,6 +1012,30 @@ pub async fn dock_volpop(app: AppHandle, who: String, on: bool, x: Option<f64>, 
     win::show_dock(win.hwnd().map(|h| h.0 as isize).unwrap_or(0), true);
     #[cfg(not(windows))]
     let _ = win.show();
+    // Område som holder den åpen: glidebryteren + knappen under (fysiske piksler).
+    let half = (26.0 * scale) as i32;
+    let (l, r) = (px.min(px + pw / 2 - half), (px + pw).max(px + pw / 2 + half));
+    let (t, b) = (py, pos.y + ((y + 44.0) * scale) as i32);
+    let gen = VP_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    let a = app.clone();
+    std::thread::spawn(move || {
+        let mut out = 0;
+        loop {
+            std::thread::sleep(Duration::from_millis(100));
+            if VP_GEN.load(Ordering::Relaxed) != gen {
+                return;
+            }
+            let inside = a.cursor_position().map(|c| {
+                let (cx, cy) = (c.x as i32, c.y as i32);
+                cx >= l && cx <= r && cy >= t && cy <= b
+            });
+            out = if inside.unwrap_or(false) { 0 } else { out + 1 };
+            if out >= 3 {
+                volpop_hide(&a);
+                return;
+            }
+        }
+    });
     Ok(())
 }
 

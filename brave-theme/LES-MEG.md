@@ -17,7 +17,7 @@ Brave lar ikke skript legge inn utvidelser selv, så du gjør to klikk i `brave:
 
 ## Farger
 - Privat Desktop skriver `Stil\accent.json` når Jarvis-fargen endres. YT Music og Docs bytter farge innen 3 sekunder.
-- Fanefargene (`Tema\manifest.json`) skrives også, men Brave bruker dem først neste gang Brave startes.
+- Fanene i Brave (`Tema`) er alltid Jarvis-røde.
 
 ## Tilbake til vanlig
 `brave://extensions` → fjern begge Jarvis-utvidelsene. Brave → Innstillinger → Utseende → *Tilbakestill til standard* for temaet.

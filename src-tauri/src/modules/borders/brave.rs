@@ -1,8 +1,7 @@
 //! Jarvis-tema i Brave (brave-theme/ i repoet, lagt inn av Installer-Brave-Jarvis.ps1 i
 //! %LOCALAPPDATA%\PrivatDesktop\Brave-Jarvis). Når Jarvis-fargen endres:
 //!   * Stil\accent.json: YT Music/Docs-utvidelsen leser den hvert 3. s og bytter farge med en gang.
-//!   * Tema\manifest.json: fanefargene. Brave bygger temaet på nytt ved neste oppstart
-//!     når "Cached Theme.pak" er slettet.
+//!   * Tema (fanefargene) er fast Jarvis-rød og røres ikke.
 //! Gjør ingenting hvis temaet ikke er installert.
 
 use super::steam::{hsl_rgb, hue_js};
@@ -39,6 +38,7 @@ pub fn accent_json(hex: &str) -> String {
     format!("{{\"hex\": \"{hex}\", \"jh\": {h:.1}, \"js\": {js:.2}}}")
 }
 
+#[allow(dead_code)]
 pub fn theme_manifest(hex: &str) -> String {
     let (hex, h, js) = hj(hex);
     let lines: Vec<String> = THEME.iter().map(|(n, sm, l)| format!("      \"{n}\": [{}]", hsl_rgb(h, sm * js, *l))).collect();
@@ -68,10 +68,7 @@ pub fn write(hex: &str) {
     if stil.join("manifest.json").is_file() {
         write_if_changed(&stil.join("accent.json"), &accent_json(hex));
     }
-    let tema = root.join("Tema");
-    if tema.join("manifest.json").is_file() && write_if_changed(&tema.join("manifest.json"), &theme_manifest(hex)) {
-        let _ = std::fs::remove_file(tema.join("Cached Theme.pak"));
-    }
+    // Fanefargene (Tema) står fast i Jarvis-rødt (Ruben valgte det): bare sidene følger fargen.
 }
 
 #[cfg(test)]

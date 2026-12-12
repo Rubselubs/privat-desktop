@@ -136,7 +136,8 @@ Skriv "Jarvis-farge: $($f.hex)"
 $accent = '{"hex": "' + $f.hex + '", "jh": ' + $f.h.ToString("0.0", $ci) + ', "js": ' + $f.js.ToString("0.00", $ci) + '}'
 [IO.File]::WriteAllText((Join-Path $stilMappe "accent.json"), $accent, $utf8)
 
-$manifest = Lag-TemaManifest $f
+# Fanene i Brave er alltid Jarvis-røde; bare YT Music/Docs følger fargen
+$manifest = Lag-TemaManifest @{ hex = "#ff3347"; h = 354.1; js = 1.0 }
 $temaFil = Join-Path $temaMappe "manifest.json"
 $gammel = if (Test-Path $temaFil) { [IO.File]::ReadAllText($temaFil) } else { "" }
 if ($gammel -ne $manifest) {
@@ -163,7 +164,7 @@ $harStil = $innlest.Contains('Brave-Jarvis\\Stil')
 if ($harTema -and $harStil) {
     Skriv "`nFerdig! Begge er allerede lastet inn i Brave, og er nå oppdatert." Green
     if ($gammel -ne $manifest -and (Get-Process brave -ErrorAction SilentlyContinue)) {
-        Skriv "Start Brave på nytt for å få de nye fargene på fanene." Yellow
+        Skriv "Start Brave på nytt for å få røde faner." Yellow
     }
     Slutt 0
 }
@@ -186,6 +187,5 @@ if (-not $harStil) {
 Skriv "`nMappa ligger her: $mal"
 Skriv "Ikke flytt eller slett den: Brave leser temaet derfra hver gang."
 Skriv "Bytter du Jarvis-farge i Privat Desktop, følger YT Music og Docs etter av seg selv."
-Skriv "Fanene i Brave får den nye fargen neste gang Brave startes."
 Skriv "Tilbake til vanlig: brave://extensions -> fjern 'Jarvis', og Innstillinger -> Utseende -> Tilbakestill tema."
 Slutt 0

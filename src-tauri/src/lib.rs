@@ -223,7 +223,7 @@ pub fn run() {
             modules::dock::dock_toggle_panel,
             modules::dock::dock_set_hide_taskbar,
             modules::dock::dock_set_width,
-            modules::dock::dock_set_tall,
+            modules::dock::dock_volpop,
             modules::dock::dock_running,
             modules::dock::dock_import_taskbar,
             modules::dock::dock_volume,

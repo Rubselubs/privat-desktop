@@ -101,6 +101,12 @@ mod stub {
     pub fn restore_window(_hwnd: isize) -> bool {
         false
     }
+    pub fn restore_windows(_hwnds: &[isize]) -> bool {
+        false
+    }
+    pub fn still_parked(_hwnd: isize) -> bool {
+        false
+    }
     pub fn window_alive(_hwnd: isize) -> bool {
         false
     }
@@ -772,6 +778,7 @@ mod imp {
         }
         let mut cache: std::collections::HashMap<u32, Option<String>> = Default::default();
         list.into_iter()
+            .filter(|(_, h)| !is_parked_min(*h))
             .filter_map(|(pid, h)| {
                 let exe = cache.entry(pid).or_insert_with(|| exe_of_pid(pid)).clone()?;
                 Some(Win { hwnd: h, exe, aumid: aumid_of_window(h) })
@@ -860,8 +867,51 @@ mod imp {
         Ok(n)
     }
 
+    /// Spillvinduer "i tray" er bare minimert (ikke SW_HIDE): et skjult Direct3D-vindu
+    /// (Black Desert) ble ikke vist igjen på en pålitelig måte. Disse filtreres bort fra
+    /// dokken mens de ligger i tray, så de oppfører seg som skjulte for deg.
+    static PARKED_MIN: std::sync::Mutex<Vec<isize>> = std::sync::Mutex::new(Vec::new());
+
+    fn is_parked_min(h: HWND) -> bool {
+        let mut l = PARKED_MIN.lock().unwrap();
+        let hi = h.0 as isize;
+        if !l.contains(&hi) {
+            return false;
+        }
+        // Hentet fram på annen måte (Alt+Tab, spillet selv): ikke lenger i tray.
+        if unsafe { !IsWindow(Some(h)).as_bool() || !IsIconic(h).as_bool() } {
+            l.retain(|x| *x != hi);
+            return false;
+        }
+        true
+    }
+
+    /// Ligger vinduet fortsatt i tray (skjult, eller et minimert spill vi parkerte)?
+    pub fn still_parked(hwnd: isize) -> bool {
+        let h = HWND(hwnd as *mut _);
+        unsafe {
+            if !IsWindow(Some(h)).as_bool() {
+                return false;
+            }
+            !IsWindowVisible(h).as_bool() || is_parked_min(h)
+        }
+    }
+
+    fn is_game(exe: &str) -> bool {
+        super::game_launcher(exe).is_some() || crate::modules::focus::is_game_exe(exe)
+    }
+
+    fn describe(h: HWND) -> String {
+        let mut buf = [0u16; 128];
+        let n = unsafe { GetWindowTextW(h, &mut buf) }.max(0) as usize;
+        let title = String::from_utf16_lossy(&buf[..n]);
+        let (vis, ico) = unsafe { (IsWindowVisible(h).as_bool(), IsIconic(h).as_bool()) };
+        format!("{} [{}] \"{}\" synlig={vis} min={ico}", h.0 as isize, class_name(h), title)
+    }
+
     /// "Send to tray": skjuler vinduene (SW_HIDE). Programmet kjører videre (musikk
     /// spiller), men forsvinner fra dokken fordi den bare viser synlige vinduer.
+    /// Spill minimeres i stedet (se PARKED_MIN).
     pub fn hide_to_tray(path: &str, hwnd: isize) -> Vec<isize> {
         let wins: Vec<Win> = if hwnd != 0 {
             app_windows().into_iter().filter(|w| w.hwnd.0 as isize == hwnd).collect()
@@ -875,50 +925,124 @@ mod imp {
             if w.exe == own || w.exe.ends_with("\\explorer.exe") {
                 continue;
             }
+            let game = is_game(&w.exe);
+            crate::logfile::write(&format!(
+                "dokk: til tray ({}) {} {}",
+                if game { "minimer" } else { "skjul" },
+                w.exe,
+                describe(w.hwnd)
+            ));
             unsafe {
-                let _ = ShowWindow(w.hwnd, SW_HIDE);
+                if game {
+                    PARKED_MIN.lock().unwrap().push(w.hwnd.0 as isize);
+                    if !IsIconic(w.hwnd).as_bool() {
+                        let _ = ShowWindow(w.hwnd, SW_MINIMIZE);
+                    }
+                } else {
+                    let _ = ShowWindow(w.hwnd, SW_HIDE);
+                }
             }
             out.push(w.hwnd.0 as isize);
         }
         out
     }
 
+    /// Gi vinduet fokus selv om Windows sin "foreground lock" nekter oss: lån tråden til
+    /// vinduet som har fokus nå, og bruk til slutt det Alt+Tab selv bruker.
+    unsafe fn force_foreground(h: HWND) {
+        use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+        if SetForegroundWindow(h).as_bool() && GetForegroundWindow() == h {
+            return;
+        }
+        let fg = GetForegroundWindow();
+        let fg_thread = GetWindowThreadProcessId(fg, None);
+        let me = GetCurrentThreadId();
+        if fg_thread != 0 && fg_thread != me {
+            let _ = AttachThreadInput(me, fg_thread, true);
+            let _ = BringWindowToTop(h);
+            let _ = SetForegroundWindow(h);
+            let _ = AttachThreadInput(me, fg_thread, false);
+        }
+        if GetForegroundWindow() != h {
+            focus(h.0 as isize);
+        }
+        if GetForegroundWindow() != h {
+            SwitchToThisWindow(h, true);
+        }
+    }
+
     pub fn restore_window(hwnd: isize) -> bool {
-        let h = HWND(hwnd as *mut _);
-        unsafe {
-            if !IsWindow(Some(h)).as_bool() {
-                return false;
+        restore_windows(&[hwnd])
+    }
+
+    /// Henter fram vinduer fra tray. Alle vises uten å ta fokus, og bare HOVEDvinduet
+    /// (det største) får fokus til slutt. Før fikk hvert vindu fokus etter tur, og et
+    /// spill som minimerer seg når det mister fokus (Black Desert) tapte da mot det siste.
+    pub fn restore_windows(hwnds: &[isize]) -> bool {
+        let live: Vec<HWND> = hwnds
+            .iter()
+            .map(|h| HWND(*h as *mut _))
+            .filter(|h| unsafe { IsWindow(Some(*h)).as_bool() })
+            .collect();
+        PARKED_MIN.lock().unwrap().retain(|x| !hwnds.contains(x));
+        if live.is_empty() {
+            crate::logfile::write(&format!("dokk: hent fram {hwnds:?}: vinduene finnes ikke lenger"));
+            return false;
+        }
+        let area = |h: HWND| {
+            let mut p = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+            unsafe {
+                let _ = GetWindowPlacement(h, &mut p);
+            }
+            let r = p.rcNormalPosition;
+            (r.right - r.left).max(0) as i64 * (r.bottom - r.top).max(0) as i64
+        };
+        let main = *live.iter().max_by_key(|h| area(**h)).unwrap();
+        for &h in &live {
+            crate::logfile::write(&format!("dokk: hent fram {}{}", describe(h), if h == main { " (hoved)" } else { "" }));
+            if h != main {
+                unsafe {
+                    let _ = ShowWindow(h, if IsIconic(h).as_bool() { SW_SHOWMINNOACTIVE } else { SW_SHOWNA });
+                }
             }
         }
-        // Spill (Black Desert) minimerer seg selv når de mister fokus, ofte et lite øyeblikk
-        // ETTER at vi har vist dem (flyouten/dokken har fokus akkurat da). Derfor viser vi,
-        // gjenoppretter og henter fokus på nytt til vinduet faktisk er synlig, ikke
-        // minimert og fremst (opptil ca. 3 s), i stedet for ett forsøk.
         let mut ok = false;
-        for _ in 0..15 {
+        for i in 0..15 {
             unsafe {
-                if !IsWindowVisible(h).as_bool() {
-                    let _ = ShowWindow(h, SW_SHOW);
+                if !IsWindowVisible(main).as_bool() {
+                    let _ = ShowWindow(main, SW_SHOW);
                 }
-                if IsIconic(h).as_bool() {
-                    let _ = ShowWindow(h, SW_RESTORE);
+                if IsIconic(main).as_bool() {
+                    let _ = ShowWindow(main, SW_RESTORE);
                 }
-                // Topmost-tricket gir et nektet SetForegroundWindow en ny sjanse.
-                let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                force_foreground(main);
             }
-            focus(hwnd);
             std::thread::sleep(std::time::Duration::from_millis(200));
             unsafe {
-                if IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() && GetForegroundWindow() == h {
+                let fg = GetForegroundWindow();
+                if IsWindowVisible(main).as_bool() && !IsIconic(main).as_bool() && fg == main {
                     ok = true;
+                    crate::logfile::write(&format!("dokk: hentet fram {} etter {} forsøk, fremst=true", main.0 as isize, i + 1));
                     break;
+                }
+                if i == 0 || i == 14 {
+                    let mut pid = 0u32;
+                    GetWindowThreadProcessId(fg, Some(&mut pid));
+                    crate::logfile::write(&format!(
+                        "dokk: forsøk {}: {} | i fokus: {} {}",
+                        i + 1,
+                        describe(main),
+                        exe_of_pid(pid).unwrap_or_default(),
+                        describe(fg)
+                    ));
                 }
             }
         }
-        crate::logfile::write(&format!("dokk: hentet fram {hwnd} fra tray, fremst={ok}"));
+        if !ok {
+            crate::logfile::write(&format!("dokk: hentet fram {}, fremst=false", main.0 as isize));
+        }
         // Vinduet finnes og er vist selv om Windows ikke ga det fokus: ikke meld feil.
-        unsafe { IsWindowVisible(h).as_bool() }
+        unsafe { IsWindowVisible(main).as_bool() }
     }
 
     pub fn window_alive(hwnd: isize) -> bool {

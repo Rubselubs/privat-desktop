@@ -327,6 +327,10 @@ async function dockMenu() {
   const focus = await invoke("focus_enabled").catch(() => false);
   const winAcc = await invoke("win_accent_enabled").catch(() => false);
   popup([
+    // Som høyreklikk på Windows-oppgavelinjen. ShellExecute tar seg av UAC/auto-elevate,
+    // og kjører Oppgavebehandling allerede, hentes det åpne vinduet fram.
+    { id: "taskmgr", text: "Task Manager", action: () => invoke("dock_launch", { path: "taskmgr.exe" }).catch(() => {}) },
+    { item: "Separator" },
     { id: "add", text: "Add app …", action: addApps },
     {
       id: "pins",

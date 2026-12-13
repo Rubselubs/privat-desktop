@@ -149,6 +149,12 @@ fn parse_state(v: &Value) -> MediaState {
         can_prev: true,
         can_next: true,
         has_media: !video.is_null(),
+        repeat: match player["queue"]["repeatMode"].as_i64() {
+            Some(0) => Some("off".into()),
+            Some(1) => Some("all".into()),
+            Some(2) => Some("one".into()),
+            _ => None,
+        },
         ..Default::default()
     }
 }

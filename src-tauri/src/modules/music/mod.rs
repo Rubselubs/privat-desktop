@@ -8,8 +8,10 @@
 //! "Automatisk" følger den økta som spiller, og holder seg til den mens den er pauset,
 //! og bytter til YTMD-API-et når det er YTMD som spiller og du har koblet til.
 
+pub(crate) mod playlists;
 mod smtc;
 pub(crate) mod volume;
+mod ytm;
 mod ytmd;
 
 use crate::settings::SettingsState;
@@ -42,6 +44,10 @@ pub struct MediaState {
     pub has_media: bool,
     pub ytmd_connected: bool,
     pub error: Option<String>,
+    /// Tilfeldig rekkefølge på/av, hvis spilleren forteller det.
+    pub shuffle: Option<bool>,
+    /// "off", "all" eller "one", hvis kjent.
+    pub repeat: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -57,6 +63,8 @@ pub struct MusicState {
     thumb_cache: Arc<Mutex<(String, Option<String>)>>,
     /// Siste svar fra YTMD, så vi ikke spør oftere enn nødvendig.
     ytmd_cache: Mutex<Option<(Instant, Result<MediaState, String>)>>,
+    /// Gjenta-modus lest fra YouTube Music-vinduet (nettleser), og når.
+    ytm_repeat: Arc<Mutex<(Option<Instant>, Option<String>)>>,
 }
 
 enum Target {
@@ -170,7 +178,21 @@ pub async fn music_get_state(
                 })
             })
             .await;
-            res.unwrap_or_else(empty_state)
+            let mut st = res.unwrap_or_else(empty_state);
+            if st.has_media && st.repeat.is_none() {
+                // Nettleseren sier ikke noe om gjenta; les knappen i YouTube Music av og til.
+                let c = music.ytm_repeat.clone();
+                let stale = c.lock().unwrap().0.map_or(true, |t| t.elapsed() > Duration::from_secs(60));
+                if stale {
+                    c.lock().unwrap().0 = Some(Instant::now());
+                    std::thread::spawn(move || {
+                        let m = ytm::repeat_mode();
+                        c.lock().unwrap().1 = m;
+                    });
+                }
+                st.repeat = music.ytm_repeat.lock().unwrap().1.clone();
+            }
+            st
         }
     };
     st.ytmd_connected = ytmd_connected;
@@ -195,12 +217,34 @@ pub async fn music_command(
                     client.command("setVolume", Some(serde_json::json!(v))).await
                 }
                 "seek" => client.command("seekTo", Some(serde_json::json!(value.unwrap_or(0.0).max(0.0)))).await,
+                "shuffle" => client.command("shuffle", None).await,
+                "repeat" => {
+                    let cur = ytmd_state(&settings, &music).await.ok().and_then(|s| s.repeat);
+                    let next = match cur.as_deref() {
+                        Some("all") => 2,
+                        Some("one") => 0,
+                        _ => 1,
+                    };
+                    client.command("repeatMode", Some(serde_json::json!(next))).await
+                }
                 other => client.command(other, None).await,
             }
         }
         Target::Smtc(None) => Err("Nothing is playing right now".into()),
         Target::Smtc(Some(id)) => {
+            let rep = music.ytm_repeat.clone();
             blocking(move || match cmd.as_str() {
+                "shuffle" | "repeat" => {
+                    if smtc::toggle_mode(Some(&id), &cmd)? {
+                        return Ok(());
+                    }
+                    // Nettleseren støtter det ikke via Windows: trykk knappen i YouTube Music.
+                    let m = ytm::press(&cmd)?;
+                    if cmd == "repeat" {
+                        *rep.lock().unwrap() = (Some(Instant::now()), m);
+                    }
+                    Ok(())
+                }
                 "volume" => volume::set(&id, value.unwrap_or(50.0).round().clamp(0.0, 100.0) as u8),
                 "seek" => smtc::seek(Some(&id), value.unwrap_or(0.0)),
                 other => smtc::command(Some(&id), other),
@@ -211,6 +255,58 @@ pub async fn music_command(
     // Tving ny henting av status etter en kommando.
     *music.ytmd_cache.lock().unwrap() = None;
     res
+}
+
+// ---------- Spillelister ----------
+
+/// Innlimte spillelister først, så de fra nettleserloggen (minus de du har fjernet).
+#[tauri::command]
+pub async fn music_playlists(settings: State<'_, SettingsState>) -> Result<Vec<playlists::Playlist>, String> {
+    let m = settings.get().music;
+    let found = blocking(playlists::from_history).await;
+    let mut out = m.playlists.clone();
+    for p in found {
+        if !out.iter().any(|x| x.id == p.id) && !m.hidden_playlists.contains(&p.id) {
+            out.push(p);
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn music_play_playlist(id: String) -> Result<(), String> {
+    blocking(move || playlists::play(&id)).await
+}
+
+/// Legg til en spilleliste fra en lenke.
+#[tauri::command]
+pub async fn music_playlist_add(url: String, settings: State<'_, SettingsState>) -> Result<playlists::Playlist, String> {
+    let id = playlists::parse_id(&url).ok_or("That doesn't look like a playlist link (it needs list=…)")?;
+    let known = blocking(playlists::from_history).await;
+    let n = settings.get().music.playlists.len() + 1;
+    let name = known
+        .into_iter()
+        .find(|p| p.id == id)
+        .map(|p| p.name)
+        .unwrap_or_else(|| if id == "LM" { "Liked music".into() } else { format!("Playlist {n}") });
+    let p = playlists::Playlist { id: id.clone(), name };
+    settings.update(|s| {
+        s.music.hidden_playlists.retain(|x| *x != id);
+        if !s.music.playlists.iter().any(|x| x.id == id) {
+            s.music.playlists.insert(0, p.clone());
+        }
+    });
+    Ok(p)
+}
+
+#[tauri::command]
+pub fn music_playlist_remove(id: String, settings: State<'_, SettingsState>) {
+    settings.update(|s| {
+        s.music.playlists.retain(|x| x.id != id);
+        if !s.music.hidden_playlists.contains(&id) {
+            s.music.hidden_playlists.push(id);
+        }
+    });
 }
 
 /// Alle kilder som kan velges i innstillingene.

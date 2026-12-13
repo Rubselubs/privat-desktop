@@ -230,6 +230,18 @@ mod imp {
                 .and_then(|c| c.IsNextEnabled().ok())
                 .unwrap_or(true),
             has_media: true,
+            // Bare hvis spilleren faktisk lar oss styre det (nettlesere gjør ikke det).
+            shuffle: info
+                .as_ref()
+                .filter(|_| controls.as_ref().and_then(|c| c.IsShuffleEnabled().ok()).unwrap_or(false))
+                .and_then(|i| i.IsShuffleActive().ok())
+                .and_then(|r| r.Value().ok()),
+            repeat: info
+                .as_ref()
+                .filter(|_| controls.as_ref().and_then(|c| c.IsRepeatEnabled().ok()).unwrap_or(false))
+                .and_then(|i| i.AutoRepeatMode().ok())
+                .and_then(|r| r.Value().ok())
+                .map(|m| repeat_name(m).into()),
             ..Default::default()
         };
         Some((st, thumb))
@@ -272,6 +284,44 @@ mod imp {
         if ok { Ok(()) } else { Err("This player doesn't let you seek in the song".into()) }
     }
 
+    fn repeat_name(m: windows::Media::MediaPlaybackAutoRepeatMode) -> &'static str {
+        use windows::Media::MediaPlaybackAutoRepeatMode as R;
+        match m {
+            R::List => "all",
+            R::Track => "one",
+            _ => "off",
+        }
+    }
+
+    /// Tilfeldig rekkefølge / gjenta via Windows-medier. `Ok(false)` = spilleren
+    /// støtter det ikke (gjelder nettlesere), så må vi prøve noe annet.
+    pub fn toggle_mode(app_id: Option<&str>, kind: &str) -> Result<bool, String> {
+        use windows::Media::MediaPlaybackAutoRepeatMode as R;
+        let m = manager().map_err(|e| e.to_string())?;
+        let s = find(&m, app_id).ok_or("No media is playing")?;
+        let info = s.GetPlaybackInfo().map_err(|e| e.to_string())?;
+        let c = info.Controls().map_err(|e| e.to_string())?;
+        let op = if kind == "shuffle" {
+            if !c.IsShuffleEnabled().unwrap_or(false) {
+                return Ok(false);
+            }
+            let cur = info.IsShuffleActive().ok().and_then(|r| r.Value().ok()).unwrap_or(false);
+            s.TryChangeShuffleActiveAsync(!cur)
+        } else {
+            if !c.IsRepeatEnabled().unwrap_or(false) {
+                return Ok(false);
+            }
+            let cur = info.AutoRepeatMode().ok().and_then(|r| r.Value().ok()).unwrap_or(R::None);
+            let next = match cur {
+                R::None => R::List,
+                R::List => R::Track,
+                _ => R::None,
+            };
+            s.TryChangeAutoRepeatModeAsync(next)
+        };
+        op.and_then(|o| o.get()).map_err(|e| e.to_string())
+    }
+
     pub fn command(app_id: Option<&str>, cmd: &str) -> Result<(), String> {
         let m = manager().map_err(|e| e.to_string())?;
         let s = find(&m, app_id).ok_or("No media is playing")?;
@@ -310,6 +360,9 @@ mod imp {
     }
     pub fn command(_app_id: Option<&str>, _cmd: &str) -> Result<(), String> {
         Err("Windows media is only available on Windows".into())
+    }
+    pub fn toggle_mode(_app_id: Option<&str>, _kind: &str) -> Result<bool, String> {
+        Ok(false)
     }
 }
 

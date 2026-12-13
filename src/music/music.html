@@ -11,6 +11,7 @@
   <div class="panel">
     <div class="panel-header">
       <span class="panel-title">Music</span>
+      <button class="icon-btn" id="plBtn" title="Playlists"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 9v9" /><circle cx="16" cy="18" r="2"/></svg></button>
       <button class="icon-btn" data-action="settings" title="Settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <button class="icon-btn close" data-action="close" title="Hide (Ctrl+Alt+M shows it again)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
@@ -27,9 +28,11 @@
           <div class="artist" id="artist">Start music in YouTube Music or the browser</div>
           <div class="progress" id="progressBar" title=""><div class="progress-fill" id="progress"></div><div class="progress-knob" id="progressKnob"></div><div class="progress-time" id="progressTime"></div></div>
           <div class="controls">
+            <button class="ctl mode" id="shuffle" title="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 4h4v4M20 4l-6.5 6.5M4 20l5.5-5.5M16 20h4v-4M20 20L4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <button class="ctl" id="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
             <button class="ctl play" id="play" title="Play / pause"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7z"/></svg></button>
             <button class="ctl" id="next" title="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+            <button class="ctl mode" id="repeat" title="Repeat"><svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="one" id="repeatOne">1</span></button>
             <div class="volume" title="Volume">
               <svg class="vol-icon" id="volIcon" viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path id="volWaves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               <input type="range" id="volume" min="0" max="100" step="1" />
@@ -38,6 +41,13 @@
           </div>
         </div>
         <div class="error hidden" id="error"></div>
+      </div>
+
+      <!-- Spillelister -->
+      <div class="view playlists hidden" data-view="playlists">
+        <input type="text" id="plAdd" placeholder="Paste a playlist link and press Enter" spellcheck="false" />
+        <div id="plList"></div>
+        <p class="hint" id="plEmpty">Open a playlist in YouTube Music once and it shows up here, or paste its link above.</p>
       </div>
 
       <!-- Innstillinger -->

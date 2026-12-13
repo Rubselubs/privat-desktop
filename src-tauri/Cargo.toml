@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.14.31"
+version = "0.14.32"
 description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 
@@ -26,6 +26,8 @@ futures-util = "0.3"
 # API-nøkler lagres i Windows Credential Manager (samme sted som Windows lagrer passord)
 keyring = { version = "3", features = ["windows-native"] }
 base64 = "0.22"
+# Spillelister fra nettleserloggen (History er en SQLite-fil)
+rusqlite = { version = "0.32", features = ["bundled"] }
 log = "0.4"
 # Bakgrunnsstudio: skalere ned etter 4K-oppskalering og lagre JPEG
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
@@ -38,6 +40,7 @@ windows-collections = "0.2"
 windows = { version = "0.61", features = [
   "Foundation",
   "Foundation_Collections",
+  "Media",
   "Media_Control",
   "Storage_Streams",
   "Win32_Foundation",

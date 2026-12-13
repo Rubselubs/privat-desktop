@@ -9,6 +9,7 @@ const el = {
   error: $("error"), source: $("source"), refreshSources: $("refreshSources"),
   ytmdStatus: $("ytmdStatus"), ytmdConnect: $("ytmdConnect"), ytmdDisconnect: $("ytmdDisconnect"),
   ytmdCodeBox: $("ytmdCodeBox"), ytmdCode: $("ytmdCode"),
+  shuffle: $("shuffle"), repeat: $("repeat"),
 };
 
 const seek = { drag: null, hover: null, to: 0, at: 0, until: 0 };
@@ -76,6 +77,12 @@ function render() {
   el.volTarget.textContent = VOLUME_LABEL[s.volumeTarget] || "";
   el.volBox.title = VOLUME_HINT[s.volumeTarget] || "Volume";
 
+  for (const b of [el.shuffle, el.repeat]) b.disabled = !s.hasMedia;
+  el.shuffle.classList.toggle("on", s.shuffle === true);
+  el.repeat.classList.toggle("on", s.repeat === "all" || s.repeat === "one");
+  el.repeat.classList.toggle("one", s.repeat === "one");
+  el.repeat.title = { all: "Repeat: all", one: "Repeat: one song", off: "Repeat: off" }[s.repeat] || "Repeat";
+
   showError(s.error);
   renderProgress();
 }
@@ -115,6 +122,15 @@ async function command(cmd, value) {
 el.play.addEventListener("click", () => command("playPause"));
 el.prev.addEventListener("click", () => command("previous"));
 el.next.addEventListener("click", () => command("next"));
+el.shuffle.addEventListener("click", () => {
+  // YouTube Music sier ikke om tilfeldig er på, så blink knappen kort.
+  if (state && state.shuffle == null) {
+    el.shuffle.classList.add("on");
+    setTimeout(() => el.shuffle.classList.toggle("on", state?.shuffle === true), 600);
+  }
+  command("shuffle");
+});
+el.repeat.addEventListener("click", () => command("repeat"));
 
 let volTimer = null;
 el.volume.addEventListener("input", () => {
@@ -198,6 +214,85 @@ el.ytmdConnect.addEventListener("click", async () => {
 el.ytmdDisconnect.addEventListener("click", async () => {
   await invoke("ytmd_disconnect");
   renderYtmd(false);
+});
+
+// ---------- Spillelister ----------
+
+const pl = { view: document.querySelector("[data-view=playlists]"), btn: $("plBtn"), list: $("plList"), add: $("plAdd"), empty: $("plEmpty") };
+const mainView = document.querySelector("[data-view=main]");
+const gearBtn = document.querySelector("[data-action=settings]");
+
+function showPlaylists(open) {
+  if (open && !document.querySelector("[data-view=settings]").classList.contains("hidden")) gearBtn.click();
+  pl.view.classList.toggle("hidden", !open);
+  mainView.classList.toggle("hidden", open);
+  pl.btn.classList.toggle("active", open);
+  if (open) loadPlaylists();
+}
+
+async function loadPlaylists() {
+  let items = [];
+  try {
+    items = await invoke("music_playlists");
+  } catch (e) {
+    showError(String(e));
+  }
+  pl.list.innerHTML = "";
+  for (const p of items) {
+    const row = document.createElement("div");
+    row.className = "pl";
+    row.title = "Play " + p.name;
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = p.name;
+    const x = document.createElement("button");
+    x.className = "x";
+    x.textContent = "×";
+    x.title = "Remove from this list";
+    x.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      await invoke("music_playlist_remove", { id: p.id });
+      row.remove();
+      pl.empty.classList.toggle("hidden", pl.list.children.length > 0);
+    });
+    row.addEventListener("click", async () => {
+      row.classList.add("busy");
+      try {
+        await invoke("music_play_playlist", { id: p.id });
+        showError("");
+        showPlaylists(false);
+        setTimeout(poll, 2500);
+      } catch (e) {
+        showPlaylists(false);
+        showError(String(e));
+      }
+      row.classList.remove("busy");
+    });
+    row.append(name, x);
+    pl.list.appendChild(row);
+  }
+  pl.empty.classList.toggle("hidden", items.length > 0);
+}
+
+pl.btn.addEventListener("click", () => showPlaylists(pl.view.classList.contains("hidden")));
+gearBtn.addEventListener("click", () => {
+  if (!pl.view.classList.contains("hidden")) {
+    pl.view.classList.add("hidden");
+    pl.btn.classList.remove("active");
+  }
+});
+pl.add.addEventListener("keydown", async (e) => {
+  if (e.key === "Escape") return showPlaylists(false);
+  if (e.key !== "Enter" || !pl.add.value.trim()) return;
+  try {
+    await invoke("music_playlist_add", { url: pl.add.value });
+    pl.add.value = "";
+    pl.add.placeholder = "Paste a playlist link and press Enter";
+    loadPlaylists();
+  } catch (err) {
+    pl.add.value = "";
+    pl.add.placeholder = String(err);
+  }
 });
 
 // ---------- Start ----------

@@ -120,3 +120,40 @@
 }
 .ctl.play:hover { background: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.18); }
 .vol-target { text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* ================= Tilfeldig / gjenta ================= */
+.ctl.mode { width: 26px; height: 26px; color: var(--muted); position: relative; }
+.ctl.mode svg { width: 14px; height: 14px; }
+.ctl.mode.on { color: var(--accent); filter: drop-shadow(0 0 4px var(--glow)); }
+.ctl.mode .one {
+  position: absolute; right: 1px; bottom: 0; font-size: 8px; font-weight: 700;
+  line-height: 1; display: none;
+}
+.ctl.mode.one .one { display: block; }
+
+/* ================= Spillelister ================= */
+.playlists { padding: 8px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.playlists input[type="text"] {
+  width: 100%; box-sizing: border-box; padding: 5px 8px; font: inherit; font-size: 12px;
+  background: var(--bg-3); color: var(--text); border: 1px solid var(--line); border-radius: 2px; outline: none;
+}
+.playlists input[type="text"]:focus { border-color: var(--accent); }
+#plList { display: flex; flex-direction: column; }
+.pl {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer;
+  border-left: 2px solid transparent; font-size: 13px;
+}
+.pl:hover { background: var(--bg-3); border-left-color: var(--accent); }
+.pl .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .x { opacity: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 0 2px; }
+.pl:hover .x { opacity: 1; }
+.pl .x:hover { color: var(--danger); }
+.pl.busy { color: var(--accent); }
+.playlists::-webkit-scrollbar { width: 6px; }
+.playlists::-webkit-scrollbar-thumb { background: var(--accent-2); }
+.volume input[type="range"] { min-width: 40px; }
+.controls { gap: 2px; }
+.volume { margin-left: 4px; }
+.ctl.mode { width: 24px; height: 24px; }
+/* Smalt panel: skjul "App/PC"-merket ved volumet så alle knappene får plass. */
+@media (max-width: 440px) { .vol-target { display: none; } .volume input[type="range"] { min-width: 30px; } }

@@ -292,7 +292,13 @@ mod imp {
                 crate::logfile::write(&format!("tray: invoke {name}"));
                 return true;
             }
-            if !exe.is_empty() && std::path::Path::new(exe).exists() && super::super::win::launch_or_focus(exe).is_ok() {
+            // Spill (Black Desert) kan ikke startes på nytt direkte: vis det skjulte vinduet.
+            if super::super::win::game_launcher(&exe.to_lowercase()).is_some() {
+                if super::super::win::show_hidden(exe) {
+                    crate::logfile::write(&format!("tray: viste skjult vindu {exe}"));
+                    return true;
+                }
+            } else if !exe.is_empty() && std::path::Path::new(exe).exists() && super::super::win::launch_or_focus(exe).is_ok() {
                 crate::logfile::write(&format!("tray: startet {exe}"));
                 return true;
             }

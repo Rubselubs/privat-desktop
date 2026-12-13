@@ -12,7 +12,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: JavaScript syntax
         run: |
           set -e
@@ -32,8 +34,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           set -e
-          git fetch -q origin "${{ github.base_ref }}"
-          base=$(git merge-base HEAD "origin/${{ github.base_ref }}")
+          base="${{ github.event.pull_request.base.sha }}"
           for f in src-tauri/tauri.conf.json src-tauri/Cargo.toml package.json; do
             if git diff "$base" HEAD -- "$f" | grep -E '^[-+]\s*"?version"?\s*[:=]' >/dev/null; then
               echo "::error file=$f::Don't bump the version in a PR. Publishing does that."; exit 1

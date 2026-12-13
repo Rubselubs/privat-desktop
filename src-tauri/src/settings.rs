@@ -32,6 +32,11 @@ pub struct PanelSettings {
     pub auto_hide_opacity: u8,
     /// Sekunder uten mus over før panelet krymper til en sirkel (når det er slått på).
     pub bubble_delay: u32,
+    /// Hvordan sirkelen åpnes: "hover", "click" eller "ctrl" (klikk = panelets egen handling).
+    /// Tom = panelets standard.
+    pub bubble_open: String,
+    /// Hva sirkelen viser (systemmåleren: "cpu_temp", "gpu_temp", ...). Tom = standard.
+    pub bubble_show: String,
 }
 
 impl Default for PanelSettings {
@@ -48,6 +53,8 @@ impl Default for PanelSettings {
             auto_hide_delay: 3,
             auto_hide_opacity: 15,
             bubble_delay: 20,
+            bubble_open: String::new(),
+            bubble_show: String::new(),
         }
     }
 }

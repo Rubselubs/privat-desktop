@@ -109,8 +109,24 @@ const Panel = {
       }
       busy = false;
     }
-    document.addEventListener("mouseenter", () => { mouseIn = true; if (collapsed) setCollapsed(false); });
-    document.addEventListener("mousemove", () => { if (!mouseIn) { mouseIn = true; if (collapsed) setCollapsed(false); } });
+    const B = opts.bubble || {};
+    const modes = B.modes || [["hover", "Hover over it"], ["click", "Click it"]];
+    const openMode = () => (modes.some(([k]) => k === s.bubble_open) ? s.bubble_open : B.defaultMode || "hover");
+    const hoverOpen = () => collapsed && openMode() === "hover" && setCollapsed(false);
+    document.addEventListener("mouseenter", () => { mouseIn = true; hoverOpen(); });
+    document.addEventListener("mousemove", () => { if (!mouseIn) { mouseIn = true; hoverOpen(); } });
+    bub.addEventListener("click", (e) => {
+      if (!collapsed) return;
+      const m = openMode();
+      if (m === "click" || (m === "ctrl" && e.ctrlKey)) setCollapsed(false);
+      else if (m === "ctrl") B.onClick?.(e);
+    });
+    const bubIcon = bub.innerHTML;
+    // Panelet kan vise noe eget i sirkelen (f.eks. temperatur), eller null = ikonet.
+    function setBubble(html) {
+      const v = html == null ? bubIcon : `<i class="rim"></i><i class="shine"></i><span class="pb-val">${html}</span>`;
+      if (bub.dataset.v !== v) { bub.innerHTML = v; bub.dataset.v = v; }
+    }
     document.addEventListener("mouseleave", () => { mouseIn = false; awaySince = Date.now(); });
     window.addEventListener("blur", () => { if (!mouseIn) awaySince = Date.now(); });
     setInterval(() => {
@@ -125,6 +141,8 @@ const Panel = {
       const cb = settingsView.querySelector("[data-bubbles]");
       if (cb) cb.checked = bubblesOn;
     });
+
+    const bubbleShow = () => (B.show?.options.some(([k]) => k === s.bubble_show) ? s.bubble_show : B.show?.default);
 
     async function save() {
       await invoke("save_panel_settings", { label, panel: s });
@@ -149,6 +167,8 @@ const Panel = {
         <h3>Shrink to circle</h3>
         <div class="row"><label>Shrink panels to a circle when the mouse is away</label><input type="checkbox" data-bubbles></div>
         <div class="row"><label>After (seconds)</label><input type="number" min="3" max="600" data-k="bubble_delay"></div>
+        <div class="row"><label>Open this panel by</label><select data-bsel="bubble_open"></select></div>
+        ${B.show ? `<div class="row"><label>Show in the circle</label><select data-bsel="bubble_show"></select></div>` : ""}
         <p class="hint">Hover the circle to open the panel again. Shift+Alt+W turns this on or off for all panels.</p>
         <h3>Jarvis color</h3>
         <div class="accent-row" data-accent></div>
@@ -180,6 +200,13 @@ const Panel = {
           applyOpacity();
           await save();
         });
+      }
+      for (const sel of box.querySelectorAll("[data-bsel]")) {
+        const k = sel.dataset.bsel;
+        const list = k === "bubble_open" ? modes : B.show.options;
+        sel.innerHTML = list.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+        sel.value = k === "bubble_open" ? openMode() : bubbleShow();
+        sel.addEventListener("change", async () => { s[k] = sel.value; B.onShowChange?.(); await save(); });
       }
       const bcb = box.querySelector("[data-bubbles]");
       bcb.checked = bubblesOn;
@@ -222,6 +249,10 @@ const Panel = {
       win,
       setTitle: (t) => (titleEl.textContent = t),
       isSettingsOpen: () => !settingsView.classList.contains("hidden"),
+      isCollapsed: () => collapsed,
+      setBubble,
+      setBubbleClass: (c, on) => bub.classList.toggle(c, on),
+      bubbleShow,
     };
   },
 };

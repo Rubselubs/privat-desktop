@@ -31,6 +31,10 @@ pub fn start(app: &AppHandle) {
             }
             on = down;
             for l in LABELS {
+                // Krympet til sirkel: Ctrl+klikk skal treffe sirkelen (musikk: åpne panelet).
+                if on && crate::panels::is_collapsed(l) {
+                    continue;
+                }
                 if let Some(w) = h.get_webview_window(l) {
                     let _ = w.set_ignore_cursor_events(on);
                 }

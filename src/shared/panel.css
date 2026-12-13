@@ -288,3 +288,8 @@ html.collapsed .pbubble {
 .pbubble svg { position: relative; filter: drop-shadow(0 0 4px var(--glow)); }
 @keyframes pb-spin { to { transform: rotate(360deg); } }
 @keyframes pb-in { from { transform: scale(0.6); opacity: 0; } }
+html.collapsed .pbubble { cursor: pointer; }
+.pbubble.paused svg { opacity: 0.45; }
+.pb-val { position: relative; font: 600 15px/1 var(--font); text-align: center; text-shadow: 0 0 6px var(--glow); }
+.pb-val small { display: block; font-size: 9px; font-weight: 400; color: var(--muted); margin-top: 2px; letter-spacing: 0.5px; }
+html.collapsed select, .row select { max-width: 150px; }

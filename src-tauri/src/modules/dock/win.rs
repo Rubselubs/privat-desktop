@@ -887,6 +887,11 @@ mod imp {
                 return false;
             }
             let _ = ShowWindow(h, SW_SHOW);
+            // Spill (Black Desert) minimerer seg selv når de mister fokus; SW_SHOW
+            // alene viser dem da bare som minimert, så gjenopprett også.
+            if IsIconic(h).as_bool() {
+                let _ = ShowWindow(h, SW_RESTORE);
+            }
         }
         focus(hwnd);
         true

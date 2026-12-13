@@ -58,6 +58,10 @@ pub struct MusicSettings {
     pub ytmd_host: String,
     pub ytmd_port: u16,
     pub ytmd_token: Option<String>,
+    /// Spillelister du har limt inn selv.
+    pub playlists: Vec<crate::modules::music::playlists::Playlist>,
+    /// Spillelister fra loggen du har fjernet fra lista.
+    pub hidden_playlists: Vec<String>,
 }
 
 impl Default for MusicSettings {
@@ -67,6 +71,8 @@ impl Default for MusicSettings {
             ytmd_host: "127.0.0.1".into(),
             ytmd_port: 9863,
             ytmd_token: None,
+            playlists: Vec::new(),
+            hidden_playlists: Vec::new(),
         }
     }
 }

@@ -95,6 +95,15 @@ mod stub {
     pub fn show_hidden(_exe: &str) -> bool {
         false
     }
+    pub fn hide_to_tray(_path: &str, _hwnd: isize) -> Vec<isize> {
+        Vec::new()
+    }
+    pub fn restore_window(_hwnd: isize) -> bool {
+        false
+    }
+    pub fn window_alive(_hwnd: isize) -> bool {
+        false
+    }
     pub fn other_windows(_skip: &[String]) -> Vec<(String, String, String, isize)> {
         Vec::new()
     }
@@ -846,6 +855,45 @@ mod imp {
             return Err("Windows refused (the app runs as administrator). Use Task Manager.".into());
         }
         Ok(n)
+    }
+
+    /// "Send to tray": skjuler vinduene (SW_HIDE). Programmet kjører videre (musikk
+    /// spiller), men forsvinner fra dokken fordi den bare viser synlige vinduer.
+    pub fn hide_to_tray(path: &str, hwnd: isize) -> Vec<isize> {
+        let wins: Vec<Win> = if hwnd != 0 {
+            app_windows().into_iter().filter(|w| w.hwnd.0 as isize == hwnd).collect()
+        } else {
+            let k = key_of(path);
+            app_windows().into_iter().filter(|w| matches(&k, w)).collect()
+        };
+        let own = exe_of_pid(unsafe { GetCurrentProcessId() }).unwrap_or_default();
+        let mut out = Vec::new();
+        for w in wins {
+            if w.exe == own || w.exe.ends_with("\\explorer.exe") {
+                continue;
+            }
+            unsafe {
+                let _ = ShowWindow(w.hwnd, SW_HIDE);
+            }
+            out.push(w.hwnd.0 as isize);
+        }
+        out
+    }
+
+    pub fn restore_window(hwnd: isize) -> bool {
+        let h = HWND(hwnd as *mut _);
+        unsafe {
+            if !IsWindow(Some(h)).as_bool() {
+                return false;
+            }
+            let _ = ShowWindow(h, SW_SHOW);
+        }
+        focus(hwnd);
+        true
+    }
+
+    pub fn window_alive(hwnd: isize) -> bool {
+        unsafe { IsWindow(Some(HWND(hwnd as *mut _))).as_bool() }
     }
 
     /// (exe, vindu) – brukes der vi bare trenger programmet.

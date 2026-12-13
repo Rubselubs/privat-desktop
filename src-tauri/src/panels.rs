@@ -228,6 +228,7 @@ pub fn restore_panels(app: &AppHandle) {
 fn create_panel(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
     let d = def(label).expect("ukjent panel");
     let ps = app.state::<SettingsState>().get().panel(label);
+    COLLAPSED.lock().unwrap().retain(|l| l != label);
     if d.url.starts_with("https://") {
         return create_web_panel(app, d, &ps);
     }
@@ -281,11 +282,16 @@ fn create_panel(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
             if minimized {
                 return;
             }
+            // Som sirkel: bare posisjonen lagres (flytter du sirkelen, flyttes panelet).
+            let bubble = is_collapsed(&lbl);
             w.state::<SettingsState>().update_later(|s| {
                 let p = s.panels.entry(lbl.clone()).or_default();
                 if let Some(pos) = pos {
                     p.x = Some(pos.x);
                     p.y = Some(pos.y);
+                }
+                if bubble {
+                    return;
                 }
                 if let Some(size) = size {
                     p.width = size.width;
@@ -375,4 +381,60 @@ fn create_web_panel(
 #[tauri::command]
 pub fn panel_hide(app: AppHandle, label: String) -> Result<(), String> {
     hide_panel(&app, &label).map_err(|e| e.to_string())
+}
+
+// ---------- Sirkel-modus: panelet krymper når musen har vært borte en stund ----------
+
+static COLLAPSED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn is_collapsed(label: &str) -> bool {
+    COLLAPSED.lock().unwrap().iter().any(|l| l == label)
+}
+
+/// Krymper panelet til en sirkel (øvre venstre hjørne står stille) eller gjør det stort igjen.
+#[tauri::command]
+pub async fn panel_collapse(app: AppHandle, label: String, collapse: bool, size: f64) -> Result<(), String> {
+    let Some(win) = app.get_webview_window(&label) else { return Ok(()) };
+    let d = def(&label).ok_or("ukjent panel")?;
+    let e = |e: tauri::Error| e.to_string();
+    if collapse {
+        if is_collapsed(&label) {
+            return Ok(());
+        }
+        COLLAPSED.lock().unwrap().push(label.clone());
+        win.set_min_size(None::<LogicalSize<f64>>).map_err(e)?;
+        win.set_resizable(false).map_err(e)?;
+        win.set_size(LogicalSize::new(size, size)).map_err(e)?;
+    } else {
+        if !is_collapsed(&label) {
+            return Ok(());
+        }
+        let ps = app.state::<SettingsState>().get().panel(&label);
+        win.set_size(LogicalSize::new(ps.width.max(d.min_width), ps.height.max(d.min_height))).map_err(e)?;
+        win.set_min_size(Some(LogicalSize::new(d.min_width, d.min_height))).map_err(e)?;
+        win.set_resizable(true).map_err(e)?;
+        // Først nå, så Resized-hendelsene over ikke lagrer sirkelstørrelsen.
+        let lbl = label.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            COLLAPSED.lock().unwrap().retain(|l| l != &lbl);
+        });
+    }
+    Ok(())
+}
+
+pub fn set_bubbles(app: &AppHandle, on: bool) {
+    use tauri::Emitter;
+    app.state::<SettingsState>().update(|s| s.panel_bubbles = on);
+    let _ = app.emit("panel-bubbles", on);
+}
+
+#[tauri::command]
+pub fn panel_bubbles_get(app: AppHandle) -> bool {
+    app.state::<SettingsState>().get().panel_bubbles
+}
+
+#[tauri::command]
+pub fn panel_bubbles_set(app: AppHandle, on: bool) {
+    set_bubbles(&app, on);
 }

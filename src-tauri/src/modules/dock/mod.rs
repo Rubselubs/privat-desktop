@@ -394,6 +394,12 @@ fn apply_desktop_icons(app: &AppHandle) {
 
 /// Kalles når appen avsluttes: vis skrivebordsikonene igjen hvis vi skjulte dem.
 pub fn shutdown(app: &AppHandle) {
+    // Vinduer vi har sendt til tray må tilbake, ellers blir de usynlige for godt.
+    for p in std::mem::take(&mut *PARKED.lock().unwrap()) {
+        for h in p.hwnds {
+            win::restore_window(h);
+        }
+    }
     let st = app.state::<DockState>();
     if st.appbar.swap(false, Ordering::Relaxed) {
         win::appbar_remove(dock_hwnd(app));
@@ -470,7 +476,7 @@ pub async fn dock_save_apps(app: AppHandle, apps: Vec<DockApp>) {
 
 #[tauri::command]
 pub async fn dock_launch(path: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || win::launch_or_focus(&path))
+    tauri::async_runtime::spawn_blocking(move || if unpark(&path) { Ok(()) } else { win::launch_or_focus(&path) })
         .await
         .map_err(|e| e.to_string())?
 }
@@ -740,6 +746,71 @@ static TRAY_ANCHOR: Mutex<(i32, i32)> = Mutex::new((0, 0));
 #[tauri::command]
 pub async fn dock_tray_items() -> Vec<tray::TrayItem> {
     tauri::async_runtime::spawn_blocking(tray::items).await.unwrap_or_default()
+}
+
+// ---------- "Send to tray": skjulte vinduer i vår egen tray (^) ----------
+
+#[derive(Clone, serde::Serialize)]
+pub struct Parked {
+    pub path: String,
+    pub name: String,
+    hwnds: Vec<isize>,
+}
+static PARKED: std::sync::Mutex<Vec<Parked>> = std::sync::Mutex::new(Vec::new());
+
+fn parked_pruned() -> Vec<Parked> {
+    let mut l = PARKED.lock().unwrap();
+    for p in l.iter_mut() {
+        p.hwnds.retain(|h| win::window_alive(*h));
+    }
+    l.retain(|p| !p.hwnds.is_empty());
+    l.clone()
+}
+
+/// Hent fram et vindu som ligger i tray. Gir true hvis path var der.
+fn unpark(path: &str) -> bool {
+    let p = {
+        let mut l = PARKED.lock().unwrap();
+        let Some(i) = l.iter().position(|p| p.path.eq_ignore_ascii_case(path)) else { return false };
+        l.remove(i)
+    };
+    let mut ok = false;
+    for h in p.hwnds {
+        ok |= win::restore_window(h);
+    }
+    ok
+}
+
+#[tauri::command]
+pub async fn dock_to_tray(path: String, name: String, hwnd: Option<isize>) -> bool {
+    tauri::async_runtime::spawn_blocking(move || {
+        let hwnds = win::hide_to_tray(&path, hwnd.unwrap_or(0));
+        if hwnds.is_empty() {
+            return false;
+        }
+        let mut l = PARKED.lock().unwrap();
+        if let Some(p) = l.iter_mut().find(|p| p.path.eq_ignore_ascii_case(&path)) {
+            p.hwnds.extend(hwnds);
+        } else {
+            l.push(Parked { path, name, hwnds });
+        }
+        true
+    })
+    .await
+    .unwrap_or(false)
+}
+
+#[tauri::command]
+pub async fn dock_parked() -> Vec<Parked> {
+    tauri::async_runtime::spawn_blocking(parked_pruned).await.unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn dock_unpark(app: AppHandle, path: String) -> bool {
+    if let Some(w) = app.get_webview_window(TRAY) {
+        let _ = w.hide();
+    }
+    tauri::async_runtime::spawn_blocking(move || unpark(&path)).await.unwrap_or(false)
 }
 
 /// Venstreklikk (åpne) eller høyreklikk (appens egen meny) på det ekte tray-ikonet.

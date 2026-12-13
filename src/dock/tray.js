@@ -37,11 +37,40 @@ function place(n) {
   return invoke("tray_flyout_place", { w, h }).catch(() => {});
 }
 
+// Apper du har sendt hit fra dokken ("Send to tray"): klikk = vis vinduet igjen.
+async function parkedIcon(path) {
+  const url = await invoke("app_icon_png", { path }).catch(() => null);
+  return url || exeIcon(path);
+}
+function addParked(grid, p) {
+  const b = document.createElement("button");
+  b.className = "it";
+  b.title = p.name;
+  b.textContent = (p.name[0] || "?").toUpperCase();
+  parkedIcon(p.path).then((url) => url && (b.innerHTML = `<img src="${url}" alt="" />`));
+  const show = () => invoke("dock_unpark", { path: p.path }).catch(() => {});
+  b.addEventListener("click", show);
+  b.addEventListener("contextmenu", async (e) => {
+    e.preventDefault();
+    const m = await window.__TAURI__.menu.Menu.new({
+      items: [
+        { id: "open", text: `Show ${p.name}`, action: show },
+        { item: "Separator" },
+        { id: "kill", text: "Force end", action: () => { window.__TAURI__.window.getCurrentWindow().hide(); invoke("dock_unpark", { path: p.path }).then(() => invoke("dock_force_end", { path: p.path, hwnd: null })).catch(() => {}); } },
+      ],
+    });
+    await m.popup();
+  });
+  grid.appendChild(b);
+}
+
 async function load() {
+  const parked = (await invoke("dock_parked").catch(() => [])) || [];
   const items = (await invoke("dock_tray_items").catch(() => [])) || [];
   const grid = $("grid");
   grid.innerHTML = "";
-  $("empty").hidden = items.length > 0;
+  for (const p of parked) addParked(grid, p);
+  $("empty").hidden = items.length + parked.length > 0;
   $("empty").textContent = "No icons by the clock";
   for (const it of items) {
     const b = document.createElement("button");
@@ -73,7 +102,7 @@ async function load() {
     });
     grid.appendChild(b);
   }
-  await place(items.length);
+  await place(items.length + parked.length);
 }
 
 document.addEventListener("contextmenu", (e) => e.preventDefault());

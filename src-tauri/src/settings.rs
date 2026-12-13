@@ -30,6 +30,8 @@ pub struct PanelSettings {
     pub auto_hide_delay: u32,
     /// Hvor synlig panelet er når det er auto-skjult (prosent).
     pub auto_hide_opacity: u8,
+    /// Sekunder uten mus over før panelet krymper til en sirkel (når det er slått på).
+    pub bubble_delay: u32,
 }
 
 impl Default for PanelSettings {
@@ -45,6 +47,7 @@ impl Default for PanelSettings {
             auto_hide: false,
             auto_hide_delay: 3,
             auto_hide_opacity: 15,
+            bubble_delay: 20,
         }
     }
 }
@@ -313,6 +316,8 @@ pub struct HotkeySettings {
     pub toggle_sysmon: String,
     /// Hold inne for å snakke til AI-chatten (slipp = send).
     pub voice: String,
+    /// Slå av/på at paneler krymper til en sirkel når de ikke brukes.
+    pub toggle_panel_bubbles: String,
 }
 
 impl Default for HotkeySettings {
@@ -324,6 +329,7 @@ impl Default for HotkeySettings {
             toggle_claude: "CommandOrControl+Alt+A".into(),
             voice: "CommandOrControl+Alt+V".into(),
             toggle_sysmon: "CommandOrControl+Alt+S".into(),
+            toggle_panel_bubbles: "Shift+Alt+W".into(),
         }
     }
 }
@@ -350,6 +356,8 @@ pub struct Settings {
     pub accent_auto: bool,
     /// «Jarvis»-stemmekommandoer slått av (standard: på).
     pub jarvis_off: bool,
+    /// Paneler krymper til en sirkel etter en stund uten mus over (Shift+Alt+W).
+    pub panel_bubbles: bool,
     /// Låseskjerm/innlogging følger bakgrunnen i Jarvis-stil slått av (standard: på).
     pub lockscreen_off: bool,
     /// Fokusmodus i spill (stillbilde + Jarvis-rødt) slått av (standard: på).

@@ -162,6 +162,9 @@ pub fn run() {
             settings::get_settings,
             settings::get_panel_settings,
             settings::save_panel_settings,
+            panels::panel_collapse,
+            panels::panel_bubbles_get,
+            panels::panel_bubbles_set,
             settings::get_chat_settings,
             settings::save_chat_settings,
             panels::panel_hide,
@@ -227,6 +230,9 @@ pub fn run() {
             modules::dock::dock_launch,
             modules::dock::dock_focus,
             modules::dock::dock_force_end,
+            modules::dock::dock_to_tray,
+            modules::dock::dock_parked,
+            modules::dock::dock_unpark,
             modules::dock::dock_pin,
             modules::dock::dock_tray,
             modules::dock::dock_tray_list,
@@ -314,6 +320,18 @@ fn register_hotkeys(app: &tauri::AppHandle) {
         let res = gs.on_shortcut(keys.as_str(), move |app, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
                 let _ = panels::toggle_panel(app, label);
+            }
+        });
+        if let Err(e) = res {
+            log::warn!("Kunne ikke registrere hurtigtast {keys}: {e}");
+        }
+    }
+    if !hk.toggle_panel_bubbles.trim().is_empty() {
+        let keys = hk.toggle_panel_bubbles.clone();
+        let res = gs.on_shortcut(keys.as_str(), move |app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                let on = !app.state::<SettingsState>().get().panel_bubbles;
+                panels::set_bubbles(app, on);
             }
         });
         if let Err(e) = res {

@@ -16,6 +16,59 @@ pub fn steam_fix(path: &str) -> String {
     path.to_string()
 }
 
+/// Spill der selve spill-exe-en ikke kan startes direkte (Black Desert:
+/// BlackDesert64.exe gir en ja/nei-boks og hvit skjerm). Gir det som skal startes i
+/// stedet: steam://rungameid/<id> for Steam-utgaven, ellers launcheren i en mappe over.
+/// `exe` i små bokstaver. Svaret caches (kalles ofte fra matches()).
+pub fn game_launcher(exe: &str) -> Option<String> {
+    const CHILDREN: [&str; 2] = ["\\blackdesert64.exe", "\\blackdesert32.exe"];
+    if !CHILDREN.iter().any(|c| exe.ends_with(c)) {
+        return None;
+    }
+    static CACHE: std::sync::Mutex<Option<std::collections::HashMap<String, Option<String>>>> = std::sync::Mutex::new(None);
+    if let Some(v) = CACHE.lock().unwrap().get_or_insert_with(Default::default).get(exe) {
+        return v.clone();
+    }
+    let found = find_game_launcher(exe);
+    CACHE.lock().unwrap().get_or_insert_with(Default::default).insert(exe.to_string(), found.clone());
+    found
+}
+
+fn find_game_launcher(exe: &str) -> Option<String> {
+    // Steam: …\steamapps\common\<mappe>\… → appmanifest med samme installdir.
+    if let Some(i) = exe.find("\\steamapps\\common\\") {
+        let apps = &exe[..i + "\\steamapps".len()];
+        let dir = exe[i + "\\steamapps\\common\\".len()..].split('\\').next().unwrap_or("");
+        if let Ok(rd) = std::fs::read_dir(apps) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_lowercase();
+                let Some(id) = name.strip_prefix("appmanifest_").and_then(|n| n.strip_suffix(".acf")) else { continue };
+                let txt = std::fs::read_to_string(e.path()).unwrap_or_default().to_lowercase();
+                if txt.contains(&format!("\"installdir\"\t\t\"{dir}\"")) || txt.lines().any(|l| {
+                    let l = l.trim();
+                    l.starts_with("\"installdir\"") && l.trim_start_matches("\"installdir\"").trim().trim_matches('"') == dir
+                }) {
+                    return Some(format!("steam://rungameid/{id}"));
+                }
+            }
+        }
+    }
+    // Pearl Abyss-utgaven: launcheren ligger i en mappe over (BlackDesertLauncher.exe).
+    for dir in std::path::Path::new(exe).ancestors().skip(1).take(3) {
+        let Ok(rd) = std::fs::read_dir(dir) else { continue };
+        let mut hits: Vec<String> = rd
+            .flatten()
+            .map(|e| e.path().to_string_lossy().to_lowercase())
+            .filter(|p| p.ends_with(".exe") && p.rsplit('\\').next().unwrap_or("").contains("launcher"))
+            .collect();
+        hits.sort_by_key(|p| !p.ends_with("\\blackdesertlauncher.exe"));
+        if let Some(h) = hits.into_iter().next() {
+            return Some(h);
+        }
+    }
+    None
+}
+
 #[cfg(not(windows))]
 pub use stub::*;
 #[cfg(windows)]
@@ -39,6 +92,9 @@ mod stub {
         false
     }
     pub fn show_dock(_hwnd: isize, _show: bool) {}
+    pub fn show_hidden(_exe: &str) -> bool {
+        false
+    }
     pub fn other_windows(_skip: &[String]) -> Vec<(String, String, String, isize)> {
         Vec::new()
     }
@@ -268,6 +324,18 @@ mod imp {
                 return Ok(());
             }
         }
+        // Spillet kjører allerede men er skjult (minimert til tray): vis det i stedet
+        // for å starte launcheren på nytt.
+        if let Some(t) = target_exe(path) {
+            let game: Vec<String> = crate::modules::dock::tray::running_exes()
+                .into_iter()
+                .filter(|e| *e == t || super::game_launcher(e).as_deref() == Some(t.as_str()))
+                .filter(|e| super::game_launcher(e).is_some())
+                .collect();
+            if game.iter().any(|e| show_hidden(e)) {
+                return Ok(());
+            }
+        }
         // Virker ikke den lagrede stien (gammel versjonsmappe, app-ID Windows ikke
         // kjenner igjen …), prøv samme app via Start-menyen o.l.
         let shell_ok = !path.to_ascii_lowercase().starts_with("shell:") || shell_item_ok(path);
@@ -283,6 +351,46 @@ mod imp {
             }
         }
         Err(format!("Couldn't start {path}"))
+    }
+
+    /// Viser et skjult hovedvindu (spill som er "minimert til tray") for exe-en.
+    pub fn show_hidden(exe: &str) -> bool {
+        unsafe extern "system" fn cb(hwnd: HWND, data: LPARAM) -> BOOL {
+            let out = &mut *(data.0 as *mut Vec<(u32, HWND)>);
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+            let owned = GetWindow(hwnd, GW_OWNER).map(|o| !o.is_invalid()).unwrap_or(false);
+            if owned || ex & WS_EX_TOOLWINDOW.0 != 0 || GetWindowTextLengthW(hwnd) == 0 {
+                return BOOL(1);
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            out.push((pid, hwnd));
+            BOOL(1)
+        }
+        let exe = exe.to_lowercase();
+        let mut list: Vec<(u32, HWND)> = Vec::new();
+        unsafe {
+            let _ = EnumWindows(Some(cb), LPARAM(&mut list as *mut _ as isize));
+        }
+        let area = |h: HWND| {
+            let mut r = RECT::default();
+            unsafe {
+                let _ = GetWindowRect(h, &mut r);
+            }
+            (r.right - r.left).max(0) as i64 * (r.bottom - r.top).max(0) as i64
+        };
+        let best = list
+            .into_iter()
+            .filter(|(pid, _)| exe_of_pid(*pid).as_deref() == Some(exe.as_str()))
+            .map(|(_, h)| h)
+            .max_by_key(|h| area(*h));
+        let Some(h) = best else { return false };
+        unsafe {
+            let _ = ShowWindow(h, SW_SHOW);
+            let _ = ShowWindow(h, SW_RESTORE);
+        }
+        focus(h.0 as isize);
+        true
     }
 
     /// Kjenner Windows igjen denne shell:AppsFolder\…-stien?
@@ -309,6 +417,12 @@ mod imp {
         let steam_running = steam.is_some()
             && crate::modules::dock::tray::running_exes().iter().any(|e| e.ends_with("\\steam.exe"));
         let path = if steam_running { "steam://open/main" } else { path };
+        // Spill som må startes via launcheren (Black Desert).
+        let game = target_exe(path).and_then(|e| super::game_launcher(&e));
+        if let Some(g) = &game {
+            crate::logfile::write(&format!("start: {path} → {g}"));
+        }
+        let path = game.as_deref().unwrap_or(path);
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let p = HSTRING::from(path);
@@ -710,6 +824,10 @@ mod imp {
         let Some(exe) = &k.exe else { return false };
         // Steam: vinduene tilhører steamwebhelper.exe, ikke steam.exe.
         if exe.ends_with("\\steam.exe") && w.exe.ends_with("\\steamwebhelper.exe") {
+            return true;
+        }
+        // Launcher festet, spillet kjører (BlackDesertLauncher.exe ↔ BlackDesert64.exe).
+        if exe.ends_with(".exe") && super::game_launcher(&w.exe).as_deref() == Some(exe.as_str()) {
             return true;
         }
         if *exe != w.exe {

@@ -143,6 +143,9 @@ mod stub {
     pub fn focus_or_minimize(_hwnd: isize) -> bool {
         false
     }
+    pub fn force_end(_path: &str, _hwnd: isize) -> Result<usize, String> {
+        Err("Only supported on Windows".into())
+    }
     pub fn set_desktop_icons_visible(_visible: bool) -> bool {
         false
     }
@@ -762,6 +765,87 @@ mod imp {
                 Some(Win { hwnd: h, exe, aumid: aumid_of_window(h) })
             })
             .collect()
+    }
+
+    /// "Force end" fra dokken: avslutter programmet bak en festet app (path) eller et
+    /// bestemt vindu (hwnd ≠ 0), som "Avslutt oppgave" i Oppgavebehandling.
+    /// Nettleser-apper (PWA) og Store-apper (ApplicationFrameHost) deler prosess med
+    /// andre vinduer, så der lukkes bare vinduene (WM_CLOSE) i stedet. Utforsker og
+    /// Privat Desktop selv drepes aldri. Gir antall prosesser/vinduer som ble avsluttet.
+    pub fn force_end(path: &str, hwnd: isize) -> Result<usize, String> {
+        use windows::Win32::System::Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+        };
+        use windows::Win32::System::Threading::{TerminateProcess, PROCESS_TERMINATE};
+        let wins: Vec<Win> = if hwnd != 0 {
+            app_windows().into_iter().filter(|w| w.hwnd.0 as isize == hwnd).collect()
+        } else {
+            let k = key_of(path);
+            app_windows().into_iter().filter(|w| matches(&k, w)).collect()
+        };
+        let own = exe_of_pid(unsafe { GetCurrentProcessId() }).unwrap_or_default();
+        // Tray-apper har ofte ingen synlige vinduer: avslutt da selve exe-en.
+        let lone_exe = (wins.is_empty() && hwnd == 0)
+            .then(|| super::steam_fix(path).to_lowercase())
+            .filter(|e| e.ends_with(".exe") && !e.ends_with("\\explorer.exe") && *e != own);
+        if wins.is_empty() && lone_exe.is_none() {
+            return Err("It isn't running".into());
+        }
+        let shared = |w: &Win| {
+            w.aumid.as_deref().map(is_pwa).unwrap_or(false)
+                || w.exe.ends_with("\\applicationframehost.exe")
+                || w.exe.ends_with("\\explorer.exe")
+                || w.exe == own
+        };
+        let mut n = 0;
+        let mut exes: HashSet<String> = lone_exe.into_iter().collect();
+        for w in &wins {
+            if shared(w) {
+                if w.exe != own && unsafe { PostMessageW(Some(w.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok() {
+                    n += 1;
+                }
+            } else {
+                exes.insert(w.exe.clone());
+            }
+        }
+        // Steam-vinduene tilhører steamwebhelper.exe; avslutt selve Steam også.
+        if exes.iter().any(|e| e.ends_with("\\steamwebhelper.exe")) {
+            if let Some(s) = steam_exe() {
+                exes.insert(s);
+            }
+        }
+        if exes.is_empty() {
+            return Ok(n);
+        }
+        let mut denied = false;
+        unsafe {
+            let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map_err(|e| e.to_string())?;
+            let mut pe = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+            let mut ok = Process32FirstW(snap, &mut pe).is_ok();
+            while ok {
+                let pid = pe.th32ProcessID;
+                if exe_of_pid(pid).map(|e| exes.contains(&e)).unwrap_or(false) {
+                    match OpenProcess(PROCESS_TERMINATE, false, pid) {
+                        Ok(h) => {
+                            if TerminateProcess(h, 1).is_ok() {
+                                n += 1;
+                            } else {
+                                denied = true;
+                            }
+                            let _ = CloseHandle(h);
+                        }
+                        Err(_) => denied = true,
+                    }
+                }
+                ok = Process32NextW(snap, &mut pe).is_ok();
+            }
+            let _ = CloseHandle(snap);
+        }
+        crate::logfile::write(&format!("dokk: force end {path} {hwnd}: {n} avsluttet, nektet={denied}"));
+        if n == 0 && denied {
+            return Err("Windows refused (the app runs as administrator). Use Task Manager.".into());
+        }
+        Ok(n)
     }
 
     /// (exe, vindu) – brukes der vi bare trenger programmet.

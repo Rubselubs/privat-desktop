@@ -53,9 +53,24 @@ async function load() {
     else exeIcon(it.exe).then(setImg);
     const act = (right) => invoke("dock_tray_activate", { name: it.name, exe: it.exe, promoted: it.promoted, right }).catch(() => {});
     b.addEventListener("click", () => act(false));
-    b.addEventListener("contextmenu", (e) => {
+    // Høyreklikk = vår egen meny (trygg: rører ikke den skjulte oppgavelinja).
+    // Appens egen meny ligger fortsatt der som et valg.
+    b.addEventListener("contextmenu", async (e) => {
       e.preventDefault();
-      act(true);
+      const hide = () => window.__TAURI__.window.getCurrentWindow().hide();
+      const items = [
+        { id: "open", text: `Open ${it.name}`, action: () => act(false) },
+        { id: "own", text: "App's own menu …", action: () => act(true) },
+      ];
+      if (it.exe) {
+        items.push(
+          { item: "Separator" },
+          { id: "loc", text: "Open file location", action: () => { hide(); invoke("dock_open_location", { path: it.exe }).catch(() => {}); } },
+          { id: "kill", text: "Force end", action: () => { hide(); invoke("dock_force_end", { path: it.exe, hwnd: null }).catch((err) => console.warn(err)); } },
+        );
+      }
+      const m = await window.__TAURI__.menu.Menu.new({ items });
+      await m.popup();
     });
     grid.appendChild(b);
   }

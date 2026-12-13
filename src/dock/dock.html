@@ -22,6 +22,8 @@
 
       <!-- Den tykke røde delen: musikk og AI-chat -->
       <div class="accent">
+        <!-- Panelknappene i to rader, så de tar mindre plass -->
+        <div class="pgrid">
         <button class="sbtn" data-panel="music" data-name="Music">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
         </button>
@@ -34,6 +36,10 @@
         <button class="sbtn" data-panel="sysmon" data-name="System: CPU, GPU and RAM (Ctrl+Alt+S)">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
         </button>
+        <button class="sbtn" id="btnTaskmgr" data-name="Task Manager (Ctrl+Shift+Esc)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 16v-3M12 16V9M17 16v-5"/></svg>
+        </button>
+        </div>
         <button class="sbtn small" id="btnTray" data-name="System tray: programs by the clock (e.g. Black Desert)">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
         </button>

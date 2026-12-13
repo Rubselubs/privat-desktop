@@ -24,3 +24,5 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .it:hover { background: hsl(calc(var(--jh, 354deg)) calc(90% * var(--js, 1)) 55% / 0.18); border-color: hsl(calc(var(--jh, 354deg)) calc(100% * var(--js, 1)) 60% / 0.45); }
 .it img { width: 22px; height: 22px; object-fit: contain; pointer-events: none; image-rendering: auto; }
 .empty { color: #cdb9bb; font-size: 12px; padding: 6px 4px; white-space: nowrap; }
+
+.it.hid { opacity: 0.4; }

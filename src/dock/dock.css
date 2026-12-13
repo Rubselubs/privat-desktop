@@ -245,3 +245,6 @@ html, body { background: transparent; overflow: hidden; }
   box-shadow: 0 0 8px var(--glow);
   pointer-events: none;
 }
+
+/* Skjult app, vises bare med ⚙ → "Show hidden apps and tray icons" */
+.app.hid { opacity: 0.4; }

@@ -8,6 +8,7 @@
 //! "Automatisk" følger den økta som spiller, og holder seg til den mens den er pauset,
 //! og bytter til YTMD-API-et når det er YTMD som spiller og du har koblet til.
 
+pub(crate) mod bridge;
 pub(crate) mod playlists;
 mod smtc;
 pub(crate) mod volume;
@@ -179,7 +180,9 @@ pub async fn music_get_state(
             })
             .await;
             let mut st = res.unwrap_or_else(empty_state);
-            if st.has_media && st.repeat.is_none() {
+            if st.has_media && st.repeat.is_none() && bridge::alive() {
+                st.repeat = bridge::repeat();
+            } else if st.has_media && st.repeat.is_none() {
                 // Nettleseren sier ikke noe om gjenta; les knappen i YouTube Music av og til.
                 let c = music.ytm_repeat.clone();
                 let stale = c.lock().unwrap().0.map_or(true, |t| t.elapsed() > Duration::from_secs(60));
@@ -235,11 +238,18 @@ pub async fn music_command(
             let rep = music.ytm_repeat.clone();
             blocking(move || match cmd.as_str() {
                 "shuffle" | "repeat" => {
+                    // Helst via Jarvis-utvidelsen i YouTube Music (trykker knappen inne i siden).
+                    if bridge::alive() {
+                        bridge::send(serde_json::json!({ "cmd": cmd }));
+                        return Ok(());
+                    }
                     if smtc::toggle_mode(Some(&id), &cmd)? {
                         return Ok(());
                     }
                     // Nettleseren støtter det ikke via Windows: trykk knappen i YouTube Music.
-                    let m = ytm::press(&cmd)?;
+                    let m = ytm::press(&cmd).map_err(|_| {
+                        "Couldn't reach YouTube Music. Restart Brave so the Jarvis extension updates, then try again.".to_string()
+                    })?;
                     if cmd == "repeat" {
                         *rep.lock().unwrap() = (Some(Instant::now()), m);
                     }
@@ -264,7 +274,13 @@ pub async fn music_command(
 pub async fn music_playlists(settings: State<'_, SettingsState>) -> Result<Vec<playlists::Playlist>, String> {
     let m = settings.get().music;
     let found = blocking(playlists::from_history).await;
-    let mut out = m.playlists.clone();
+    // Biblioteket ditt fra YouTube Music (via utvidelsen) først, så innlimte, så loggen.
+    let mut out: Vec<playlists::Playlist> = Vec::new();
+    for p in bridge::playlists().into_iter().chain(m.playlists.clone()) {
+        if !out.iter().any(|x| x.id == p.id) && !m.hidden_playlists.contains(&p.id) {
+            out.push(p);
+        }
+    }
     for p in found {
         if !out.iter().any(|x| x.id == p.id) && !m.hidden_playlists.contains(&p.id) {
             out.push(p);
@@ -275,6 +291,10 @@ pub async fn music_playlists(settings: State<'_, SettingsState>) -> Result<Vec<p
 
 #[tauri::command]
 pub async fn music_play_playlist(id: String) -> Result<(), String> {
+    if bridge::alive() {
+        bridge::send(serde_json::json!({ "cmd": "open", "id": id }));
+        return Ok(());
+    }
     blocking(move || playlists::play(&id)).await
 }
 

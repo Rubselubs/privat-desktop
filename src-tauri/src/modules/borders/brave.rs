@@ -48,6 +48,13 @@ pub fn theme_manifest(hex: &str) -> String {
     )
 }
 
+const EXTENSION: [(&str, &str); 4] = [
+    ("manifest.json", include_str!("../../../../brave-theme/stil/manifest.json")),
+    ("bakgrunn.js", include_str!("../../../../brave-theme/stil/bakgrunn.js")),
+    ("spiller.js", include_str!("../../../../brave-theme/stil/spiller.js")),
+    ("spiller-side.js", include_str!("../../../../brave-theme/stil/spiller-side.js")),
+];
+
 fn write_if_changed(file: &std::path::Path, text: &str) -> bool {
     if std::fs::read_to_string(file).ok().as_deref().map(|t| t.trim_start_matches('\u{feff}')) == Some(text) {
         return false;
@@ -67,6 +74,11 @@ pub fn write(hex: &str) {
     let stil = root.join("Stil");
     if stil.join("manifest.json").is_file() {
         write_if_changed(&stil.join("accent.json"), &accent_json(hex));
+        // Hold utvidelsen oppdatert (musikkpanelets bro til YouTube Music). Brave leser
+        // en upakket utvidelse på nytt ved omstart.
+        for (name, text) in EXTENSION {
+            write_if_changed(&stil.join(name), text);
+        }
     }
     // Fanefargene (Tema) står fast i Jarvis-rødt (Ruben valgte det): bare sidene følger fargen.
 }

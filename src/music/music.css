@@ -157,3 +157,4 @@
 .ctl.mode { width: 24px; height: 24px; }
 /* Smalt panel: skjul "App/PC"-merket ved volumet så alle knappene får plass. */
 @media (max-width: 440px) { .vol-target { display: none; } .volume input[type="range"] { min-width: 30px; } }
+.volume { max-width: 170px; }

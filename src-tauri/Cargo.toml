@@ -81,6 +81,7 @@ windows = { version = "0.61", features = [
   "Globalization",
   "Storage",
   "Win32_System_Registry",
+  "Win32_System_Memory",
   # Tray i dokken: hvilke programmer kjører
   "Win32_System_Diagnostics_ToolHelp",
   # Skjermsparer: håndkontroller teller som aktivitet, låst skjerm

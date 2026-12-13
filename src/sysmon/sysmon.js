@@ -31,7 +31,10 @@ async function tick() {
     bar("cpu", s.cpu);
     spark("cpu", s.cpu);
   }
-  $("cpuSub").textContent = s.cpu_cores ? `${s.cpu_cores} threads` : "";
+  const temp = s.cpu_temp != null ? Math.round(s.cpu_temp) + " °C" : "temp n/a";
+  $("cpuSub").textContent = (s.cpu_cores ? `${s.cpu_cores} threads · ` : "") + temp;
+  $("cpuSub").title = s.cpu_temp != null ? "CPU temperature from HWiNFO" : "CPU temperature needs HWiNFO running (see the CPU-temp installer)";
+  $("m-cpu").classList.toggle("hot", (s.cpu ?? 0) >= 90 || (s.cpu_temp ?? 0) >= 85);
 
   const hasGpu = s.gpu != null;
   $("m-gpu").classList.toggle("off", !hasGpu);

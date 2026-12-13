@@ -216,9 +216,17 @@ html, body { background: transparent; overflow: hidden; }
 .sbtn.small:hover { background: hsl(calc(var(--jh, 354deg) + -6deg) calc(100% * var(--js, 1)) 4% / 0.5); color: #fff; }
 
 /* Panelknappene (musikk, chat, Claude, system, Oppgavebehandling) i to rader */
-.pgrid { display: grid; grid-template-columns: repeat(3, 24px); grid-auto-rows: 24px; gap: 4px; }
-.pgrid .sbtn { width: 24px; height: 24px; }
+.pgrid { display: grid; grid-template-columns: repeat(3, minmax(24px, auto)); grid-template-rows: 24px 24px; gap: 4px; position: relative; }
+.pgrid .sbtn { width: 24px; height: 24px; touch-action: none; }
 .pgrid .sbtn svg { width: 13px; height: 13px; }
+/* Stort ikon = hele kolonnen (to plasser) */
+.pgrid .sbtn.big { width: 52px; height: 52px; justify-self: center; align-self: center; }
+.pgrid .sbtn.big svg { width: 24px; height: 24px; }
+/* Tomme plasser vises bare mens du drar */
+.pgrid .slot { width: 24px; height: 24px; border-radius: 50%; justify-self: center; align-self: center; pointer-events: none; }
+.pgrid.dragging .slot { box-shadow: inset 0 0 0 1px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 85% / 0.5); }
+.pgrid.dragging .slot.hot, .pgrid .sbtn.hot { box-shadow: 0 0 0 2px #fff; }
+.pgrid .sbtn.lift { opacity: 0.5; }
 .pgrid .sbtn:hover { transform: translateY(-1px); }
 .pgrid .sbtn.on { box-shadow: 0 0 7px #fff; }
 

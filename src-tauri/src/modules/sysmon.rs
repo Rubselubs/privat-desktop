@@ -5,7 +5,9 @@
 //!  * CPU:  GetSystemTimes (hvor mye tid prosessoren var i bruk siden sist)
 //!  * RAM:  GlobalMemoryStatusEx
 //!  * GPU:  NVIDIA sin nvml.dll som følger med driveren (bruk, temperatur, VRAM, watt)
-//! CPU-temperatur krever administrator eller egne drivere i Windows, så den er ikke med.
+//!  * CPU-temp: fra HWiNFO hvis det kjører (delt minne, ellers HWiNFO Gadget i registeret).
+//!    Windows har ingen trygg måte å lese CPU-temp uten driver; HWiNFO sin driver er
+//!    godkjent av anti-cheat, så vi leser bare tallene den allerede viser. Ellers "n/a".
 
 use serde::Serialize;
 
@@ -16,6 +18,7 @@ pub struct Stats {
     cpu_cores: u32,
     ram_used: u64,
     ram_total: u64,
+    cpu_temp: Option<f32>,
     gpu_name: Option<String>,
     gpu: Option<u32>,
     gpu_temp: Option<u32>,
@@ -46,6 +49,153 @@ mod imp {
     use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
     use windows::Win32::System::SystemInformation::{GetSystemInfo, GlobalMemoryStatusEx, MEMORYSTATUSEX, SYSTEM_INFO};
     use windows::Win32::System::Threading::GetSystemTimes;
+
+    // ---- HWiNFO (CPU-temp) ----
+    // Delt minne "Global\HWiNFO_SENS_SM2" (gratisversjonen slår det av etter 12 t),
+    // deretter HWiNFO Gadget-verdier i HKCU\Software\HWiNFO64\VSB (ingen tidsgrense).
+    mod hwinfo {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use windows::core::w;
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::Memory::{MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, FILE_MAP_READ};
+
+        fn rank(label: &str) -> Option<u8> {
+            let l = label.to_ascii_lowercase();
+            if l.contains("tctl/tdie") || l == "cpu package" {
+                Some(0)
+            } else if l.contains("cpu die") || l.contains("core max") {
+                Some(1)
+            } else if l.starts_with("cpu") && !l.contains("vr") && !l.contains("soc") && !l.contains("gpu") {
+                Some(2)
+            } else {
+                None
+            }
+        }
+
+        fn cstr(b: &[u8]) -> String {
+            let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+            String::from_utf8_lossy(&b[..end]).into_owned()
+        }
+
+        fn shared() -> Option<f32> {
+            unsafe {
+                let h = OpenFileMappingW(FILE_MAP_READ.0, false, w!("Global\\HWiNFO_SENS_SM2")).ok()?;
+                let v = MapViewOfFile(h, FILE_MAP_READ, 0, 0, 0);
+                let out = (|| {
+                    let base = v.Value as *const u8;
+                    if base.is_null() {
+                        return None;
+                    }
+                    let u32at = |o: usize| (base.add(o) as *const u32).read_unaligned();
+                    if u32at(0) != 0x5369_5748 {
+                        return None; // 'SiWH'; 'DEAD' = slått av
+                    }
+                    // sig, ver, rev, poll_time(i64), sens off/size/num, read off/size/num
+                    let (off, size, num) = (u32at(32) as usize, u32at(36) as usize, u32at(40) as usize);
+                    if size < 316 || num > 4096 {
+                        return None;
+                    }
+                    let mut best: Option<(u8, f32)> = None;
+                    for i in 0..num {
+                        let e = base.add(off + i * size);
+                        if (e as *const u32).read_unaligned() != 1 {
+                            continue; // 1 = temperatur
+                        }
+                        let label = cstr(std::slice::from_raw_parts(e.add(12), 128));
+                        let unit = cstr(std::slice::from_raw_parts(e.add(268), 16));
+                        let val = (e.add(284) as *const f64).read_unaligned() as f32;
+                        if let Some(r) = rank(&label) {
+                            let c = if unit.contains('F') { (val - 32.0) / 1.8 } else { val };
+                            if (1.0..130.0).contains(&c) && best.map_or(true, |(b, _)| r < b) {
+                                best = Some((r, c));
+                            }
+                        }
+                    }
+                    best.map(|b| b.1)
+                })();
+                if !v.Value.is_null() {
+                    let _ = UnmapViewOfFile(v);
+                }
+                let _ = CloseHandle(h);
+                out
+            }
+        }
+
+        fn gadget() -> Option<f32> {
+            let key = winreg_open()?;
+            let mut best: Option<(u8, f32)> = None;
+            for i in 0..64 {
+                let Some(label) = reg_str(&key, &format!("Label{i}")) else { break };
+                let Some(r) = rank(&label) else { continue };
+                let raw = reg_str(&key, &format!("ValueRaw{i}")).unwrap_or_default();
+                let unit = reg_str(&key, &format!("Value{i}")).unwrap_or_default();
+                if !unit.contains('°') && !unit.contains('C') {
+                    continue;
+                }
+                if let Ok(mut c) = raw.trim().replace(',', ".").parse::<f32>() {
+                    if unit.contains('F') {
+                        c = (c - 32.0) / 1.8;
+                    }
+                    if (1.0..130.0).contains(&c) && best.map_or(true, |(b, _)| r < b) {
+                        best = Some((r, c));
+                    }
+                }
+            }
+            best.map(|b| b.1)
+        }
+
+        use windows::Win32::System::Registry::{RegCloseKey, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_READ, RRF_RT_REG_SZ};
+        struct Key(HKEY);
+        impl Drop for Key {
+            fn drop(&mut self) {
+                unsafe {
+                    let _ = RegCloseKey(self.0);
+                }
+            }
+        }
+        fn winreg_open() -> Option<Key> {
+            let mut k = HKEY::default();
+            unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, w!("Software\\HWiNFO64\\VSB"), Some(0), KEY_READ, &mut k).ok().ok()? };
+            Some(Key(k))
+        }
+        fn reg_str(k: &Key, name: &str) -> Option<String> {
+            let n: Vec<u16> = name.encode_utf16().chain([0]).collect();
+            let mut buf = [0u16; 128];
+            let mut len = (buf.len() * 2) as u32;
+            unsafe {
+                RegGetValueW(k.0, None, windows::core::PCWSTR(n.as_ptr()), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as _), Some(&mut len))
+                    .ok()
+                    .ok()?
+            };
+            Some(String::from_utf16_lossy(&buf[..(len as usize / 2).saturating_sub(1)]))
+        }
+
+        static STARTED: AtomicBool = AtomicBool::new(false);
+
+        /// Starter HWiNFO via oppgaven installer-skriptet lager (kjører som admin uten UAC,
+        /// ingen oppstartsoppføring). Bare én gang per kjøring, og bare når måleren er åpen.
+        fn start_once() {
+            if STARTED.swap(true, Ordering::Relaxed) {
+                return;
+            }
+            use std::os::windows::process::CommandExt;
+            let ok = std::process::Command::new("schtasks")
+                .args(["/run", "/tn", "PrivatDesktop\\HWiNFO"])
+                .creation_flags(0x0800_0000)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            crate::logfile::write(&format!("Systemmåler: start HWiNFO-oppgave: {}", if ok { "ok" } else { "finnes ikke" }));
+        }
+
+        pub fn cpu_temp() -> Option<f32> {
+            let t = shared().or_else(gadget);
+            if t.is_none() {
+                start_once();
+            }
+            t
+        }
+    }
 
     static LAST_CPU: Mutex<Option<(u64, u64)>> = Mutex::new(None);
 
@@ -137,7 +287,7 @@ mod imp {
     }
 
     pub fn read() -> Stats {
-        let mut st = Stats { cpu: cpu(), ..Default::default() };
+        let mut st = Stats { cpu: cpu(), cpu_temp: hwinfo::cpu_temp(), ..Default::default() };
         unsafe {
             let mut si = SYSTEM_INFO::default();
             GetSystemInfo(&mut si);

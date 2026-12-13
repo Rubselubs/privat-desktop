@@ -26,6 +26,8 @@ async function tick() {
   } catch {
     return;
   }
+  last = s;
+  bubble();
   if (s.cpu != null) {
     $("cpuVal").textContent = Math.round(s.cpu) + " %";
     bar("cpu", s.cpu);
@@ -65,8 +67,28 @@ async function tick() {
   }
 }
 
+let panel = null;
+let last = null;
+const SHOW = [["cpu_temp", "CPU temperature"], ["gpu_temp", "GPU temperature"], ["cpu", "CPU load"], ["gpu", "GPU load"], ["ram", "RAM use"], ["icon", "Just the icon"]];
+function bubble() {
+  if (!panel || !last) return;
+  const s = last;
+  const k = panel.bubbleShow();
+  const v = {
+    cpu_temp: s.cpu_temp != null ? [Math.round(s.cpu_temp) + "°", "CPU"] : ["n/a", "CPU °C"],
+    gpu_temp: s.gpu_temp != null ? [Math.round(s.gpu_temp) + "°", "GPU"] : ["n/a", "GPU °C"],
+    cpu: s.cpu != null ? [Math.round(s.cpu) + "%", "CPU"] : null,
+    gpu: s.gpu != null ? [Math.round(s.gpu) + "%", "GPU"] : null,
+    ram: s.ram_total ? [Math.round((100 * s.ram_used) / s.ram_total) + "%", "RAM"] : null,
+  }[k];
+  panel.setBubble(v ? `${v[0]}<small>${v[1]}</small>` : null);
+}
+
 (async () => {
-  await Panel.init("sysmon", { title: "System" });
+  panel = await Panel.init("sysmon", {
+    title: "System",
+    bubble: { defaultMode: "click", show: { options: SHOW, default: "cpu_temp" }, onShowChange: bubble },
+  });
   tick();
   setInterval(tick, 1000);
 })();

@@ -387,7 +387,7 @@ pub fn panel_hide(app: AppHandle, label: String) -> Result<(), String> {
 
 static COLLAPSED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
-fn is_collapsed(label: &str) -> bool {
+pub fn is_collapsed(label: &str) -> bool {
     COLLAPSED.lock().unwrap().iter().any(|l| l == label)
 }
 

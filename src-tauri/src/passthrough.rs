@@ -5,7 +5,7 @@
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
-const LABELS: &[&str] = &["music", "chat", "claude", "dock", "sysmon"];
+const LABELS: &[&str] = &["music", "chat", "claude", "dock", "sysmon", "bdo"];
 
 #[cfg(windows)]
 fn ctrl_down() -> bool {

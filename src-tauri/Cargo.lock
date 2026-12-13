@@ -3028,6 +3028,7 @@ name = "privat-desktop"
 version = "0.14.35"
 dependencies = [
  "base64 0.22.1",
+ "chrono",
  "futures-util",
  "image",
  "keyring",

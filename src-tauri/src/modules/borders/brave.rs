@@ -55,6 +55,41 @@ const EXTENSION: [(&str, &str); 4] = [
     ("spiller-side.js", include_str!("../../../../brave-theme/stil/spiller-side.js")),
 ];
 
+fn same_dir(a: &std::path::Path, b: &std::path::Path) -> bool {
+    a.to_string_lossy().trim_end_matches('\\').eq_ignore_ascii_case(b.to_string_lossy().trim_end_matches('\\'))
+}
+
+/// Mapper Brave har lastet Jarvis-utvidelsen fra (upakket), fra profilenes innstillingsfiler.
+fn loaded_extension_dirs() -> Vec<std::path::PathBuf> {
+    let mut out: Vec<std::path::PathBuf> = Vec::new();
+    let Ok(la) = std::env::var("LOCALAPPDATA") else { return out };
+    let ud = std::path::Path::new(&la).join("BraveSoftware\\Brave-Browser\\User Data");
+    let Ok(rd) = std::fs::read_dir(&ud) else { return out };
+    for prof in rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+        for f in ["Secure Preferences", "Preferences"] {
+            let Ok(t) = std::fs::read_to_string(prof.join(f)) else { continue };
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) else { continue };
+            let Some(map) = v["extensions"]["settings"].as_object() else { continue };
+            for e in map.values() {
+                let Some(path) = e["path"].as_str() else { continue };
+                let d = std::path::PathBuf::from(path);
+                if !d.is_absolute() {
+                    continue; // vanlige utvidelser fra butikken ligger relativt
+                }
+                let name = std::fs::read_to_string(d.join("manifest.json"))
+                    .ok()
+                    .and_then(|m| serde_json::from_str::<serde_json::Value>(m.trim_start_matches('\u{feff}')).ok())
+                    .and_then(|m| m["name"].as_str().map(String::from))
+                    .unwrap_or_default();
+                if name.starts_with("Jarvis for YouTube Music") && !out.iter().any(|x| same_dir(x, &d)) {
+                    out.push(d);
+                }
+            }
+        }
+    }
+    out
+}
+
 fn write_if_changed(file: &std::path::Path, text: &str) -> bool {
     if std::fs::read_to_string(file).ok().as_deref().map(|t| t.trim_start_matches('\u{feff}')) == Some(text) {
         return false;
@@ -74,11 +109,21 @@ pub fn write(hex: &str) {
     let stil = root.join("Stil");
     if stil.join("manifest.json").is_file() {
         write_if_changed(&stil.join("accent.json"), &accent_json(hex));
-        // Hold utvidelsen oppdatert (musikkpanelets bro til YouTube Music). Brave leser
-        // en upakket utvidelse på nytt ved omstart.
+    }
+    // Hold utvidelsen oppdatert også der den faktisk er lastet fra (kan være en annen mappe).
+    let mut dirs = loaded_extension_dirs();
+    if stil.join("manifest.json").is_file() && !dirs.iter().any(|d| same_dir(d, &stil)) {
+        dirs.push(stil.clone());
+    }
+    for d in dirs {
+        let mut changed = false;
         for (name, text) in EXTENSION {
-            write_if_changed(&stil.join(name), text);
+            changed |= write_if_changed(&d.join(name), text);
         }
+        if changed {
+            crate::logfile::write(&format!("brave: oppdaterte Jarvis-utvidelsen i {}", d.display()));
+        }
+        write_if_changed(&d.join("accent.json"), &accent_json(hex));
     }
     // Fanefargene (Tema) står fast i Jarvis-rødt (Ruben valgte det): bare sidene følger fargen.
 }

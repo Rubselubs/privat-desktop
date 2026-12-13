@@ -247,8 +247,9 @@ pub async fn music_command(
                         return Ok(());
                     }
                     // Nettleseren støtter det ikke via Windows: trykk knappen i YouTube Music.
-                    let m = ytm::press(&cmd).map_err(|_| {
-                        "Couldn't reach YouTube Music. Restart Brave so the Jarvis extension updates, then try again.".to_string()
+                    let m = ytm::press(&cmd).map_err(|_| match bridge::ever_seen() {
+                        None => "The Jarvis extension in Brave isn't connected. Open brave://extensions and click Reload (⟳) on the Jarvis extension, then try again.".to_string(),
+                        Some(_) => "Lost the connection to YouTube Music in Brave. Is it still open?".to_string(),
                     })?;
                     if cmd == "repeat" {
                         *rep.lock().unwrap() = (Some(Instant::now()), m);

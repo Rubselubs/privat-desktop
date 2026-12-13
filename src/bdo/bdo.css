@@ -58,7 +58,7 @@ html, body { background: transparent; }
 .codes.has { color: var(--text); background: var(--bg-3); box-shadow: 0 0 8px var(--glow); }
 .tools { display: flex; flex-direction: column; flex-wrap: wrap; height: 44px; justify-content: center; width: 0; overflow: hidden; transition: width 0.15s; }
 .wrap:hover .tools, .tools.keep { width: 22px; flex-wrap: nowrap; }
-.tools .tb { height: 14px; min-width: 22px; }
+.tools .tb { height: 20px; min-width: 22px; }
 
 .drop { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); padding: 6px 8px 8px; }
 .drop::-webkit-scrollbar { width: 5px; }

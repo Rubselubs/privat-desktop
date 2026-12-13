@@ -21,3 +21,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, svar) => {
 });
 chrome.runtime.onStartup.addListener(hent);
 chrome.runtime.onInstalled.addListener(hent);
+
+// Musikkpanelet i Privat Desktop: spiller.js sender status hit, vi sender den videre til appen
+// (lokalt, 127.0.0.1) og får tilbake kommandoer (tilfeldig, gjenta, åpne spilleliste).
+chrome.runtime.onMessage.addListener((msg, _sender, svar) => {
+  if (msg && msg.t === "pd-bridge") {
+    fetch("http://127.0.0.1:47811/ytm", {
+      method: "POST",
+      headers: { "X-PD": "1", "Content-Type": "application/json" },
+      body: JSON.stringify(msg.body || {}),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(svar, () => svar(null));
+    return true;
+  }
+});

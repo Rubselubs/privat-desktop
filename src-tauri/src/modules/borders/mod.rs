@@ -134,6 +134,7 @@ pub fn start(app: &AppHandle) {
             let a = if a.is_empty() { "#ff3347".to_string() } else { a };
             steam::write(&a);
             steam::write_discord(&a);
+            brave::write(&a);
         });
     }
     {

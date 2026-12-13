@@ -90,6 +90,7 @@ pub fn run() {
             let state = SettingsState::load(&handle);
             app.manage(state);
             app.manage(modules::music::MusicState::default());
+            modules::music::bridge::start();
             app.manage(modules::chat::ChatState::default());
             app.manage(modules::wallpaper::WallpaperState::default());
             app.manage(modules::dock::DockState::default());

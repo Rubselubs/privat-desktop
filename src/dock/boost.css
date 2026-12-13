@@ -21,8 +21,15 @@ input[type="range"] { width: 100%; accent-color: hsl(var(--jh, 354deg) calc(100%
 .cols { display: grid; grid-template-columns: 256px 1fr; gap: 14px; }
 .mix { border-left: 1px solid hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60% / 0.3); padding-left: 12px; min-width: 0; }
 .sub { font-size: 10px; letter-spacing: 0.12em; color: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 70%); margin-bottom: 6px; }
-#mixer { max-height: 220px; overflow-y: auto; }
-.app { display: grid; grid-template-columns: 22px 1fr 34px; grid-template-rows: auto auto; column-gap: 6px; align-items: center; margin: 2px 0 6px; }
+/* Lista viser nøyaktig 5 hele rader (40px hver) og snapper til hele rader,
+   så ingen rad blir halvveis kuttet nederst. */
+#mixer { max-height: 200px; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; padding-right: 4px; }
+#mixer::-webkit-scrollbar { width: 4px; }
+#mixer::-webkit-scrollbar-button { display: none; height: 0; }
+#mixer::-webkit-scrollbar-track { background: hsl(var(--jh, 354deg) calc(40% * var(--js, 1)) 8% / 0.7); border-radius: 2px; }
+#mixer::-webkit-scrollbar-thumb { background: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.85); border-radius: 2px; box-shadow: 0 0 4px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.6); }
+#mixer::-webkit-scrollbar-thumb:hover { background: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 66%); }
+.app { display: grid; grid-template-columns: 22px 1fr 34px; grid-template-rows: auto auto; column-gap: 6px; align-items: center; height: 40px; box-sizing: border-box; padding: 2px 0 4px; margin: 0; scroll-snap-align: start; overflow: hidden; }
 .app .ic { grid-row: 1 / 3; width: 22px; height: 22px; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 5px; display: grid; place-items: center; font: 600 11px inherit; color: inherit; }
 .app .ic img { width: 20px; height: 20px; }
 .app.muted .ic { opacity: 0.35; }

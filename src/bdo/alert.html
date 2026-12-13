@@ -50,9 +50,13 @@
     const pad = (n) => String(n).padStart(2, "0");
     const initials = (t) => { const p = t.split(" & "); return p.length > 1 ? p.map((n) => n[0]).join("") : t.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase(); };
 
-    function speak(text) {
+    let speaking = 0;
+    function speak(text, vol) {
       if (!text || !window.speechSynthesis) return;
       const u = new SpeechSynthesisUtterance(text);
+      u.volume = Math.max(0, Math.min(1, (vol ?? 60) / 100));
+      speaking++;
+      u.onend = u.onerror = () => { speaking--; done(); };
       const voices = speechSynthesis.getVoices();
       u.voice = voices.find((v) => /en-GB/i.test(v.lang) && /male|george|ryan|thomas/i.test(v.name)) || voices.find((v) => /^en/i.test(v.lang)) || null;
       u.rate = 1.0;
@@ -63,13 +67,23 @@
       await invoke("bdo_alert_size", { height: stack.scrollHeight + 4 });
     }
 
+    // Vinduet lukkes når det ikke har kort igjen og ikke snakker.
+    function done() {
+      if (!stack.children.length && speaking <= 0) invoke("bdo_alert_close");
+    }
     function close(card) {
       card.remove();
-      if (!stack.children.length) invoke("bdo_alert_close");
-      else size();
+      if (stack.children.length) size();
+      done();
     }
 
     function add(a) {
+      // Bossvarsler: bare stemme (tidtakerlinja viser nedtellingen).
+      if (a.kind === "boss") {
+        speak(a.say, a.volume);
+        setTimeout(done, 15000);
+        return;
+      }
       const card = document.createElement("div");
       card.className = "card";
       const sig = document.createElement("div");
@@ -124,8 +138,8 @@
       card.addEventListener("mouseenter", () => clearTimeout(timer));
       card.addEventListener("mouseleave", () => { timer = setTimeout(() => close(card), 6000); });
       stack.append(card);
-      speak(a.say);
-      size();
+      speak(a.say, a.volume);
+      size().then(() => invoke("bdo_alert_show"));
     }
 
     async function take() {

@@ -146,7 +146,7 @@ function renderCodes() {
 }
 
 function prefs() {
-  return { leads: v.settings.leads, voice: $("voice").checked, code_alerts: $("codeAlerts").checked, bosses_off: v.settings.bosses_off };
+  return { leads: v.settings.leads, voice: $("voice").checked, volume: +$("volume").value, code_alerts: $("codeAlerts").checked, bosses_off: v.settings.bosses_off };
 }
 async function savePrefs() {
   const p = prefs();
@@ -172,6 +172,7 @@ function renderSettings() {
     lb.append(c);
   }
   $("voice").checked = s.voice;
+  $("volume").value = s.volume ?? 60;
   $("codeAlerts").checked = s.code_alerts;
   $("opacity").value = panel?.opacity ?? 100;
   const chips = $("chips");
@@ -191,7 +192,7 @@ function renderSettings() {
   }
 }
 
-for (const id of ["voice", "codeAlerts"]) $(id).addEventListener("change", savePrefs);
+for (const id of ["voice", "codeAlerts", "volume"]) $(id).addEventListener("change", savePrefs);
 $("opacity").addEventListener("input", async () => {
   if (!panel) return;
   panel.opacity = +$("opacity").value;

@@ -55,6 +55,8 @@ pub struct JarvisState {
     problem: Mutex<String>,
     #[cfg(windows)]
     mic: Mutex<Option<Arc<mic::Mic>>>,
+    /// Trykk-og-snakk: opptaket startet her (None = ikke holdt inne).
+    ptt: Mutex<Option<u64>>,
 }
 
 pub fn start(app: &AppHandle) {
@@ -130,6 +132,12 @@ fn handle(app: &AppHandle, phrase_secs: f32) {
         hide_later(app, 3);
         return;
     };
+    process(app, samples);
+}
+
+/// Lyd → tekst → handling (brukes av både vekkeordet og trykk-og-snakk).
+#[cfg(windows)]
+fn process(app: &AppHandle, samples: Vec<f32>) {
     show_status(app, "thinking", "One moment …", "");
     let wav = mic::wav(&samples);
     let text = match tauri::async_runtime::block_on(crate::modules::chat::providers::transcribe_with(
@@ -161,6 +169,55 @@ fn handle(app: &AppHandle, phrase_secs: f32) {
             hide_later(app, 6);
         }
     }
+}
+
+/// Hold inne hurtigtasten (Ctrl+Alt+V) og snakk, slipp = utfør. Ingen vekkeord nødvendig,
+/// så det virker selv når Windows ikke hører «Jarvis».
+pub fn push_to_talk(app: &AppHandle, pressed: bool) {
+    #[cfg(windows)]
+    {
+        let st = app.state::<JarvisState>();
+        let Some(m) = st.mic.lock().unwrap().clone() else {
+            if pressed {
+                show_status(app, "error", "Turn on Jarvis voice commands first (dock ⚙)", "");
+                hide_later(app, 4);
+            }
+            return;
+        };
+        if pressed {
+            if st.busy.load(Ordering::SeqCst) {
+                return;
+            }
+            *st.ptt.lock().unwrap() = Some(m.mark());
+            show_status(app, "listening", "Listening … release to send", "");
+            return;
+        }
+        let Some(start) = st.ptt.lock().unwrap().take() else { return };
+        if st.busy.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let a = app.clone();
+        std::thread::spawn(move || {
+            // Litt ekstra så siste ord kommer med.
+            std::thread::sleep(Duration::from_millis(250));
+            match m.take_since(start) {
+                Some(s) => {
+                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| process(&a, s)));
+                    if r.is_err() {
+                        show_status(&a, "error", "Something went wrong", "");
+                        hide_later(&a, 4);
+                    }
+                }
+                None => {
+                    show_status(&a, "error", "Too short. Hold the keys while you talk.", "");
+                    hide_later(&a, 3);
+                }
+            }
+            a.state::<JarvisState>().busy.store(false, Ordering::SeqCst);
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = (app, pressed);
 }
 
 /// Fjerner «Jarvis» (og «hei/hey/ok») først i teksten.

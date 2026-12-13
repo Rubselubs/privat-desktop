@@ -504,36 +504,64 @@ pub async fn transcribe(audio: Vec<u8>, mime: &str) -> Result<String, String> {
     transcribe_with(audio, mime, None).await
 }
 
+static STT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// Hvilken talegjenkjenning som brukes: "auto", "openai", "groq" eller "gemini".
+pub fn set_stt(pref: &str) {
+    *STT.lock().unwrap() = pref.to_string();
+}
+
 /// Som `transcribe`, men med et hint om ord som kan dukke opp (stavemåte).
+/// Rekkefølge i "auto": OpenAI (best på norsk aksent) → Groq Whisper → Gemini.
 pub async fn transcribe_with(audio: Vec<u8>, mime: &str, prompt: Option<&str>) -> Result<String, String> {
-    let Some(api_key) = keys::get("groq") else {
-        if let Some(g) = keys::get("gemini") {
-            return gemini_transcribe(&g, audio, mime, prompt).await;
-        }
-        return Err("Voice needs a Groq or Gemini key under ⚙ → API keys.".to_string());
+    let pref = STT.lock().unwrap().clone();
+    let order: &[&str] = match pref.as_str() {
+        "openai" => &["openai", "groq", "gemini"],
+        "groq" => &["groq", "openai", "gemini"],
+        "gemini" => &["gemini", "openai", "groq"],
+        _ => &["openai", "groq", "gemini"],
     };
+    let Some((who, key)) = order.iter().find_map(|p| keys::get(p).map(|k| (*p, k))) else {
+        return Err("Voice needs an OpenAI, Groq or Gemini key under ⚙ in the Tasks panel.".to_string());
+    };
+    match who {
+        "gemini" => gemini_transcribe(&key, audio, mime, prompt).await,
+        "openai" => whisper_like(OPENAI_URL, "gpt-transcribe", "OpenAI (voice)", key, audio, mime, prompt).await,
+        _ => whisper_like(GROQ_URL, "whisper-large-v3-turbo", "Groq (voice)", key, audio, mime, prompt).await,
+    }
+}
+
+/// OpenAI-kompatibel /audio/transcriptions (OpenAI og Groq).
+async fn whisper_like(
+    base: &str,
+    model: &str,
+    name: &str,
+    api_key: String,
+    audio: Vec<u8>,
+    mime: &str,
+    prompt: Option<&str>,
+) -> Result<String, String> {
     let ext = if mime.contains("ogg") { "ogg" } else if mime.contains("mp4") { "m4a" } else if mime.contains("wav") { "wav" } else { "webm" };
     let part = reqwest::multipart::Part::bytes(audio)
         .file_name(format!("tale.{ext}"))
         .mime_str(mime.split(';').next().unwrap_or("audio/webm"))
         .map_err(|e| e.to_string())?;
     let form = reqwest::multipart::Form::new()
-        .text("model", "whisper-large-v3-turbo")
+        .text("model", model.to_string())
         .text("response_format", "json")
-        .text("temperature", "0")
         .part("file", part);
     let form = match prompt {
         Some(p) => form.text("prompt", p.to_string()),
         None => form,
     };
     let resp = client()
-        .post(format!("{GROQ_URL}/audio/transcriptions"))
+        .post(format!("{base}/audio/transcriptions"))
         .bearer_auth(api_key)
         .multipart(form)
         .send()
         .await
         .map_err(net_err)?;
-    let v: Value = check_status(resp, "Groq (tale)").await?.json().await.map_err(|e| e.to_string())?;
+    let v: Value = check_status(resp, name).await?.json().await.map_err(|e| e.to_string())?;
     Ok(v["text"].as_str().unwrap_or("").trim().to_string())
 }
 
@@ -543,7 +571,7 @@ pub async fn jarvis_intent(system: &str, command: &str) -> Result<Value, String>
         if let Some(g) = keys::get("gemini") {
             return gemini_intent(&g, system, command).await;
         }
-        return Err("Jarvis needs a Groq or Gemini key in the AI chat under ⚙ → API keys.".to_string());
+        return Err("Jarvis needs a Groq or Gemini key in the Tasks panel under ⚙.".to_string());
     };
     let mut last = String::new();
     for model in ["openai/gpt-oss-20b", "openai/gpt-oss-120b"] {

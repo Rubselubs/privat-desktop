@@ -149,7 +149,7 @@ fn friendly(status: u16, body: &str) -> String {
             .into();
     }
     if status == 401 || status == 403 || low.contains("api key not valid") {
-        return "Gemini didn't accept the API key. Check it under AI chat → ⚙ → API keys.".into();
+        return "Gemini didn't accept the API key. Check it under Tasks → ⚙.".into();
     }
     let msg = serde_json::from_str::<Value>(body)
         .ok()
@@ -239,7 +239,7 @@ pub async fn studio_generate(
         return Err("Write what you want first.".into());
     }
     let key = keys::get("gemini")
-        .ok_or("Missing Gemini key. Add it in AI chat → ⚙ → API keys.")?;
+        .ok_or("Missing Gemini key. Add it in Tasks → ⚙.")?;
     let aspect = aspect.unwrap_or_else(|| "16:9".into());
     let dir = ensure_dir(&app)?;
 

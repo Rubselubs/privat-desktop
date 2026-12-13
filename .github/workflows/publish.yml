@@ -1,0 +1,110 @@
+# Builds, signs and publishes a new version to the "updates" branch, where the app's
+# auto-updater finds it. Started by hand (Actions tab or the app's Tasks panel).
+# Needs the repository secret TAURI_SIGNING_PRIVATE_KEY (the updater signing key).
+name: Publish update
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What's new (shown in the update)"
+        required: false
+        default: "New version"
+permissions:
+  contents: write
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Pick the next version
+        id: ver
+        run: |
+          set -e
+          git fetch -q origin updates || true
+          live=$(git show origin/updates:latest.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin)['version'])" || echo 0.0.0)
+          conf=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          next=$(python3 - "$live" "$conf" <<'PY'
+          import sys
+          v = max(tuple(int(x) for x in a.split('.')) for a in sys.argv[1:])
+          print(f"{v[0]}.{v[1]}.{v[2]+1}")
+          PY
+          )
+          echo "live=$live next=$next"
+          echo "live=$live" >> "$GITHUB_OUTPUT"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          python3 - "$next" <<'PY'
+          import json, re, sys
+          v = sys.argv[1]
+          p = 'src-tauri/tauri.conf.json'; d = json.load(open(p)); d['version'] = v
+          open(p, 'w').write(json.dumps(d, indent=2, ensure_ascii=False) + '\n')
+          p = 'package.json'; d = json.load(open(p)); d['version'] = v
+          open(p, 'w').write(json.dumps(d, indent=2, ensure_ascii=False) + '\n')
+          p = 'src-tauri/Cargo.toml'; s = open(p).read()
+          open(p, 'w').write(re.sub(r'(?m)^version = "[^"]+"', f'version = "{v}"', s, count=1))
+          PY
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mingw-w64 nsis libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build signed installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          set -e
+          test -n "$TAURI_SIGNING_PRIVATE_KEY" || { echo "::error::Add the TAURI_SIGNING_PRIVATE_KEY secret first"; exit 1; }
+          npm ci || npm install
+          npx tauri build --target x86_64-pc-windows-gnu
+      - name: Publish to the updates branch
+        env:
+          V: ${{ steps.ver.outputs.next }}
+          LIVE: ${{ steps.ver.outputs.live }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -e
+          B=src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis
+          N=PrivatDesktop_${V}_x64-setup.exe
+          D=$RUNNER_TEMP/upd; rm -rf $D; mkdir $D
+          cp "$B/Privat Desktop_${V}_x64-setup.exe" "$D/$N"
+          SIG=$(cat "$B/Privat Desktop_${V}_x64-setup.exe.sig")
+          python3 - "$V" "$N" "$SIG" "${NOTES:-New version}" "$D/latest.json" <<'PY'
+          import json, sys, datetime
+          v, n, sig, notes, out = sys.argv[1:]
+          json.dump({"version": v, "notes": notes,
+                     "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                     "platforms": {"windows-x86_64": {"signature": sig,
+                       "url": f"https://raw.githubusercontent.com/Rubselubs/privat-desktop/updates/{n}"}}},
+                    open(out, "w"), indent=2)
+          PY
+          # Someone else (e.g. a Claude thread) published while we built? Then stop, don't overwrite.
+          git fetch -q origin updates || true
+          now=$(git show origin/updates:latest.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin)['version'])" || echo 0.0.0)
+          if [ "$now" != "$LIVE" ]; then echo "::error::Version $now was published meanwhile. Run Publish again."; exit 1; fi
+          cd $D
+          git init -q -b updates
+          git add -A
+          git -c user.name=Rubselubs -c user.email=Rubselubs@users.noreply.github.com commit -qm "Update $V"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" updates
+          echo "Published $V"
+      - name: Commit the version bump to main
+        env:
+          V: ${{ steps.ver.outputs.next }}
+        run: |
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+            commit -qam "$V (published by workflow)"
+          git push -q origin HEAD:main || echo "::warning::Couldn't push the version bump to main; bump it by hand."

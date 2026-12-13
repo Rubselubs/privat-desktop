@@ -1,0 +1,53 @@
+# Rules for AI coding agents (Copilot, Codex, Claude, …)
+
+Privat Desktop is a Windows 11 desktop overlay app (Tauri 2). One person uses it
+every day, so a broken build or a frozen app is a real problem. Read this before
+you change anything.
+
+## Stack
+
+- Tauri 2. Rust in `src-tauri/`, plain HTML/CSS/JS in `src/` (no bundler, no
+  framework, `window.__TAURI__` global).
+- Each panel is its own frameless window, created in Rust (`src-tauri/src/panels.rs`).
+- Settings live in `src-tauri/src/settings.rs` (`#[serde(default)]` structs, so
+  new fields need a `Default`).
+- Code comments and log lines may be Norwegian. **All user-facing UI text must be
+  English.**
+
+## Hard rules (never break these)
+
+1. **Never publish a release.** Do not run `publish-update.sh`, do not push to the
+   `updates` branch, do not touch `latest.json`, and do not bump the version in
+   `tauri.conf.json` / `Cargo.toml` / `package.json`. Releases are made only by the
+   owner (the "Publish update" workflow) after review.
+2. **Any Tauri command that can create, show or build a window must be `async`.**
+   A sync command that built a window deadlocked the whole app on Windows (0.4.1,
+   0.14.41). If unsure, make it async.
+3. Every `app.manage(...)` goes at the top of `setup` in `lib.rs`, before any
+   window is created. Calling `state()` before `manage()` crashed the app at start.
+4. Don't rename the repository, the `Rubselubs` owner or the `updates` branch. The
+   auto-updater URL in `tauri.conf.json` depends on them.
+5. No new autostart entries, background services or scheduled tasks. Only Privat
+   Desktop itself starts with Windows.
+6. Never put API keys, tokens or the signing key in code, settings.json or logs.
+   Keys go in Windows Credential Manager via `modules/chat/keys.rs`.
+7. Never resize or re-region the dock window. Popups get their own window.
+8. New windows must use the shared WebView2 folder:
+   `.data_directory(crate::shared_webview::dir(app)).additional_browser_args(crate::shared_webview::ARGS)`.
+9. Keep it light: no heavy new dependencies, no polling faster than needed. The
+   owner plays games on this PC.
+
+## Before you open a pull request
+
+- `cd src-tauri && cargo check --target x86_64-pc-windows-gnu` must pass (CI runs it).
+- Every changed `.js` file must pass `node --check`.
+- Keep the change small and focused on the issue. Don't reformat unrelated code.
+- Describe in the PR what you changed and how the owner can test it on Windows.
+  Most code here can't be run on Linux, so say clearly what is untested.
+
+## Code Review Rules
+
+- Flag any sync `#[tauri::command]` that may create or show a window.
+- Flag secrets, version bumps, changes to the updater config, or new autostart.
+- Flag English-UI violations (Norwegian text shown to the user).
+- Flag anything that could freeze the main thread or spin a tight loop.

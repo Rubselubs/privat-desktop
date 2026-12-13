@@ -44,7 +44,7 @@ pub const PANELS: &[PanelDef] = &[
     },
     PanelDef {
         label: "chat",
-        title: "AI chat",
+        title: "Tasks",
         url: "chat/chat.html",
         min_width: 320.0,
         min_height: 300.0,

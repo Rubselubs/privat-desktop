@@ -88,6 +88,7 @@ pub fn run() {
             let handle = app.handle().clone();
             logfile::write("oppstart: leser innstillinger");
             let state = SettingsState::load(&handle);
+            modules::chat::providers::set_stt(&state.get().chat.stt);
             app.manage(state);
             app.manage(modules::music::MusicState::default());
             modules::music::bridge::start();
@@ -229,6 +230,14 @@ pub fn run() {
             modules::borders::winaccent::win_accent_enabled,
             modules::borders::winaccent::win_accent_set_enabled,
             modules::chat::chat_open_url,
+            modules::dispatch::dispatch_plan,
+            modules::dispatch::dispatch_ask,
+            modules::dispatch::dispatch_create,
+            modules::dispatch::dispatch_list,
+            modules::dispatch::dispatch_pr,
+            modules::dispatch::dispatch_ai_review,
+            modules::dispatch::dispatch_publish,
+            modules::dispatch::dispatch_publish_status,
             modules::dock::dock_launch,
             modules::dock::dock_focus,
             modules::dock::dock_force_end,
@@ -340,20 +349,11 @@ fn register_hotkeys(app: &tauri::AppHandle) {
             log::warn!("Kunne ikke registrere hurtigtast {keys}: {e}");
         }
     }
-    // Hold inne = snakk til AI-chatten, slipp = tekst inn (og send).
+    // Hold inne = snakk til Jarvis (uten vekkeord), slipp = utfør.
     if !hk.voice.trim().is_empty() {
         let keys = hk.voice.clone();
         let res = gs.on_shortcut(keys.as_str(), move |app, _shortcut, event| {
-            use tauri::Emitter;
-            match event.state {
-                ShortcutState::Pressed => {
-                    let _ = panels::show_panel(app, "chat");
-                    let _ = app.emit_to("chat", "voice", "start");
-                }
-                ShortcutState::Released => {
-                    let _ = app.emit_to("chat", "voice", "stop");
-                }
-            }
+            modules::jarvis::push_to_talk(app, event.state == ShortcutState::Pressed);
         });
         if let Err(e) = res {
             log::warn!("Kunne ikke registrere hurtigtast {keys}: {e}");

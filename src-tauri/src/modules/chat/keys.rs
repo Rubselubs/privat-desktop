@@ -11,6 +11,7 @@ fn account(provider: &str) -> Result<&'static str, String> {
         "openai" => Ok("openai-api-key"),
         "groq" => Ok("groq-api-key"),
         "gemini" => Ok("gemini-api-key"),
+        "github" => Ok("github-token"),
         other => Err(format!("Unknown provider: {other}")),
     }
 }

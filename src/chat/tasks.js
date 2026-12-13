@@ -1,0 +1,439 @@
+// Oppgave-panelet (erstatter AI-chatten fra 0.15).
+// Skriv/si en endring → hjernen (Gemini gratis som standard) lager en issue → Copilot/Codex
+// lager en PR → du ser CI og review her → Merge → Publish update (GitHub Actions bygger).
+// Ingenting her bruker Claude-abonnementet.
+
+// invoke kommer fra shared/panel.js.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => window.Markdown.escape(String(s ?? ""));
+
+let panel;
+let cfg = {};
+let mode = "task";
+let busy = false;
+
+// ---------------- Hjelpere ----------------
+
+function note(text, kind = "") {
+  const n = $("note");
+  n.textContent = text || "";
+  n.className = "note " + kind + (text ? "" : " hidden");
+}
+
+async function run(label, fn) {
+  if (busy) return;
+  busy = true;
+  note(label, "work");
+  try {
+    const msg = await fn();
+    note(msg || "");
+  } catch (e) {
+    note(String(e), "err");
+  } finally {
+    busy = false;
+  }
+}
+
+function openUrl(url) {
+  if (url) invoke("chat_open_url", { url }).catch(() => {});
+}
+
+function ago(iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (!isFinite(s)) return "";
+  if (s < 90) return "now";
+  if (s < 3600) return Math.round(s / 60) + " min";
+  if (s < 86400) return Math.round(s / 3600) + " h";
+  return Math.round(s / 86400) + " d";
+}
+
+async function saveCfg() {
+  await invoke("save_chat_settings", { chat: cfg }).catch(() => {});
+}
+
+// ---------------- Skrive oppgave / spørre ----------------
+
+function autoGrow() {
+  const i = $("input");
+  i.style.height = "auto";
+  i.style.height = Math.min(i.scrollHeight, 140) + "px";
+}
+
+function setMode(m) {
+  mode = m;
+  for (const b of document.querySelectorAll("#mode button")) b.classList.toggle("on", b.dataset.m === m);
+  $("agent").classList.toggle("hidden", m !== "task");
+  $("input").placeholder = m === "task" ? "Describe a change to the app …" : "Ask anything …";
+}
+
+async function send() {
+  const text = $("input").value.trim();
+  if (!text || busy) return;
+  if (mode === "ask") return ask(text);
+  await run("Writing the task …", async () => {
+    const d = await invoke("dispatch_plan", { text });
+    $("draftTitle").value = d.title;
+    $("draftBody").value = d.body;
+    $("draftBrain").textContent = "· check it, then send";
+    $("draft").classList.remove("hidden");
+    $("input").value = "";
+    autoGrow();
+    return "";
+  });
+}
+
+async function ask(text) {
+  const box = $("answer");
+  await run("Thinking …", async () => {
+    const a = await invoke("dispatch_ask", { text });
+    box.innerHTML = `<div class="card-h">${esc(text)}<button class="x" title="Close">×</button></div><div class="md">${window.Markdown.render(a)}</div>`;
+    box.classList.remove("hidden");
+    box.querySelector(".x").onclick = () => box.classList.add("hidden");
+    $("input").value = "";
+    autoGrow();
+    return "";
+  });
+}
+
+async function sendDraft() {
+  const title = $("draftTitle").value.trim();
+  const body = $("draftBody").value.trim();
+  if (!title) return note("The task needs a title.", "err");
+  const agent = $("agent").value;
+  await run("Creating the task …", async () => {
+    const r = await invoke("dispatch_create", { title, body, agent });
+    $("draft").classList.add("hidden");
+    if (agent === "codex") {
+      // Codex tar ikke issues direkte: kopier teksten og åpne Codex.
+      await navigator.clipboard.writeText(`${title}\n\n${body}\n\n(GitHub issue: ${r.url})`).catch(() => {});
+      openUrl("https://chatgpt.com/codex");
+      setTimeout(refresh, 1500);
+      return `Issue #${r.number} created. The task text is copied: paste it in Codex, pick this repo, and start.`;
+    }
+    setTimeout(refresh, 4000);
+    return r.note || `Issue #${r.number} created.`;
+  });
+}
+
+// ---------------- Listen ----------------
+
+const CHECK = {
+  success: ["ok", "CI passed"],
+  failure: ["bad", "CI failed"],
+  pending: ["wait", "CI running"],
+  none: ["", "no CI yet"],
+};
+
+async function refresh() {
+  const list = $("list");
+  let items;
+  try {
+    items = await invoke("dispatch_list");
+  } catch (e) {
+    list.innerHTML = `<div class="empty-s">${esc(e)}</div>`;
+    return;
+  }
+  if (!items.length) {
+    list.innerHTML = `<div class="empty-s">Nothing open. Type a change below to start.</div>`;
+  } else {
+    list.innerHTML = items.map(row).join("");
+  }
+  pubStatus();
+}
+
+function row(it) {
+  if (it.kind === "issue") {
+    const who = it.author ? `assigned: ${esc(it.author)}` : "not assigned";
+    return `<div class="item" data-n="${it.number}" data-kind="issue">
+      <div class="it-top"><span class="tag">Task #${it.number}</span><a class="ttl" data-url="${esc(it.url)}">${esc(it.title)}</a><span class="muted">${ago(it.updated)}</span></div>
+      <div class="muted small">${who} · waiting for a PR</div>
+      <div class="acts"><button data-a="close_issue" class="sec">Close</button></div>
+    </div>`;
+  }
+  const [cls, label] = CHECK[it.checks] || CHECK.none;
+  const draft = it.state === "draft";
+  return `<div class="item" data-n="${it.number}" data-kind="pr">
+    <div class="it-top"><span class="tag pr">PR #${it.number}</span><a class="ttl" data-url="${esc(it.url)}">${esc(it.title)}</a><span class="muted">${ago(it.updated)}</span></div>
+    <div class="small"><span class="dot ${cls}"></span>${label} · ${it.reviews} review${it.reviews === 1 ? "" : "s"} · ${draft ? "draft (agent working)" : "ready"} · ${esc(it.author)}</div>
+    <div class="acts">
+      <button data-a="ai_review" title="Free review with the brain">AI review</button>
+      <button data-a="copilot_review" title="Copilot code review (uses Copilot credits)">Copilot review</button>
+      <button data-a="codex_review" title="Comments @codex review on the PR">Codex review</button>
+      <button data-a="fix" title="Tell Copilot what to change">Ask for fix</button>
+      ${draft ? `<button data-a="ready">Ready</button>` : `<button data-a="merge" class="hot">Merge</button>`}
+      <button data-a="claude" class="sec" title="Only for hard problems: copies a prompt and opens Claude">Claude…</button>
+      <button data-a="close" class="sec">Close</button>
+    </div>
+    <div class="fixbox hidden"><textarea rows="2" placeholder="What should Copilot change?"></textarea><button data-a="fix_send" class="btn">Send</button></div>
+    <div class="review hidden"></div>
+  </div>`;
+}
+
+$("list").addEventListener("click", async (e) => {
+  const link = e.target.closest("[data-url]");
+  if (link) return openUrl(link.dataset.url);
+  const b = e.target.closest("button[data-a]");
+  if (!b) return;
+  const item = b.closest(".item");
+  const n = Number(item.dataset.n);
+  const a = b.dataset.a;
+  if (a === "fix") {
+    item.querySelector(".fixbox").classList.toggle("hidden");
+    item.querySelector(".fixbox textarea").focus();
+    return;
+  }
+  if (a === "fix_send") {
+    const ta = item.querySelector(".fixbox textarea");
+    return run("Sending …", async () => {
+      const m = await invoke("dispatch_pr", { number: n, action: "fix", text: ta.value });
+      ta.value = "";
+      item.querySelector(".fixbox").classList.add("hidden");
+      return m;
+    });
+  }
+  if (a === "ai_review") {
+    const box = item.querySelector(".review");
+    return run("Reviewing the PR …", async () => {
+      const r = await invoke("dispatch_ai_review", { number: n });
+      box.innerHTML = window.Markdown.render(r);
+      box.classList.remove("hidden");
+      // «Ask the agent: …» kan sendes rett til Copilot.
+      const m = r.match(/Ask the agent:\s*(.+)/i);
+      if (m) {
+        item.querySelector(".fixbox").classList.remove("hidden");
+        item.querySelector(".fixbox textarea").value = m[1].trim();
+      }
+      return "";
+    });
+  }
+  if (a === "claude") {
+    const url = item.querySelector("[data-url]").dataset.url;
+    const prompt = `Please review and fix if needed: ${url}\nFollow AGENTS.md in the repo. Don't publish; tell me when it's ready to merge.`;
+    await navigator.clipboard.writeText(prompt).catch(() => {});
+    openUrl("https://claude.ai/code");
+    return note("Copied a prompt for Claude. This uses your Claude plan, so keep it for hard problems.");
+  }
+  if ((a === "merge" || a === "close" || a === "close_issue") && !b.classList.contains("confirm")) {
+    b.classList.add("confirm");
+    b.dataset.label = b.textContent;
+    b.textContent = "Sure?";
+    setTimeout(() => {
+      b.classList.remove("confirm");
+      b.textContent = b.dataset.label;
+    }, 3000);
+    return;
+  }
+  run("Working …", async () => {
+    const m = await invoke("dispatch_pr", { number: n, action: a, text: "" });
+    setTimeout(refresh, 1500);
+    return m;
+  });
+});
+
+// ---------------- Publisering ----------------
+
+async function pubStatus() {
+  try {
+    const r = await invoke("dispatch_publish_status");
+    const s = $("pubState");
+    if (!r) return (s.textContent = "");
+    const st =
+      r.status !== "completed" ? "publishing …" : r.conclusion === "success" ? "last publish OK" : "last publish failed";
+    s.textContent = `· ${st} (${ago(r.created)})`;
+    s.dataset.url = r.url;
+  } catch {}
+}
+
+$("pubState").addEventListener("click", (e) => openUrl(e.currentTarget.dataset.url));
+
+$("publish").addEventListener("click", (e) => {
+  const b = e.currentTarget;
+  if (!b.classList.contains("confirm")) {
+    b.classList.add("confirm");
+    b.textContent = "Publish main now?";
+    setTimeout(() => {
+      b.classList.remove("confirm");
+      b.textContent = "Publish update";
+    }, 3500);
+    return;
+  }
+  b.classList.remove("confirm");
+  b.textContent = "Publish update";
+  run("Starting publish …", async () => {
+    const m = await invoke("dispatch_publish", { notes: $("pubNotes").value });
+    $("pubNotes").value = "";
+    setTimeout(pubStatus, 4000);
+    return m;
+  });
+});
+
+// ---------------- Diktering (knappen ved feltet) ----------------
+
+const mic = { rec: null, chunks: [], busy: false };
+
+async function micToggle() {
+  if (mic.busy) return;
+  if (mic.rec) return mic.rec.stop();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const rec = new MediaRecorder(stream, { mimeType: "audio/webm" });
+    mic.chunks = [];
+    rec.ondataavailable = (e) => e.data.size && mic.chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      mic.rec = null;
+      $("mic").classList.remove("recording");
+      mic.busy = true;
+      $("mic").classList.add("working");
+      try {
+        const buf = new Uint8Array(await new Blob(mic.chunks, { type: "audio/webm" }).arrayBuffer());
+        let bin = "";
+        for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+        const text = await invoke("chat_transcribe", { audio: btoa(bin), mime: "audio/webm" });
+        if (text) {
+          const cur = $("input").value.trim();
+          $("input").value = cur ? cur + " " + text : text;
+          autoGrow();
+          $("input").focus();
+        }
+      } catch (e) {
+        note(String(e), "err");
+      } finally {
+        mic.busy = false;
+        $("mic").classList.remove("working");
+      }
+    };
+    rec.start();
+    mic.rec = rec;
+    $("mic").classList.add("recording");
+  } catch (e) {
+    note("Microphone: " + e, "err");
+  }
+}
+
+// ---------------- Innstillinger ----------------
+
+const PLACE = { github: "github_pat_…", gemini: "AIza…", openai: "sk-…", claude: "sk-ant-…", groq: "gsk_…" };
+
+async function refreshKeys() {
+  let st = {};
+  try {
+    st = await invoke("chat_key_status");
+  } catch {}
+  for (const r of document.querySelectorAll(".key-row")) {
+    const p = r.dataset.provider;
+    const s = r.querySelector("[data-status]");
+    s.textContent = st[p] ? "Saved ✓" : "Not added";
+    s.className = "key-status " + (st[p] ? "status-ok" : "");
+    r.querySelector("[data-remove]").classList.toggle("hidden", !st[p]);
+    r.querySelector("[data-key]").placeholder = st[p] ? "•••••••• (paste a new one to replace)" : PLACE[p] || "";
+  }
+  return st;
+}
+
+function setupSettings() {
+  for (const r of document.querySelectorAll(".key-row")) {
+    const p = r.dataset.provider;
+    const input = r.querySelector("[data-key]");
+    const status = r.querySelector("[data-status]");
+    r.querySelector("[data-save]").addEventListener("click", async () => {
+      try {
+        await invoke("chat_set_key", { provider: p, key: input.value });
+        input.value = "";
+        await refreshKeys();
+        if (p === "github") refresh();
+      } catch (e) {
+        status.textContent = String(e);
+        status.className = "key-status status-err";
+      }
+    });
+    input.addEventListener("keydown", (e) => e.key === "Enter" && r.querySelector("[data-save]").click());
+    r.querySelector("[data-remove]").addEventListener("click", async () => {
+      await invoke("chat_delete_key", { provider: p }).catch(() => {});
+      refreshKeys();
+    });
+  }
+  const bind = (id, key) =>
+    $(id).addEventListener("change", () => {
+      cfg[key] = $(id).value.trim();
+      saveCfg();
+    });
+  bind("repo", "repo");
+  bind("brain", "brain");
+  bind("brainModel", "brain_model");
+  bind("stt", "stt");
+  $("agent").addEventListener("change", () => {
+    cfg.agent = $("agent").value;
+    saveCfg();
+  });
+  invoke("jarvis_get").then((j) => ($("jarvisOn").checked = j.enabled)).catch(() => {});
+  $("jarvisOn").addEventListener("change", () => invoke("jarvis_set_enabled", { on: $("jarvisOn").checked }).catch(() => {}));
+}
+
+function onSettingsOpen() {
+  $("repo").value = cfg.repo || "Rubselubs/privat-desktop";
+  $("brain").value = cfg.brain || "gemini";
+  $("brainModel").value = cfg.brain_model || "";
+  $("stt").value = cfg.stt || "auto";
+  refreshKeys();
+}
+
+// ---------------- Start ----------------
+
+async function main() {
+  cfg = await invoke("get_chat_settings").catch(() => ({}));
+  document.documentElement.dataset.theme = "jarvis";
+  panel = await Panel.init("chat", { title: "Tasks", onSettingsOpen });
+  setupSettings();
+  $("agent").value = cfg.agent || "copilot";
+
+  for (const b of document.querySelectorAll("#mode button")) b.addEventListener("click", () => setMode(b.dataset.m));
+  $("send").addEventListener("click", send);
+  $("mic").addEventListener("click", micToggle);
+  $("input").addEventListener("input", autoGrow);
+  $("input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  });
+  $("draftSend").addEventListener("click", sendDraft);
+  $("draftCancel").addEventListener("click", () => $("draft").classList.add("hidden"));
+  $("refresh").addEventListener("click", refresh);
+
+  const st = await refreshKeys();
+  if (!st.github) {
+    $("list").innerHTML = `<div class="empty-s">Add a GitHub token under ⚙ to start.</div>`;
+  } else {
+    refresh();
+  }
+  // Oppdater av og til mens panelet er synlig (billig: noen få GitHub-kall).
+  setInterval(() => {
+    if (!document.hidden && !busy) refresh();
+  }, 90_000);
+}
+
+// «Jarvis, <spørsmål>» → svar i Ask-modus.
+window.__TAURI__.event.listen("chat-ask", (e) => {
+  if (!e.payload) return;
+  setMode("ask");
+  ask(String(e.payload));
+});
+
+// «Jarvis, make a task …» → utkast (du sender selv).
+window.__TAURI__.event.listen("dispatch-draft", (e) => {
+  if (!e.payload) return;
+  setMode("task");
+  $("input").value = String(e.payload);
+  send();
+});
+
+document.addEventListener("click", (e) => {
+  const a = e.target.closest(".md a[href], .link[title^='http']");
+  if (a) {
+    e.preventDefault();
+    openUrl(a.getAttribute("href") || a.title);
+  }
+});
+
+main();

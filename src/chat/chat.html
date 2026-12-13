@@ -2,58 +2,85 @@
 <html lang="en" data-theme="jarvis">
 <head>
   <meta charset="utf-8" />
-  <title>AI-chat</title>
+  <title>Tasks</title>
   <link rel="stylesheet" href="../shared/panel.css" />
   <link rel="stylesheet" href="chat.css" />
+  <link rel="stylesheet" href="tasks.css" />
   <script src="../shared/accent.js"></script>
 </head>
 <body>
   <div class="panel">
     <div class="panel-header">
-      <span class="panel-title">AI-chat</span>
+      <span class="panel-title">Tasks</span>
       <button class="icon-btn" data-action="settings" title="Settings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <button class="icon-btn close" data-action="close" title="Hide (Ctrl+Alt+C shows it again)"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
     <div class="panel-body">
-      <!-- Chat -->
+      <!-- Oppgaver -->
       <div class="view chat" data-view="main">
-        <div class="tabs" id="tabs">
-          <div class="tab-list" id="tabList"></div>
-          <button class="icon-btn" id="newTab" title="New chat (Ctrl+T)">＋</button>
-        </div>
-
         <div class="toolbar">
-          <select id="provider" title="Who you're talking to">
-            <option value="groq">Groq (fast)</option>
-            <option value="gemini">Gemini (Google)</option>
+          <div class="seg" id="mode">
+            <button data-m="task" class="on" title="Make a coding task for the AI agents">Task</button>
+            <button data-m="ask" title="Ask a quick question (free brain)">Ask</button>
+          </div>
+          <select id="agent" title="Who does the work">
+            <option value="copilot">→ Copilot</option>
+            <option value="codex">→ Codex</option>
+            <option value="manual">→ Just an issue</option>
           </select>
-          <select id="model" title="Model"></select>
-          <button class="icon-btn" id="refreshModels" title="Reload the model list"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+          <button class="icon-btn" id="refresh" title="Refresh the list"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
         </div>
 
-        <div class="messages" id="messages"></div>
+        <div class="messages" id="feed">
+          <div id="draft" class="card hidden">
+            <div class="card-h">Draft task <span class="muted" id="draftBrain"></span></div>
+            <input type="text" id="draftTitle" spellcheck="false" />
+            <textarea id="draftBody" rows="8" spellcheck="false"></textarea>
+            <div class="btns">
+              <button class="btn" id="draftSend">Send to agent</button>
+              <button class="btn secondary" id="draftCancel">Cancel</button>
+            </div>
+          </div>
+          <div id="answer" class="card hidden"></div>
+          <div id="note" class="note hidden"></div>
+          <div class="sec-h">Waiting for review <span class="muted" id="pubState"></span></div>
+          <div id="list"></div>
+          <div class="pub">
+            <input type="text" id="pubNotes" placeholder="What's new (optional)" spellcheck="false" />
+            <button class="btn" id="publish" title="Build and publish main as a new version (GitHub Actions, no Claude)">Publish update</button>
+          </div>
+        </div>
 
         <div class="composer">
-          <textarea id="input" rows="1" placeholder="Type a message …"></textarea>
-          <button class="mic" id="mic" title="Talk (click to start and stop, or hold Ctrl+Alt+V)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <textarea id="input" rows="1" placeholder="Describe a change to the app …"></textarea>
+          <button class="mic" id="mic" title="Dictate (click to start and stop)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           <button class="send" id="send" title="Send"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 20l18-8L3 4v6l12 2-12 2z" fill="currentColor"/></svg></button>
-          <button class="send stop hidden" id="stop" title="Stop the reply"><svg viewBox="0 0 24 24" width="14" height="14"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
         </div>
       </div>
 
       <!-- Innstillinger -->
       <div class="view settings hidden" data-view="settings">
-        <h3>API keys</h3>
-        <p class="hint">Stored in Windows Credential Manager (encrypted for your user account), not in a plain file.</p>
-        <div class="key-row" data-provider="groq">
-          <label>Groq</label>
+        <h3>GitHub</h3>
+        <div class="key-row" data-provider="github">
+          <label>GitHub token</label>
           <span class="key-status" data-status></span>
-          <input type="password" placeholder="gsk_…" data-key autocomplete="off" spellcheck="false" />
+          <input type="password" placeholder="github_pat_…" data-key autocomplete="off" spellcheck="false" />
           <button class="btn" data-save>Save</button>
           <button class="btn secondary hidden" data-remove>Remove</button>
         </div>
-        <p class="hint">Free: go to <b>console.groq.com</b>, sign in (e.g. with Google), choose <b>API Keys → Create API Key</b> and paste it here. No card needed. Very fast replies, and always searches the web first.</p>
+        <p class="hint">github.com → Settings → Developer settings → <b>Fine-grained tokens</b> → Generate. Only this repository. Permissions (read and write): <b>Issues, Pull requests, Contents, Actions</b>.</p>
+        <div class="row"><label>Repository</label><input type="text" id="repo" spellcheck="false" /></div>
+
+        <h3>Brain</h3>
+        <p class="hint">Writes the task text, quick answers and AI reviews. It never uses your Claude plan.</p>
+        <div class="row"><label>Use</label>
+          <select id="brain">
+            <option value="gemini">Gemini (free)</option>
+            <option value="openai">OpenAI (paid per use)</option>
+            <option value="claude">Claude API (paid per use)</option>
+          </select></div>
+        <div class="row"><label>Model (empty = default)</label><input type="text" id="brainModel" spellcheck="false" /></div>
         <div class="key-row" data-provider="gemini">
           <label>Gemini</label>
           <span class="key-status" data-status></span>
@@ -61,48 +88,50 @@
           <button class="btn" data-save>Save</button>
           <button class="btn secondary hidden" data-remove>Remove</button>
         </div>
-        <p class="hint">Free: go to <b>aistudio.google.com</b>, sign in with your Google account, click <b>Get API key → Create API key</b> and paste it here. The free tier has a daily cap per model, and Google Search is often not included for free. Gemini then answers without the web and says so below the reply.</p>
+        <div class="key-row" data-provider="openai">
+          <label>OpenAI</label>
+          <span class="key-status" data-status></span>
+          <input type="password" placeholder="sk-…" data-key autocomplete="off" spellcheck="false" />
+          <button class="btn" data-save>Save</button>
+          <button class="btn secondary hidden" data-remove>Remove</button>
+        </div>
+        <div class="key-row" data-provider="claude">
+          <label>Claude API</label>
+          <span class="key-status" data-status></span>
+          <input type="password" placeholder="sk-ant-…" data-key autocomplete="off" spellcheck="false" />
+          <button class="btn" data-save>Save</button>
+          <button class="btn secondary hidden" data-remove>Remove</button>
+        </div>
+        <p class="hint">The Claude API (console.anthropic.com) is billed separately and doesn't touch your Claude subscription limits.</p>
 
-        <h3>Chat</h3>
-        <div class="row"><label>Default for new tabs</label>
-          <select id="defaultProvider">
-            <option value="groq">Groq</option>
-            <option value="gemini">Gemini</option>
-          </select></div>
-        <div class="row"><label>Enter sends</label><input type="checkbox" id="enterSends" /></div>
-        <div class="row"><label>Send right after speaking</label><input type="checkbox" id="voiceAutosend" /></div>
-        <p class="hint">Voice: press 🎤 by the message box, or hold <b>Ctrl + Alt + V</b> (also in games) and release when you're done. Uses the Groq key, and understands both English and Norwegian.</p>
+        <h3>Voice</h3>
         <div class="row"><label>“Jarvis” voice commands</label><input type="checkbox" id="jarvisOn" /></div>
-        <p class="hint">Say <b>“Jarvis”</b> and what you want, e.g. “Jarvis, open Arena Breakout” or “Jarvis, I want to watch CaseOh”. The word “Jarvis” is detected locally on the PC. Only what you say after it is sent to Groq.</p>
-        <label class="block-label">Standing instructions for the AI</label>
-        <textarea id="systemPrompt" rows="3" spellcheck="false"></textarea>
-
-        <h3>Appearance</h3>
-        <div class="row"><label>Theme</label>
-          <select id="theme">
-            <option value="jarvis">Red HUD (default)</option>
-            <option value="dark">Dark purple</option>
-            <option value="black">Black</option>
-            <option value="light">Light</option>
+        <div class="row"><label>Speech to text</label>
+          <select id="stt">
+            <option value="auto">Automatic (best key you have)</option>
+            <option value="openai">OpenAI (most accurate)</option>
+            <option value="groq">Groq Whisper (free)</option>
+            <option value="gemini">Gemini (free)</option>
           </select></div>
-        <div class="row"><label>Font size</label>
-          <input type="range" id="fontSize" min="10" max="24" step="1" /><span class="val" id="fontSizeVal"></span></div>
+        <div class="key-row" data-provider="groq">
+          <label>Groq</label>
+          <span class="key-status" data-status></span>
+          <input type="password" placeholder="gsk_…" data-key autocomplete="off" spellcheck="false" />
+          <button class="btn" data-save>Save</button>
+          <button class="btn secondary hidden" data-remove>Remove</button>
+        </div>
+        <p class="hint"><b>Hold Ctrl + Alt + V</b>, say the command, and let go. No “Jarvis” needed, so it works even when Windows misses the wake word. Say “make a task …” to draft a task here.</p>
 
         <div data-common-settings></div>
 
-        <h3>History</h3>
-        <div class="row"><span class="hint" style="margin:0">All chats are stored on your PC.</span>
-          <button class="btn secondary" id="clearAll">Delete all</button></div>
-
         <h3>Shortcuts</h3>
-        <p class="hint"><b>Ctrl + Alt + C</b> shows and hides the chat, even in the middle of a game.<br />
-          <b>Ctrl + T</b> new tab · <b>Ctrl + W</b> close tab · <b>Ctrl + Tab</b> next tab · <b>Esc</b> stop the reply</p>
+        <p class="hint"><b>Ctrl + Alt + C</b> shows and hides this panel.</p>
       </div>
     </div>
   </div>
 
   <script src="../shared/panel.js"></script>
   <script src="markdown.js"></script>
-  <script src="chat.js"></script>
+  <script src="tasks.js"></script>
 </body>
 </html>

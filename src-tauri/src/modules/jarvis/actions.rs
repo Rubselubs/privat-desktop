@@ -13,13 +13,15 @@ Actions:
 - "web_search": search the web / Google for something. target = search query.
 - "media": control the music. target = "play_pause", "next" or "previous".
 - "ask": a question or request that needs an answer from an AI (facts, help, advice). target = the question, as said.
+- "task": the user wants a change, fix or new feature made to the Privat Desktop app itself ("make a task", "lag en oppgave", "fix the dock so ...", "add a button that ..."). target = the request, as said.
 - "none": not a command or makes no sense. target = "".
-reply = a very short Norwegian confirmation, e.g. "Starter Arena Breakout Infinite", "Åpner CaseOh på YouTube", "Spør AI-chatten".
+reply = a very short Norwegian confirmation, e.g. "Starter Arena Breakout Infinite", "Åpner CaseOh på YouTube", "Spør AI-chatten", "Lager oppgave".
 Examples:
 "åpne Arena Breakout" -> {"action":"launch","target":"Arena Breakout Infinite","reply":"Starter Arena Breakout Infinite"}
 "jeg vil se på CaseOh" -> {"action":"youtube_channel","target":"CaseOh","reply":"Åpner CaseOh på YouTube"}
 "spill neste sang" -> {"action":"media","target":"next","reply":"Neste sang"}
-"hvor mye er klokka i Tokyo" -> {"action":"ask","target":"hvor mye er klokka i Tokyo","reply":"Spør AI-chatten"}"#;
+"hvor mye er klokka i Tokyo" -> {"action":"ask","target":"hvor mye er klokka i Tokyo","reply":"Spør AI-chatten"}
+"lag en oppgave: musikkpanelet skal vise albumcover større" -> {"action":"task","target":"musikkpanelet skal vise albumcover større","reply":"Lager oppgave"}"#;
 
 pub fn run(app: &AppHandle, cmd: &str) -> Result<String, String> {
     let v = tauri::async_runtime::block_on(crate::modules::chat::providers::jarvis_intent(SYSTEM, cmd))?;
@@ -67,7 +69,16 @@ pub fn run(app: &AppHandle, cmd: &str) -> Result<String, String> {
             // Gi chatten tid til å laste hvis den nettopp ble åpnet.
             std::thread::sleep(std::time::Duration::from_millis(if existed { 300 } else { 2500 }));
             let _ = app.emit_to("chat", "chat-ask", q);
-            Ok(or("Asking the AI chat".into()))
+            Ok(or("Asking the AI".into()))
+        }
+        "task" => {
+            let q = if target.is_empty() { cmd.to_string() } else { target.clone() };
+            let existed = app.get_webview_window("chat").is_some();
+            let _ = crate::panels::show_panel(app, "chat");
+            std::thread::sleep(std::time::Duration::from_millis(if existed { 300 } else { 2500 }));
+            // Bare et utkast: du ser det og trykker Send selv.
+            let _ = app.emit_to("chat", "dispatch-draft", q);
+            Ok("Task drafted in the Tasks panel".into())
         }
         _ => Err(format!("Didn't understand “{cmd}”")),
     }

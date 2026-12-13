@@ -63,6 +63,7 @@ function render() {
     el.artEmpty.classList.remove("hidden");
   }
 
+  panel?.setBubbleClass("paused", !s.playing);
   document.getElementById("playIcon").setAttribute("d", s.playing ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z");
   el.play.disabled = !s.hasMedia;
   el.prev.disabled = !s.hasMedia || !s.canPrev;
@@ -299,7 +300,15 @@ pl.add.addEventListener("keydown", async (e) => {
 
 let panel;
 (async () => {
-  panel = await Panel.init("music", { title: "Music", onSettingsOpen: loadSources });
+  panel = await Panel.init("music", {
+    title: "Music",
+    onSettingsOpen: loadSources,
+    bubble: {
+      modes: [["ctrl", "Ctrl+click (click = play/pause)"], ["hover", "Hover over it"], ["click", "Click it"]],
+      defaultMode: "ctrl",
+      onClick: () => command("playPause"),
+    },
+  });
   poll();
   setInterval(() => {
     // Spør sjeldnere når panelet ikke er synlig, for å spare ressurser.

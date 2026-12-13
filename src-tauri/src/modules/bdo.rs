@@ -39,6 +39,8 @@ pub struct BdoSettings {
     pub leads: Vec<u32>,
     /// Les varslene høyt.
     pub voice: bool,
+    /// Volum for stemmen, 0–100.
+    pub volume: u8,
     /// Bosser du ikke vil ha varsel for (vises fortsatt i lista).
     pub bosses_off: Vec<String>,
     /// Varsel når en ny kode dukker opp.
@@ -58,6 +60,7 @@ impl Default for BdoSettings {
         Self {
             leads: vec![10, 5, 2],
             voice: true,
+            volume: 60,
             bosses_off: Vec::new(),
             code_alerts: true,
             codes: Vec::new(),
@@ -403,6 +406,8 @@ pub struct Alert {
     pub say: String,
     /// Spawn-tid for nedtelling (boss).
     pub at: i64,
+    /// Stemmevolum 0–100.
+    pub volume: u8,
 }
 
 impl Alert {
@@ -414,6 +419,7 @@ impl Alert {
             code: c.code.clone(),
             say: "New Black Desert code.".into(),
             at: 0,
+            volume: 60,
         }
     }
     fn summary(n: usize) -> Self {
@@ -424,6 +430,7 @@ impl Alert {
             code: String::new(),
             say: String::new(),
             at: 0,
+            volume: 60,
         }
     }
 }
@@ -435,8 +442,14 @@ const ALERT_LABEL: &str = "bdoalert";
 const ALERT_W: f64 = 340.0;
 
 fn push_alert(app: &AppHandle, mut a: Alert) {
-    if !app.state::<SettingsState>().get().bdo.voice {
+    let s = app.state::<SettingsState>().get().bdo;
+    if !s.voice {
         a.say.clear();
+    }
+    a.volume = s.volume;
+    // Bossvarsel = bare stemme (Ruben vil ikke ha popup); uten stemme er det ingenting å gjøre.
+    if a.kind == "boss" && a.say.is_empty() {
+        return;
     }
     ALERTS.lock().unwrap().push(a);
     // Lag vinduet fra en egen tråd (som skjermspareren). Bygges det på hovedtråden
@@ -480,13 +493,14 @@ fn open_alert_window(app: &AppHandle) {
         .build();
     match built {
         Ok(w) => {
+            // Usynlig til et kort skal vises (bossvarsler er bare stemme).
             #[cfg(windows)]
             no_activate(&w);
-            let _ = w.show();
+            let _ = w;
         }
         Err(e) => crate::logfile::write(&format!("bdo: varselvindu feilet: {e}")),
     }
-    crate::logfile::write("bdo: varsel vist");
+    crate::logfile::write("bdo: varsel");
 }
 
 /// Vinduet skal aldri ta fokus fra spillet, heller ikke når du klikker i det.
@@ -539,6 +553,7 @@ pub fn start(app: &AppHandle) {
                                 code: String::new(),
                                 say: format!("{who} spawns in {mins} minute{}.", if mins == 1 { "" } else { "s" }),
                                 at: sp.at,
+                                volume: 0,
                             },
                         );
                     }
@@ -586,8 +601,14 @@ pub fn bdo_get(app: AppHandle) -> BdoView {
 pub struct BdoPrefs {
     pub leads: Vec<u32>,
     pub voice: bool,
+    #[serde(default = "default_volume")]
+    pub volume: u8,
     pub bosses_off: Vec<String>,
     pub code_alerts: bool,
+}
+
+fn default_volume() -> u8 {
+    60
 }
 
 #[tauri::command]
@@ -598,6 +619,7 @@ pub fn bdo_set(app: AppHandle, prefs: BdoPrefs) {
         l.dedup();
         s.bdo.leads = l;
         s.bdo.voice = prefs.voice;
+        s.bdo.volume = prefs.volume.min(100);
         s.bdo.bosses_off = prefs.bosses_off;
         s.bdo.code_alerts = prefs.code_alerts;
     });
@@ -654,6 +676,14 @@ pub async fn bdo_fit(app: AppHandle, height: f64) {
     }
 }
 
+/// Viser varselvinduet (når det har et kort, f.eks. en ny kode).
+#[tauri::command]
+pub async fn bdo_alert_show(app: AppHandle) {
+    if let Some(w) = app.get_webview_window(ALERT_LABEL) {
+        let _ = w.show();
+    }
+}
+
 #[tauri::command]
 pub async fn bdo_alert_close(app: AppHandle) {
     // Ødelegg vinduet litt etterpå (ikke midt i kallet fra det), så det ikke bruker minne.
@@ -686,6 +716,7 @@ pub async fn bdo_test_alert(app: AppHandle) {
             code: String::new(),
             say: format!("{who} spawns in {lead} minutes."),
             at: now + lead as i64 * 60_000,
+            volume: 0,
         },
     );
 }

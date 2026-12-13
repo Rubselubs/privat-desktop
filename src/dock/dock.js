@@ -111,6 +111,7 @@ function renderOthers() {
           action: () => invoke("bubble_pin", { path: o.path, name: o.name }),
         },
         { item: "Separator" },
+        { id: "totray", text: "Send to tray (keeps running)", action: () => invoke("dock_to_tray", { path: o.path, name: o.name, hwnd: null }) },
         { id: "kill", text: "Force end", action: () => forceEnd(o.path, o.hwnd || null) },
       ]);
     });
@@ -325,6 +326,12 @@ function appMenu(i) {
     { id: "loc", text: "Open file location", action: () => invoke("dock_open_location", { path: a.path }) },
     { id: "bubble", text: "Add to the desktop bubble", action: () => invoke("bubble_pin", { path: a.path, name: a.name }) },
     { item: "Separator" },
+    {
+      id: "totray",
+      text: "Send to tray (keeps running)",
+      enabled: !!$("apps").children[i]?.classList.contains("running"),
+      action: () => invoke("dock_to_tray", { path: a.path, name: a.name, hwnd: null }).then(() => setTimeout(checkRunning, 300)),
+    },
     {
       id: "kill",
       text: "Force end",

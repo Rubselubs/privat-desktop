@@ -375,6 +375,10 @@ mod imp {
     }
 
     /// Viser et skjult hovedvindu (spill som er "minimert til tray") for exe-en.
+    /// Black Desert sin EGEN "minimer til tray" skjuler vinduet; klikk på ikonet havner her.
+    /// Før: ett ShowWindow + ett fokusforsøk, og vinduet ble valgt etter GetWindowRect, som
+    /// for et minimert vindu er en bitteliten boks (kunne velge feil vindu). Nå velges det
+    /// etter normal størrelse, og restore_windows prøver til spillet faktisk er fremst.
     pub fn show_hidden(exe: &str) -> bool {
         unsafe extern "system" fn cb(hwnd: HWND, data: LPARAM) -> BOOL {
             let out = &mut *(data.0 as *mut Vec<(u32, HWND)>);
@@ -394,24 +398,23 @@ mod imp {
             let _ = EnumWindows(Some(cb), LPARAM(&mut list as *mut _ as isize));
         }
         let area = |h: HWND| {
-            let mut r = RECT::default();
+            let mut p = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
             unsafe {
-                let _ = GetWindowRect(h, &mut r);
+                let _ = GetWindowPlacement(h, &mut p);
             }
+            let r = p.rcNormalPosition;
             (r.right - r.left).max(0) as i64 * (r.bottom - r.top).max(0) as i64
         };
-        let best = list
+        let mine: Vec<HWND> = list
             .into_iter()
             .filter(|(pid, _)| exe_of_pid(*pid).as_deref() == Some(exe.as_str()))
             .map(|(_, h)| h)
-            .max_by_key(|h| area(*h));
-        let Some(h) = best else { return false };
-        unsafe {
-            let _ = ShowWindow(h, SW_SHOW);
-            let _ = ShowWindow(h, SW_RESTORE);
+            .collect();
+        for h in &mine {
+            crate::logfile::write(&format!("tray: kandidat {} normal={}", describe(*h), area(*h)));
         }
-        focus(h.0 as isize);
-        true
+        let Some(h) = mine.into_iter().max_by_key(|h| area(*h)) else { return false };
+        restore_windows(&[h.0 as isize])
     }
 
     /// Kjenner Windows igjen denne shell:AppsFolder\…-stien?

@@ -366,6 +366,8 @@ pub struct Settings {
     pub win_accent_off: bool,
     /// Windows sine egne farger fra før appen tok over (JSON), settes tilbake når det skrus av.
     pub win_accent_backup: String,
+    /// Black Desert: bosstidtaker og kupongkoder.
+    pub bdo: crate::modules::bdo::BdoSettings,
 }
 
 impl Settings {

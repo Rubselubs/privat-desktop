@@ -145,6 +145,8 @@ pub fn run() {
                 logfile::write("oppstart: fokusmodus");
                 modules::focus::start(&handle);
             }
+            // BDO-bosstider og koder (lett: én tråd, sjekker nettet hver 3. time).
+            modules::bdo::start(&handle);
             logfile::watchdog(&handle);
             logfile::write("oppstart: ferdig");
 
@@ -208,6 +210,15 @@ pub fn run() {
             modules::dock::dock_save_apps,
             modules::chat::chat_transcribe,
             modules::sysmon::sysmon_read,
+            modules::bdo::bdo_get,
+            modules::bdo::bdo_set,
+            modules::bdo::bdo_used,
+            modules::bdo::bdo_refresh,
+            modules::bdo::bdo_copy,
+            modules::bdo::bdo_alert_take,
+            modules::bdo::bdo_alert_size,
+            modules::bdo::bdo_alert_close,
+            modules::bdo::bdo_test_alert,
             modules::borders::accent_get,
             modules::borders::accent_set,
             modules::borders::accent_auto_get,

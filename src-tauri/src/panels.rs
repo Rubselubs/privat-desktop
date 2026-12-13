@@ -79,6 +79,18 @@ pub const PANELS: &[PanelDef] = &[
         default_on_top: true,
     },
     PanelDef {
+        label: "bdo",
+        title: "BDO timer",
+        url: "bdo/bdo.html",
+        min_width: 300.0,
+        min_height: 46.0,
+        default_width: 340.0,
+        default_height: 46.0,
+        // Liten tidtakerlinje over spillet; åpnes fra dokken.
+        default_visible: false,
+        default_on_top: true,
+    },
+    PanelDef {
         label: "wallpapers",
         title: "Wallpapers",
         url: "wallpaper/library.html",
@@ -155,7 +167,7 @@ pub fn hide_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
         // Skjulte paneler bruker minne (Claude-panelet en hel nettleser). Har det vært
         // skjult i 5 minutter, lukkes det helt; neste gang lages det på nytt.
         // (Chatten beholdes: Jarvis sender spørsmål dit.)
-        if ["music", "sysmon", "wallpapers", "claude"].contains(&label) {
+        if ["music", "sysmon", "wallpapers", "claude", "bdo"].contains(&label) {
             let (a, l) = (app.clone(), label.to_string());
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(300));

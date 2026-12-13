@@ -160,6 +160,23 @@ fn find_again(old: &str, name: &str, menu: &[(String, String)]) -> Option<String
 /// Reparer stier i boblen og dokken som ikke finnes lenger.
 pub fn repair(app: &AppHandle) {
     let s = app.state::<SettingsState>().get();
+    let fix = crate::modules::dock::win::steam_fix;
+    let webhelper = s.bubble.apps.iter().chain(s.dock.apps.iter()).any(|a| fix(&a.path) != a.path);
+    if webhelper {
+        app.state::<SettingsState>().update(|x| {
+            for a in x.bubble.apps.iter_mut().chain(x.dock.apps.iter_mut()) {
+                let p = fix(&a.path);
+                if p != a.path {
+                    crate::logfile::write(&format!("boble/dokk: {} → {p}", a.path));
+                    a.path = p;
+                    if a.name.to_lowercase().contains("steamwebhelper") {
+                        a.name = "Steam".into();
+                    }
+                }
+            }
+        });
+    }
+    let s = app.state::<SettingsState>().get();
     let broken = s.bubble.apps.iter().chain(s.dock.apps.iter()).any(|a| !exists(&a.path));
     if !broken {
         return;
@@ -260,6 +277,7 @@ pub async fn bubble_add_apps(app: AppHandle, paths: Option<Vec<String>>) -> usiz
 /// «Legg i boblen» fra dokken (også Store-apper og nettleser-apper).
 #[tauri::command]
 pub async fn bubble_pin(app: AppHandle, path: String, name: String) -> bool {
+    let path = crate::modules::dock::win::steam_fix(&path);
     let is_shell = path.to_ascii_lowercase().starts_with("shell:appsfolder\\");
     let p = PathBuf::from(&path);
     if !is_shell && !(p.is_file() && is_app_file(&p)) {

@@ -1,5 +1,21 @@
 //! Windows-delen av app-dokken.
 
+/// Steam sine vinduer kjører fra steamwebhelper.exe (særlig med Jarvis-temaet via
+/// Millennium). Ble den lagret som snarvei (fra et åpent vindu, eller ved reparasjon),
+/// skjer ingenting når den startes. Bytt den ut med steam.exe i Steam-mappa.
+pub fn steam_fix(path: &str) -> String {
+    if !path.to_ascii_lowercase().ends_with("\\steamwebhelper.exe") {
+        return path.to_string();
+    }
+    for dir in std::path::Path::new(path).ancestors().skip(1) {
+        let exe = dir.join("steam.exe");
+        if exe.is_file() {
+            return exe.to_string_lossy().to_string();
+        }
+    }
+    path.to_string()
+}
+
 #[cfg(not(windows))]
 pub use stub::*;
 #[cfg(windows)]
@@ -284,6 +300,8 @@ mod imp {
     }
 
     fn launch(path: &str) -> Result<(), String> {
+        let fixed = super::steam_fix(path);
+        let path = fixed.as_str();
         // Steam: å starte steam.exe på nytt mens den kjører (i systemstatusfeltet)
         // blir ofte ignorert. steam://open/main viser alltid hovedvinduet (og starter
         // Steam hvis den ikke kjører).
@@ -548,7 +566,7 @@ mod imp {
         // 1) Et åpent vindu med samme app-ID: bruk exe-en det kjører fra.
         let k = key_of(path);
         if let Some(w) = app_windows().into_iter().find(|w| matches(&k, w)) {
-            out.push(w.exe.clone());
+            out.push(super::steam_fix(&w.exe));
         }
         // 2) Squirrel-apper (Discord, Medal …): exe i en gammel app-x.y.z-mappe.
         let pb = std::path::Path::new(path);
@@ -644,7 +662,39 @@ mod imp {
     }
 
     fn key_of(path: &str) -> Key {
-        Key { aumid: aumid_of_path(path), exe: target_exe(path) }
+        let mut exe = target_exe(path).map(|e| super::steam_fix(&e).to_lowercase());
+        // Steam festet som app-ID/URL (ingen .exe å lese): bruk steam.exe fra registeret,
+        // så Steam-vinduene (steamwebhelper.exe) hører til den festede Steam-knappen.
+        if exe.is_none() && path.to_lowercase().contains("steam") && !path.to_lowercase().contains("rungameid") {
+            exe = steam_exe();
+        }
+        Key { aumid: aumid_of_path(path), exe }
+    }
+
+    /// steam.exe fra HKCU\Software\Valve\Steam\SteamExe (små bokstaver, \ som skille).
+    fn steam_exe() -> Option<String> {
+        use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+        static CACHE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+        CACHE
+            .get_or_init(|| unsafe {
+                let mut buf = [0u16; 1024];
+                let mut len = (buf.len() * 2) as u32;
+                RegGetValueW(
+                    HKEY_CURRENT_USER,
+                    w!("Software\\Valve\\Steam"),
+                    w!("SteamExe"),
+                    RRF_RT_REG_SZ,
+                    None,
+                    Some(buf.as_mut_ptr() as *mut _),
+                    Some(&mut len),
+                )
+                .ok()
+                .ok()?;
+                let n = buf.iter().position(|c| *c == 0).unwrap_or(0);
+                let p = String::from_utf16_lossy(&buf[..n]).replace('/', "\\").to_lowercase();
+                p.ends_with("steam.exe").then_some(p)
+            })
+            .clone()
     }
 
     /// Nettleser-apper (PWA) har "_crx_" i ID-en: de er egne apper, ikke selve nettleseren.

@@ -8,6 +8,15 @@ const { invoke } = window.__TAURI__.core;
 const { getCurrentWindow } = window.__TAURI__.window;
 const { LogicalSize } = window.__TAURI__.dpi;
 
+const svg = (d) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICONS = {
+  music: svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
+  chat: svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01" stroke-width="2.6"/>'),
+  sysmon: svg('<path d="M3 12h4l2-6 4 12 2-6h6"/>'),
+  wallpapers: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/>'),
+  default: svg('<circle cx="12" cy="12" r="4"/>'),
+};
+
 const Panel = {
   async init(label, opts = {}) {
     const win = getCurrentWindow();
@@ -71,6 +80,52 @@ const Panel = {
       }, (s.auto_hide_delay || 3) * 1000);
     });
 
+    // ---- Sirkel-modus: krymper til en sirkel etter en stund uten mus, åpnes ved hover ----
+    const BUBBLE = 60;
+    let bubblesOn = await invoke("panel_bubbles_get").catch(() => false);
+    let collapsed = false;
+    let busy = false;
+    let mouseIn = false;
+    let awaySince = Date.now();
+    const bub = document.createElement("div");
+    bub.className = "pbubble";
+    bub.innerHTML = `<i class="rim"></i><i class="shine"></i>${ICONS[label] || ICONS.default}`;
+    document.body.append(bub);
+    async function setCollapsed(on) {
+      if (busy || on === collapsed) return;
+      busy = true;
+      try {
+        if (on) {
+          document.documentElement.classList.add("collapsed");
+          await invoke("panel_collapse", { label, collapse: true, size: BUBBLE });
+        } else {
+          await invoke("panel_collapse", { label, collapse: false, size: BUBBLE });
+          document.documentElement.classList.remove("collapsed");
+          awaySince = Date.now();
+        }
+        collapsed = on;
+      } catch (e) {
+        document.documentElement.classList.toggle("collapsed", collapsed);
+      }
+      busy = false;
+    }
+    document.addEventListener("mouseenter", () => { mouseIn = true; if (collapsed) setCollapsed(false); });
+    document.addEventListener("mousemove", () => { if (!mouseIn) { mouseIn = true; if (collapsed) setCollapsed(false); } });
+    document.addEventListener("mouseleave", () => { mouseIn = false; awaySince = Date.now(); });
+    window.addEventListener("blur", () => { if (!mouseIn) awaySince = Date.now(); });
+    setInterval(() => {
+      if (!bubblesOn || collapsed || mouseIn || document.hasFocus()) return;
+      if (!settingsView.classList.contains("hidden")) return;
+      if (Date.now() - awaySince >= Math.max(3, s.bubble_delay || 20) * 1000) setCollapsed(true);
+    }, 1000);
+    window.__TAURI__.event.listen("panel-bubbles", (e) => {
+      bubblesOn = !!e.payload;
+      awaySince = Date.now();
+      if (!bubblesOn) setCollapsed(false);
+      const cb = settingsView.querySelector("[data-bubbles]");
+      if (cb) cb.checked = bubblesOn;
+    });
+
     async function save() {
       await invoke("save_panel_settings", { label, panel: s });
     }
@@ -91,6 +146,10 @@ const Panel = {
         <div class="row"><label>After (seconds)</label><input type="number" min="1" max="60" data-k="auto_hide_delay"></div>
         <div class="row"><label>Opacity when hidden</label>
           <input type="range" min="0" max="100" step="5" data-k="auto_hide_opacity"><span class="val" data-v="auto_hide_opacity"></span></div>
+        <h3>Shrink to circle</h3>
+        <div class="row"><label>Shrink panels to a circle when the mouse is away</label><input type="checkbox" data-bubbles></div>
+        <div class="row"><label>After (seconds)</label><input type="number" min="3" max="600" data-k="bubble_delay"></div>
+        <p class="hint">Hover the circle to open the panel again. Shift+Alt+W turns this on or off for all panels.</p>
         <h3>Jarvis color</h3>
         <div class="accent-row" data-accent></div>
         <div class="row"><label>Follow the wallpaper (shifts color smoothly)</label><input type="checkbox" data-accent-auto></div>
@@ -122,6 +181,9 @@ const Panel = {
           await save();
         });
       }
+      const bcb = box.querySelector("[data-bubbles]");
+      bcb.checked = bubblesOn;
+      bcb.addEventListener("change", () => invoke("panel_bubbles_set", { on: bcb.checked }));
       const acc = box.querySelector("[data-accent]");
       if (acc && window.Accent) {
         const autoBox = box.querySelector("[data-accent-auto]");

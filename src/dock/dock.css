@@ -215,6 +215,13 @@ html, body { background: transparent; overflow: hidden; }
 .sbtn.small { width: 28px; height: 28px; background: transparent; box-shadow: none; color: hsl(calc(var(--jh, 354deg) + -3deg) calc(100% * var(--js, 1)) 93% / 0.75); }
 .sbtn.small:hover { background: hsl(calc(var(--jh, 354deg) + -6deg) calc(100% * var(--js, 1)) 4% / 0.5); color: #fff; }
 
+/* Panelknappene (musikk, chat, Claude, system, Oppgavebehandling) i to rader */
+.pgrid { display: grid; grid-template-columns: repeat(3, 24px); grid-auto-rows: 24px; gap: 4px; }
+.pgrid .sbtn { width: 24px; height: 24px; }
+.pgrid .sbtn svg { width: 13px; height: 13px; }
+.pgrid .sbtn:hover { transform: translateY(-1px); }
+.pgrid .sbtn.on { box-shadow: 0 0 7px #fff; }
+
 /* Navn over ikonet ved hover */
 .tip {
   position: absolute;

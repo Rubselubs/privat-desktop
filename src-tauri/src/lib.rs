@@ -214,6 +214,7 @@ pub fn run() {
             modules::chat::chat_open_url,
             modules::dock::dock_launch,
             modules::dock::dock_focus,
+            modules::dock::dock_force_end,
             modules::dock::dock_pin,
             modules::dock::dock_tray,
             modules::dock::dock_tray_list,

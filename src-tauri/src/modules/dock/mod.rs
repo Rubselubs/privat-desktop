@@ -680,6 +680,14 @@ pub async fn dock_focus(hwnd: isize) -> bool {
     tauri::async_runtime::spawn_blocking(move || win::focus_or_minimize(hwnd)).await.unwrap_or(false)
 }
 
+/// "Force end" på en app i dokken (festet: path, åpent vindu: hwnd).
+#[tauri::command]
+pub async fn dock_force_end(path: String, hwnd: Option<isize>) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || win::force_end(&path, hwnd.unwrap_or(0)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Fester et åpent program i dokken (også Store-apper og nettleser-apper).
 #[tauri::command]
 pub async fn dock_pin(app: AppHandle, path: String, name: String) -> bool {

@@ -110,6 +110,8 @@ function renderOthers() {
           text: "Add to the desktop bubble",
           action: () => invoke("bubble_pin", { path: o.path, name: o.name }),
         },
+        { item: "Separator" },
+        { id: "kill", text: "Force end", action: () => forceEnd(o.path, o.hwnd || null) },
       ]);
     });
     box.appendChild(el);
@@ -297,6 +299,22 @@ function moveApp(i, to) {
   render();
 }
 
+// Som "Avslutt oppgave" i Oppgavebehandling. Feil (f.eks. app som kjører som admin)
+// vises kort som hint over dokken.
+async function forceEnd(path, hwnd) {
+  try {
+    await invoke("dock_force_end", { path, hwnd });
+  } catch (e) {
+    console.warn("Force end", e);
+    const tip = $("tip");
+    tip.textContent = String(e);
+    tip.classList.remove("hidden");
+    tip.style.left = `${window.innerWidth / 2}px`;
+    setTimeout(() => tip.classList.add("hidden"), 4000);
+  }
+  setTimeout(checkRunning, 800);
+}
+
 function appMenu(i) {
   const a = apps[i];
   popup([
@@ -307,6 +325,12 @@ function appMenu(i) {
     { id: "loc", text: "Open file location", action: () => invoke("dock_open_location", { path: a.path }) },
     { id: "bubble", text: "Add to the desktop bubble", action: () => invoke("bubble_pin", { path: a.path, name: a.name }) },
     { item: "Separator" },
+    {
+      id: "kill",
+      text: "Force end",
+      enabled: !!$("apps").children[i]?.classList.contains("running"),
+      action: () => forceEnd(a.path, null),
+    },
     {
       id: "remove",
       text: "Remove from the dock",
@@ -327,6 +351,10 @@ async function dockMenu() {
   const focus = await invoke("focus_enabled").catch(() => false);
   const winAcc = await invoke("win_accent_enabled").catch(() => false);
   popup([
+    // Som høyreklikk på Windows-oppgavelinjen. ShellExecute tar seg av UAC/auto-elevate,
+    // og kjører Oppgavebehandling allerede, hentes det åpne vinduet fram.
+    { id: "taskmgr", text: "Task Manager", action: () => invoke("dock_launch", { path: "taskmgr.exe" }).catch(() => {}) },
+    { item: "Separator" },
     { id: "add", text: "Add app …", action: addApps },
     {
       id: "pins",
@@ -544,6 +572,7 @@ for (const b of document.querySelectorAll("[data-panel]")) {
   b.addEventListener("click", () => invoke("dock_toggle_panel", { label: b.dataset.panel }));
 }
 $("btnMenu").addEventListener("click", dockMenu);
+$("btnTaskmgr").addEventListener("click", () => invoke("dock_launch", { path: "taskmgr.exe" }).catch(() => {}));
 $("btnAdd").addEventListener("click", addApps);
 document.addEventListener("contextmenu", (e) => {
   e.preventDefault();

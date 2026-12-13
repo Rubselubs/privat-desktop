@@ -647,8 +647,10 @@ pub async fn bdo_alert_close(app: AppHandle) {
 }
 
 /// Test: vis et bossvarsel med en gang.
+/// MÅ være async: en synkron kommando kjører på hovedtråden, og å lage
+/// varselvinduet derfra låser hele appen på Windows (0.14.39/0.14.40-frys).
 #[tauri::command]
-pub fn bdo_test_alert(app: AppHandle) {
+pub async fn bdo_test_alert(app: AppHandle) {
     let now = Utc::now().timestamp_millis();
     let s = app.state::<SettingsState>().get().bdo;
     let sp = next_spawns(now, 1).remove(0);

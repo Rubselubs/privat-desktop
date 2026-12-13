@@ -622,12 +622,13 @@ for (const b of document.querySelectorAll("[data-panel]")) {
 $("btnMenu").addEventListener("click", dockMenu);
 $("btnTaskmgr").addEventListener("click", () => invoke("dock_launch", { path: "taskmgr.exe" }).catch(() => {}));
 
-// ---------- Widget-plassene (2 rader x 3 kolonner) ----------
-// layout = 6 plasser, indeks = kolonne * 2 + rad. Verdi: { id, big } eller null.
-// Et stort ikon står i øverste plass og bruker hele kolonnen (nederste er da tom).
-// Dra et ikon til en annen plass for å flytte det; høyreklikk for stort/lite.
-// Lagres i dokkens localStorage. Nye widgets havner i første ledige plass.
-const WKEY = "dock-widgets-v1";
+// ---------- Widgetene ----------
+// layout = rekkefølgen på widgetene: [{ id, size }]. size = ikonstørrelse i px.
+// Små ikoner (24) står to og to over hverandre; større ikoner får en hel kolonne.
+// Ingen grense på antall: raden vokser sidelengs. Dra for å flytte, høyreklikk for størrelse.
+// Lagres i dokkens localStorage. Nye widgets havner bakerst.
+const WKEY = "dock-widgets-v2";
+const SIZES = [["Small", 24], ["Medium", 32], ["Big", 40], ["Large", 48], ["Huge", 58]];
 const WIDGETS = [...document.querySelectorAll("#pgrid [data-w]")].map((b) => b.dataset.w);
 let layout = loadLayout();
 
@@ -636,112 +637,80 @@ function loadLayout() {
   try {
     l = JSON.parse(localStorage.getItem(WKEY));
   } catch {}
-  if (!Array.isArray(l) || l.length !== 6) {
-    // Standard: musikk, chat, Claude øverst; system og Oppgavebehandling under.
-    l = Array(6).fill(null);
-    ["music", "chat", "claude"].forEach((id, c) => (l[c * 2] = { id, big: false }));
-    ["sysmon", "taskmgr"].forEach((id, c) => (l[c * 2 + 1] = { id, big: false }));
+  if (!Array.isArray(l)) {
+    // Fra den gamle 6-plass-oppsettet (indeks = kolonne * 2 + rad).
+    try {
+      const old = JSON.parse(localStorage.getItem("dock-widgets-v1"));
+      if (Array.isArray(old)) l = old.filter(Boolean).map((v) => ({ id: v.id, size: v.big ? 40 : 24 }));
+    } catch {}
   }
-  l = l.map((v) => (v && WIDGETS.includes(v.id) ? { id: v.id, big: !!v.big } : null));
-  for (let c = 0; c < 3; c++) if (l[c * 2]?.big) l[c * 2 + 1] = null;
-  for (const id of WIDGETS) {
-    if (l.some((v) => v?.id === id)) continue;
-    const free = l.findIndex((v, i) => !v && !(i % 2 === 1 && l[i - 1]?.big));
-    if (free >= 0) l[free] = { id, big: false };
+  if (!Array.isArray(l)) {
+    l = ["music", "chat", "claude", "sysmon", "taskmgr"].map((id) => ({ id, size: 24 }));
   }
+  const seen = new Set();
+  l = l.filter((v) => v && WIDGETS.includes(v.id) && !seen.has(v.id) && seen.add(v.id))
+    .map((v) => ({ id: v.id, size: Math.max(24, Math.min(58, Math.round(Number(v.size) || 24))) }));
+  for (const id of WIDGETS) if (!seen.has(id)) l.push({ id, size: 24 });
   return l;
 }
 function saveLayout() {
   localStorage.setItem(WKEY, JSON.stringify(layout));
   drawWidgets();
 }
-const slotOf = (id) => layout.findIndex((v) => v?.id === id);
-const isFree = (i) => !layout[i] && !(i % 2 === 1 && layout[i - 1]?.big);
+const slotOf = (id) => layout.findIndex((v) => v.id === id);
 
 function drawWidgets() {
   const g = $("pgrid");
-  g.querySelectorAll(".slot").forEach((n) => n.remove());
-  for (const b of g.querySelectorAll("[data-w]")) {
-    const i = slotOf(b.dataset.w);
-    b.hidden = i < 0;
-    if (i < 0) continue;
-    const big = layout[i].big;
-    b.classList.toggle("big", big);
-    b.style.gridColumn = String(Math.floor(i / 2) + 1);
-    b.style.gridRow = big ? "1 / span 2" : String((i % 2) + 1);
+  let col = 0, half = false; // half = en liten står alene i kolonnen og kan få en over seg/under seg
+  for (const v of layout) {
+    const b = g.querySelector(`[data-w="${v.id}"]`);
+    if (!b) continue;
+    b.hidden = false;
+    const small = v.size <= 24;
+    if (small && half) {
+      b.style.gridColumn = String(col);
+      b.style.gridRow = "2";
+      half = false;
+    } else {
+      col++;
+      b.style.gridColumn = String(col);
+      b.style.gridRow = small ? "1" : "1 / span 2";
+      half = small;
+    }
+    b.classList.toggle("big", !small);
+    b.style.width = b.style.height = v.size + "px";
+    b.style.setProperty("--wi", Math.round(v.size * 0.52) + "px");
   }
-  for (let i = 0; i < 6; i++) {
-    if (!isFree(i)) continue;
-    const d = document.createElement("div");
-    d.className = "slot";
-    d.dataset.slot = i;
-    d.style.gridColumn = String(Math.floor(i / 2) + 1);
-    d.style.gridRow = String((i % 2) + 1);
-    g.appendChild(d);
-  }
+  g.style.gridTemplateColumns = `repeat(${Math.max(1, col)}, minmax(24px, auto))`;
   fit();
 }
 
-// Flytt widget fra plass s til plass t (bytter med det som står der).
+// Flytt widget fra posisjon s til posisjon t.
 function moveWidget(s, t) {
-  if (s === t || !layout[s]) return;
-  const sc = Math.floor(s / 2), tc = Math.floor(t / 2);
-  const w = layout[s];
-  if (layout[t]?.big && sc === tc) return;
-  // Stort ikon flyttes, eller målet ligger i en kolonne med et stort ikon: bytt hele kolonnene.
-  if (w.big || layout[tc * 2]?.big) {
-    if (sc === tc) return;
-    [layout[sc * 2], layout[tc * 2]] = [layout[tc * 2], layout[sc * 2]];
-    [layout[sc * 2 + 1], layout[tc * 2 + 1]] = [layout[tc * 2 + 1], layout[sc * 2 + 1]];
-  } else {
-    [layout[s], layout[t]] = [layout[t] || null, w];
-  }
+  if (s === t || s < 0 || t < 0) return;
+  const [w] = layout.splice(s, 1);
+  layout.splice(t, 0, w);
   saveLayout();
 }
-
-function setBig(id, big) {
+function setSize(id, size) {
   const i = slotOf(id);
   if (i < 0) return;
-  const c = Math.floor(i / 2);
-  const w = layout[i];
-  if (big) {
-    // Den andre i kolonnen må flytte til en ledig plass.
-    const other = layout[c * 2 + 1 - (i % 2)];
-    layout[c * 2] = layout[c * 2 + 1] = null;
-    layout[c * 2] = { id: w.id, big: true };
-    if (other) {
-      const free = [0, 1, 2, 3, 4, 5].find(isFree);
-      if (free === undefined) return (layout = loadLayout());
-      layout[free] = other;
-    }
-  } else {
-    layout[i] = { id: w.id, big: false };
-  }
+  layout[i].size = size;
   saveLayout();
-}
-function canBeBig(id) {
-  const i = slotOf(id);
-  const c = Math.floor(i / 2);
-  const other = layout[c * 2 + 1 - (i % 2)];
-  if (!other) return true;
-  // Trenger en ledig plass i en annen kolonne.
-  return [0, 1, 2, 3, 4, 5].some((k) => Math.floor(k / 2) !== c && isFree(k));
 }
 
 let wDrag = null;
 let wJustDragged = false;
 function slotAt(x, y) {
-  for (const n of $("pgrid").querySelectorAll(".slot, [data-w]")) {
-    if (n.hidden) continue;
+  const items = [...$("pgrid").querySelectorAll("[data-w]")].filter((n) => !n.hidden);
+  for (const n of items) {
     const r = n.getBoundingClientRect();
     const pad = 3;
-    if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) {
-      if (n.dataset.slot) return Number(n.dataset.slot);
-      const i = slotOf(n.dataset.w);
-      // Stort ikon: øverste eller nederste halvdel teller ikke, kolonnen byttes uansett.
-      return i;
-    }
+    if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) return slotOf(n.dataset.w);
   }
+  // Til høyre for alle: sett bakerst.
+  const last = items.reduce((m, n) => Math.max(m, n.getBoundingClientRect().right), 0);
+  if (x > last && x < last + 40) return layout.length - 1;
   return -1;
 }
 for (const b of document.querySelectorAll("#pgrid [data-w]")) {
@@ -760,11 +729,7 @@ for (const b of document.querySelectorAll("#pgrid [data-w]")) {
     const t = slotAt(e.clientX, e.clientY);
     wDrag.t = t;
     $("pgrid").querySelectorAll(".hot").forEach((n) => n.classList.remove("hot"));
-    if (t >= 0 && t !== slotOf(b.dataset.w)) {
-      const n = $("pgrid").querySelector(`.slot[data-slot="${t}"]`) ||
-        $("pgrid").querySelector(`[data-w="${layout[t]?.id ?? layout[t - (t % 2)]?.id}"]`);
-      n?.classList.add("hot");
-    }
+    if (t >= 0 && t !== slotOf(b.dataset.w)) $("pgrid").querySelector(`[data-w="${layout[t].id}"]`)?.classList.add("hot");
   });
   const end = () => {
     if (!wDrag || wDrag.b !== b) return;
@@ -791,11 +756,9 @@ for (const b of document.querySelectorAll("#pgrid [data-w]")) {
     e.preventDefault();
     e.stopPropagation();
     const id = b.dataset.w;
-    const big = layout[slotOf(id)]?.big;
+    const cur = layout[slotOf(id)]?.size;
     popup([
-      big
-        ? { id: "small", text: "Small icon", action: () => setBig(id, false) }
-        : { id: "big", text: "Big icon (uses 2 slots)", enabled: canBeBig(id), action: () => setBig(id, true) },
+      ...SIZES.map(([name, px]) => ({ id: "s" + px, text: (cur === px ? "● " : "") + `${name} icon`, action: () => setSize(id, px) })),
       { item: "Separator" },
       { id: "tip", text: "Drag icons to move them", enabled: false },
       {
@@ -803,6 +766,7 @@ for (const b of document.querySelectorAll("#pgrid [data-w]")) {
         text: "Reset widget layout",
         action: () => {
           localStorage.removeItem(WKEY);
+          localStorage.removeItem("dock-widgets-v1");
           layout = loadLayout();
           saveLayout();
         },

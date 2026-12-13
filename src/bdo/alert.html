@@ -5,6 +5,7 @@
   <title>BDO alert</title>
   <link rel="stylesheet" href="../shared/panel.css" />
   <script src="../shared/accent.js"></script>
+  <script src="portraits.js"></script>
   <style>
     html, body { background: transparent; overflow: hidden; }
     #stack { display: flex; flex-direction: column; gap: 6px; padding: 2px; }
@@ -18,11 +19,13 @@
     .card::before { content: ""; position: absolute; left: -1px; top: -1px; width: 10px; height: 10px; border-left: 2px solid var(--accent); border-top: 2px solid var(--accent); }
     .card::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); }
     @keyframes in { from { opacity: 0; transform: translateY(-8px); } }
-    .sig {
-      flex: none; width: 34px; height: 34px; display: grid; place-items: center;
-      clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
-      background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; font: 700 12px var(--font);
-    }
+    .sig { flex: none; display: flex; align-items: center; }
+    .face { width: 38px; height: 38px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+      border: 1.5px solid var(--accent); box-shadow: 0 0 10px var(--glow);
+      background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; font: 700 12px var(--font); }
+    .face img { width: 100%; height: 100%; object-fit: cover; }
+    .sig.duo .face { width: 32px; height: 32px; }
+    .sig.duo .face + .face { margin-left: -10px; }
     .txt { flex: 1; min-width: 0; }
     .txt small { display: block; font-size: 9.5px; letter-spacing: 0.16em; color: var(--muted); text-transform: uppercase; }
     .txt b { display: block; font-size: 15px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -71,7 +74,8 @@
       card.className = "card";
       const sig = document.createElement("div");
       sig.className = "sig";
-      sig.textContent = a.kind === "boss" ? initials(a.title) : "✦";
+      if (a.kind === "boss") bossSigil(sig, a.title.split(" & "));
+      else { const f = document.createElement("span"); f.className = "face"; f.textContent = "✦"; sig.append(f); }
       const txt = document.createElement("div");
       txt.className = "txt";
       // Klikk på kortet (ikke på knappene) lukker det.

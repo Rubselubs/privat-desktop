@@ -44,7 +44,8 @@ function tick() {
   const n = v.next[0];
   if (!n) return;
   $("name").textContent = n.names.join(" & ");
-  $("sig").textContent = initials(n.names);
+  const key = n.names.join("|");
+  if ($("sig").dataset.k !== key) { $("sig").dataset.k = key; bossSigil($("sig"), n.names); }
   $("in").textContent = left(n.at);
   $("at").textContent = dayLabel(n.at) + hhmm(n.at);
   const lead = Math.max(5, ...(v.settings.leads || [])) * 60000;
@@ -78,9 +79,10 @@ function renderList() {
   for (const s of v.next) {
     const row = document.createElement("div");
     row.className = "up" + (s.names.every((n) => off.includes(n)) ? " muted" : "");
-    row.innerHTML = `<span class="t"></span><span class="n"></span><span class="r" data-at="${s.at}"></span>`;
+    row.innerHTML = `<span class="t"></span><span class="sig mini"></span><span class="n"></span><span class="r" data-at="${s.at}"></span>`;
     row.querySelector(".t").textContent = dayLabel(s.at) + hhmm(s.at);
     row.querySelector(".n").textContent = s.names.join(" & ");
+    bossSigil(row.querySelector(".sig"), s.names);
     row.querySelector(".r").textContent = left(s.at);
     $("upcoming").append(row);
   }

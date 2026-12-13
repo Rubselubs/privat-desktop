@@ -79,16 +79,44 @@ function render() {
   checkRunning();
 }
 
+// ---------- Skjulte apper/tray-ikoner (lagres i localStorage, delt med tray-boksen) ----------
+// Nøkkel = exe-navnet (f.eks. "hwinfo64.exe") eller hele stien for Store-/nettleser-apper.
+// HWiNFO (CPU-temp) er skjult fra start. ⚙ → "Show hidden apps and tray icons" viser dem
+// dempet, så de kan høyreklikkes → Unhide.
+const HKEY = "dock-hidden-v1";
+function hiddenList() {
+  try {
+    const l = JSON.parse(localStorage.getItem(HKEY));
+    if (Array.isArray(l)) return l;
+  } catch {}
+  return ["dock:hwinfo64.exe", "dock:hwinfo32.exe", "tray:hwinfo64.exe", "tray:hwinfo32.exe"];
+}
+const hideKey = (path) => {
+  const p = (path || "").toLowerCase();
+  return p.endsWith(".exe") ? p.split("\\").pop() : p;
+};
+const isHidden = (where, path) => hiddenList().includes(`${where}:${hideKey(path)}`);
+function setHidden(where, path, hide) {
+  const k = `${where}:${hideKey(path)}`;
+  const l = hiddenList().filter((x) => x !== k);
+  if (hide) l.push(k);
+  localStorage.setItem(HKEY, JSON.stringify(l));
+}
+const showHidden = () => localStorage.getItem("dock-show-hidden") === "1";
+
 function renderOthers() {
   const box = $("apps");
   box.querySelectorAll(".sep, .other").forEach((n) => n.remove());
-  if (!others.length) return fit();
+  const list = others.filter((o) => showHidden() || !isHidden("dock", o.path));
+  if (!list.length) return fit();
   const sep = document.createElement("div");
   sep.className = "sep";
   box.appendChild(sep);
-  for (const o of others) {
+  for (const o of list) {
     const el = tile(o.name, o.path, o.title || o.name);
     el.classList.add("other", "running");
+    const hid = isHidden("dock", o.path);
+    el.classList.toggle("hid", hid);
     el.addEventListener("click", async () => {
       const ok = o.hwnd ? await invoke("dock_focus", { hwnd: o.hwnd }).catch(() => false) : false;
       if (!ok) invoke("dock_launch", { path: o.path }).catch(() => {});
@@ -112,6 +140,9 @@ function renderOthers() {
         },
         { item: "Separator" },
         { id: "totray", text: "Send to tray (keeps running)", action: () => invoke("dock_to_tray", { path: o.path, name: o.name, hwnd: null }) },
+        hid
+          ? { id: "unhide", text: "Unhide in the dock", action: () => { setHidden("dock", o.path, false); renderOthers(); } }
+          : { id: "hide", text: "Hide from the dock (keeps running)", action: () => { setHidden("dock", o.path, true); renderOthers(); } },
         { id: "kill", text: "Force end", action: () => forceEnd(o.path, o.hwnd || null) },
       ]);
     });
@@ -438,6 +469,15 @@ async function dockMenu() {
       text: "«Jarvis»-stemmekommandoer",
       checked: !!jarvis.enabled,
       action: () => invoke("jarvis_set_enabled", { on: !jarvis.enabled }),
+    },
+    {
+      id: "showhidden",
+      text: "Show hidden apps and tray icons",
+      checked: showHidden(),
+      action: () => {
+        localStorage.setItem("dock-show-hidden", showHidden() ? "0" : "1");
+        renderOthers();
+      },
     },
     {
       id: "icons",

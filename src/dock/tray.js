@@ -64,9 +64,28 @@ function addParked(grid, p) {
   grid.appendChild(b);
 }
 
+// Skjulte ikoner: samme liste som dokken (localStorage "dock-hidden-v1").
+const HKEY = "dock-hidden-v1";
+function hiddenList() {
+  try {
+    const l = JSON.parse(localStorage.getItem(HKEY));
+    if (Array.isArray(l)) return l;
+  } catch {}
+  return ["dock:hwinfo64.exe", "dock:hwinfo32.exe", "tray:hwinfo64.exe", "tray:hwinfo32.exe"];
+}
+const trayKey = (it) => "tray:" + (it.exe ? it.exe.toLowerCase().split("\\").pop() : (it.name || "").toLowerCase());
+const isHidden = (it) => hiddenList().includes(trayKey(it));
+function setHidden(it, hide) {
+  const l = hiddenList().filter((x) => x !== trayKey(it));
+  if (hide) l.push(trayKey(it));
+  localStorage.setItem(HKEY, JSON.stringify(l));
+  load();
+}
+const showHidden = () => localStorage.getItem("dock-show-hidden") === "1";
+
 async function load() {
   const parked = (await invoke("dock_parked").catch(() => [])) || [];
-  const items = (await invoke("dock_tray_items").catch(() => [])) || [];
+  const items = ((await invoke("dock_tray_items").catch(() => [])) || []).filter((it) => showHidden() || !isHidden(it));
   const grid = $("grid");
   grid.innerHTML = "";
   for (const p of parked) addParked(grid, p);
@@ -77,6 +96,7 @@ async function load() {
     b.className = "it";
     b.title = it.name;
     b.textContent = (it.name[0] || "?").toUpperCase();
+    b.classList.toggle("hid", isHidden(it));
     const setImg = (url) => url && (b.innerHTML = `<img src="${url}" alt="" />`);
     if (it.png) setImg(it.png);
     else exeIcon(it.exe).then(setImg);
@@ -90,6 +110,11 @@ async function load() {
       const items = [
         { id: "open", text: `Open ${it.name}`, action: () => act(false) },
       ];
+      items.push(
+        isHidden(it)
+          ? { id: "unhide", text: "Unhide", action: () => setHidden(it, false) }
+          : { id: "hide", text: "Hide (keeps running)", action: () => setHidden(it, true) },
+      );
       if (it.exe) {
         items.push(
           { item: "Separator" },

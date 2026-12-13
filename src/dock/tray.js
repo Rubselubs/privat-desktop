@@ -53,14 +53,13 @@ async function load() {
     else exeIcon(it.exe).then(setImg);
     const act = (right) => invoke("dock_tray_activate", { name: it.name, exe: it.exe, promoted: it.promoted, right }).catch(() => {});
     b.addEventListener("click", () => act(false));
-    // Høyreklikk = vår egen meny (trygg: rører ikke den skjulte oppgavelinja).
-    // Appens egen meny ligger fortsatt der som et valg.
+    // Høyreklikk = vår egen meny. Appens egen meny kan bare vises fra den ekte
+    // oppgavelinja (Windows 11), så den er tatt bort: Ruben vil ikke at den dukker opp.
     b.addEventListener("contextmenu", async (e) => {
       e.preventDefault();
       const hide = () => window.__TAURI__.window.getCurrentWindow().hide();
       const items = [
         { id: "open", text: `Open ${it.name}`, action: () => act(false) },
-        { id: "own", text: "App's own menu …", action: () => act(true) },
       ];
       if (it.exe) {
         items.push(

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>BDO alert</title>
+  <link rel="stylesheet" href="../shared/panel.css" />
+  <script src="../shared/accent.js"></script>
+  <style>
+    html, body { background: transparent; overflow: hidden; }
+    #stack { display: flex; flex-direction: column; gap: 6px; padding: 2px; }
+    .card {
+      position: relative; display: flex; align-items: center; gap: 10px;
+      padding: 9px 30px 9px 10px; min-height: 52px;
+      background: rgba(12, 3, 6, 0.92); border: 1px solid var(--line); border-radius: var(--radius);
+      box-shadow: inset 0 0 16px hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 56% / 0.22);
+      animation: in 0.25s ease-out;
+    }
+    .card::before { content: ""; position: absolute; left: -1px; top: -1px; width: 10px; height: 10px; border-left: 2px solid var(--accent); border-top: 2px solid var(--accent); }
+    .card::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); }
+    @keyframes in { from { opacity: 0; transform: translateY(-8px); } }
+    .sig {
+      flex: none; width: 34px; height: 34px; display: grid; place-items: center;
+      clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+      background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; font: 700 12px var(--font);
+    }
+    .txt { flex: 1; min-width: 0; }
+    .txt small { display: block; font-size: 9.5px; letter-spacing: 0.16em; color: var(--muted); text-transform: uppercase; }
+    .txt b { display: block; font-size: 15px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .txt span { display: block; font-size: 11.5px; color: var(--text); opacity: 0.85; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .cd { font: 600 18px var(--font); font-variant-numeric: tabular-nums; color: #ffd0d6; text-shadow: 0 0 8px var(--glow); }
+    .x { position: absolute; right: 4px; top: 4px; border: 0; background: transparent; color: var(--muted); width: 20px; height: 20px; border-radius: 4px; cursor: pointer; }
+    .x:hover { background: var(--danger); color: #fff; }
+    .ccode { border: 1px solid var(--line); background: var(--bg-3); color: var(--text); font: 600 13px Consolas, monospace; padding: 4px 8px; border-radius: 3px; cursor: copy; margin-top: 4px; }
+    .ccode:hover { border-color: var(--accent); }
+    .ccode.copied { background: var(--accent-2); color: #fff; }
+    .used { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 3px; padding: 4px 7px; cursor: pointer; margin: 4px 0 0 4px; font: 11.5px var(--font); }
+    .used:hover { background: var(--accent-2); color: #fff; }
+  </style>
+</head>
+<body>
+  <div id="stack"></div>
+  <script>
+    // Varsler fra BDO-tidtakeren. Vinduet tar aldri fokus (spillet beholder tastatur og mus).
+    const { invoke } = window.__TAURI__.core;
+    const { listen } = window.__TAURI__.event;
+    const stack = document.getElementById("stack");
+    const pad = (n) => String(n).padStart(2, "0");
+    const initials = (t) => { const p = t.split(" & "); return p.length > 1 ? p.map((n) => n[0]).join("") : t.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase(); };
+
+    function speak(text) {
+      if (!text || !window.speechSynthesis) return;
+      const u = new SpeechSynthesisUtterance(text);
+      const voices = speechSynthesis.getVoices();
+      u.voice = voices.find((v) => /en-GB/i.test(v.lang) && /male|george|ryan|thomas/i.test(v.name)) || voices.find((v) => /^en/i.test(v.lang)) || null;
+      u.rate = 1.0;
+      speechSynthesis.speak(u);
+    }
+
+    async function size() {
+      await invoke("bdo_alert_size", { height: stack.scrollHeight + 4 });
+    }
+
+    function close(card) {
+      card.remove();
+      if (!stack.children.length) invoke("bdo_alert_close");
+      else size();
+    }
+
+    function add(a) {
+      const card = document.createElement("div");
+      card.className = "card";
+      const sig = document.createElement("div");
+      sig.className = "sig";
+      sig.textContent = a.kind === "boss" ? initials(a.title) : "✦";
+      const txt = document.createElement("div");
+      txt.className = "txt";
+      const x = document.createElement("button");
+      x.className = "x";
+      x.textContent = "✕";
+      x.addEventListener("click", () => close(card));
+      let ms = 20000;
+      if (a.kind === "boss") {
+        txt.innerHTML = "<small>World boss</small><b></b>";
+        txt.querySelector("b").textContent = a.title;
+        const cd = document.createElement("div");
+        cd.className = "cd";
+        const t = () => { const s = Math.max(0, Math.round((a.at - Date.now()) / 1000)); cd.textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+        t();
+        setInterval(t, 1000);
+        card.append(sig, txt, cd, x);
+        ms = 30000;
+      } else if (a.kind === "code") {
+        txt.innerHTML = "<small>New BDO code</small>";
+        const b = document.createElement("button");
+        b.className = "ccode";
+        b.textContent = a.code;
+        b.title = "Click to copy";
+        b.addEventListener("click", async () => {
+          await invoke("bdo_copy", { text: a.code }).catch(() => {});
+          b.classList.add("copied");
+          b.textContent = "Copied";
+          setTimeout(() => { b.classList.remove("copied"); b.textContent = a.code; }, 1100);
+        });
+        const u = document.createElement("button");
+        u.className = "used";
+        u.textContent = "✓ Used";
+        u.addEventListener("click", async () => { await invoke("bdo_used", { code: a.code, used: true }); close(card); });
+        const r = document.createElement("span");
+        r.textContent = a.text;
+        txt.append(r, b, u);
+        card.append(sig, txt, x);
+        ms = 90000;
+      } else {
+        txt.innerHTML = "<small></small><span></span>";
+        txt.querySelector("small").textContent = a.title;
+        txt.querySelector("span").textContent = a.text;
+        card.append(sig, txt, x);
+      }
+      // Holder seg mens musa er over kortet.
+      let timer = setTimeout(() => close(card), ms);
+      card.addEventListener("mouseenter", () => clearTimeout(timer));
+      card.addEventListener("mouseleave", () => { timer = setTimeout(() => close(card), 6000); });
+      stack.append(card);
+      speak(a.say);
+      size();
+    }
+
+    async function take() {
+      for (const a of await invoke("bdo_alert_take")) add(a);
+    }
+    listen("bdo-alert", take);
+    // Stemmene lastes litt etter oppstart.
+    if (window.speechSynthesis) speechSynthesis.getVoices();
+    setTimeout(take, 250);
+  </script>
+</body>
+</html>

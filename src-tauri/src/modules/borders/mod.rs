@@ -40,6 +40,7 @@ pub fn set_accent(app: &AppHandle, hex: &str) {
     winaccent::set(hex);
     let (a, i, c) = colors(hex);
     imp::set_colors(a, i, c);
+    #[cfg(windows)]
     if let Some(w) = app.get_webview_window("claude") {
         if let Ok(h) = w.hwnd() {
             imp::style_own(h.0 as isize);

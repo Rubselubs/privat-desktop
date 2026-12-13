@@ -188,7 +188,7 @@ async function load() {
   hideIcons = v.hide_desktop_icons;
   hideTaskbar = v.hide_taskbar;
   borders = await invoke("borders_get").catch(() => false);
-  setPanels(v.music, v.chat, v.claude, v.sysmon);
+  setPanels(v.music, v.chat, v.claude, v.sysmon, v.bdo);
   render();
 }
 
@@ -608,7 +608,8 @@ $("clock").addEventListener("click", () => invoke("dock_keys", { combo: "notif" 
 
 // ---------- Musikk, AI-chat og Claude ----------
 
-function setPanels(music, chat, claude, sysmon) {
+function setPanels(music, chat, claude, sysmon, bdo) {
+  document.querySelector('[data-panel="bdo"]')?.classList.toggle("on", !!bdo);
   document.querySelector('[data-panel="sysmon"]').classList.toggle("on", !!sysmon);
   document.querySelector('[data-panel="music"]').classList.toggle("on", !!music);
   document.querySelector('[data-panel="chat"]').classList.toggle("on", !!chat);

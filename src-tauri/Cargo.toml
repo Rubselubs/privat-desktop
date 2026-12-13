@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.14.38"
+version = "0.14.39"
 description = "Privat Desktop – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 
@@ -29,6 +29,8 @@ base64 = "0.22"
 # Spillelister fra nettleserloggen (History er en SQLite-fil)
 rusqlite = { version = "0.32", features = ["bundled"] }
 log = "0.4"
+# BDO-tidtaker: tid og sommertid
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 # Bakgrunnsstudio: skalere ned etter 4K-oppskalering og lagre JPEG
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 
@@ -82,6 +84,8 @@ windows = { version = "0.61", features = [
   "Storage",
   "Win32_System_Registry",
   "Win32_System_Memory",
+  # Kopiere BDO-koder til utklippstavla
+  "Win32_System_DataExchange",
   # Tray i dokken: hvilke programmer kjører
   "Win32_System_Diagnostics_ToolHelp",
   # Skjermsparer: håndkontroller teller som aktivitet, låst skjerm

@@ -102,6 +102,7 @@ pub struct DockView {
     chat: bool,
     claude: bool,
     sysmon: bool,
+    bdo: bool,
 }
 
 const EXTS: &[&str] = &["lnk", "url", "exe", "appref-ms", "bat", "cmd"];
@@ -444,6 +445,7 @@ pub fn panel_changed(app: &AppHandle) {
             panel_visible(app, "chat"),
             panel_visible(app, "claude"),
             panel_visible(app, "sysmon"),
+            panel_visible(app, "bdo"),
         ),
     );
 }
@@ -462,6 +464,7 @@ pub async fn dock_get(app: AppHandle) -> DockView {
         chat: panel_visible(&app, "chat"),
         claude: panel_visible(&app, "claude"),
         sysmon: panel_visible(&app, "sysmon"),
+        bdo: panel_visible(&app, "bdo"),
     }
 }
 
@@ -1211,7 +1214,7 @@ pub async fn dock_quit(app: AppHandle) {
 
 #[tauri::command]
 pub async fn dock_toggle_panel(app: AppHandle, label: String) -> Result<(), String> {
-    if !["music", "chat", "claude", "wallpapers", "sysmon"].contains(&label.as_str()) {
+    if !["music", "chat", "claude", "wallpapers", "sysmon", "bdo"].contains(&label.as_str()) {
         return Err("ukjent panel".into());
     }
     panels::toggle_panel(&app, &label).map_err(|e| e.to_string())

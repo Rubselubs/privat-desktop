@@ -284,6 +284,11 @@ mod imp {
         //  2) «trykk» på det ekte ikonet via UI Automation (linja forblir skjult),
         //  3) start programmet på nytt (Discord/Steam o.l. viser da vinduet sitt).
         if !right {
+            // Sendt til tray fra dokken ("Send to tray"): vis det vinduet.
+            if super::super::unpark_exe(exe) {
+                crate::logfile::write(&format!("tray: hentet fram {exe} fra tray"));
+                return true;
+            }
             let w = super::super::win::has_window(exe);
             if !exe.is_empty() && w && super::super::win::launch_or_focus(exe).is_ok() {
                 return true;
@@ -298,6 +303,10 @@ mod imp {
                     crate::logfile::write(&format!("tray: viste skjult vindu {exe}"));
                     return true;
                 }
+                // Aldri flytt musa og klikk på oppgavelinja mens et spill kjører:
+                // spillet fanger musepekeren, og du får to pekere / en fastlåst peker.
+                crate::logfile::write(&format!("tray: fant ikke vinduet til {exe}"));
+                return false;
             } else if !exe.is_empty() && std::path::Path::new(exe).exists() && super::super::win::launch_or_focus(exe).is_ok() {
                 crate::logfile::write(&format!("tray: startet {exe}"));
                 return true;

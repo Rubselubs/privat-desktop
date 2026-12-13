@@ -217,6 +217,7 @@ pub fn run() {
             modules::bdo::bdo_copy,
             modules::bdo::bdo_alert_take,
             modules::bdo::bdo_alert_size,
+            modules::bdo::bdo_fit,
             modules::bdo::bdo_alert_close,
             modules::bdo::bdo_test_alert,
             modules::borders::accent_get,

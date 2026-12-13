@@ -47,7 +47,7 @@ function tick() {
   $("sig").textContent = initials(n.names);
   $("in").textContent = left(n.at);
   $("at").textContent = dayLabel(n.at) + hhmm(n.at);
-  const lead = (v.settings.lead_min || 10) * 60000;
+  const lead = Math.max(5, ...(v.settings.leads || [])) * 60000;
   $("bar").classList.toggle("soon", n.at - now() <= lead);
   if (view === "list") for (const el of document.querySelectorAll("[data-at]")) el.textContent = left(+el.dataset.at);
 }
@@ -144,7 +144,7 @@ function renderCodes() {
 }
 
 function prefs() {
-  return { lead_min: +$("lead").value, voice: $("voice").checked, code_alerts: $("codeAlerts").checked, bosses_off: v.settings.bosses_off };
+  return { leads: v.settings.leads, voice: $("voice").checked, code_alerts: $("codeAlerts").checked, bosses_off: v.settings.bosses_off };
 }
 async function savePrefs() {
   const p = prefs();
@@ -154,8 +154,21 @@ async function savePrefs() {
 
 function renderSettings() {
   const s = v.settings;
-  $("lead").value = String(s.lead_min);
-  if (!$("lead").value) $("lead").value = "10";
+  const lb = $("leads");
+  lb.innerHTML = "";
+  for (const m of [1, 2, 3, 5, 10, 15, 30]) {
+    const c = document.createElement("button");
+    c.className = "chip" + (s.leads.includes(m) ? "" : " off");
+    c.textContent = m + " min";
+    c.addEventListener("click", () => {
+      const i = s.leads.indexOf(m);
+      if (i >= 0) s.leads.splice(i, 1); else s.leads.push(m);
+      s.leads.sort((a, b) => b - a);
+      c.classList.toggle("off", i < 0);
+      savePrefs();
+    });
+    lb.append(c);
+  }
   $("voice").checked = s.voice;
   $("codeAlerts").checked = s.code_alerts;
   $("opacity").value = panel?.opacity ?? 100;
@@ -176,7 +189,7 @@ function renderSettings() {
   }
 }
 
-for (const id of ["lead", "voice", "codeAlerts"]) $(id).addEventListener("change", savePrefs);
+for (const id of ["voice", "codeAlerts"]) $(id).addEventListener("change", savePrefs);
 $("opacity").addEventListener("input", async () => {
   if (!panel) return;
   panel.opacity = +$("opacity").value;
@@ -188,11 +201,11 @@ $("btnTest").addEventListener("click", () => invoke("bdo_test_alert"));
 // Vinduet vokser nedover når en liste er åpen, og krymper til bare linja igjen.
 async function fit() {
   const drop = $("drop");
-  const h = view ? BAR_H + Math.min(drop.scrollHeight + 2, 340) : BAR_H;
-  const f = await win.scaleFactor();
-  const w = (await win.innerSize()).toLogical(f).width;
-  await win.setSize(new LogicalSize(w, h));
+  const h = view ? BAR_H + Math.min(drop.scrollHeight + 2, 460) : BAR_H;
+  await invoke("bdo_fit", { height: h }).catch(() => {});
 }
+// Innholdet kan endre høyde (koder krysset av, flere linjer): tilpass igjen.
+new ResizeObserver(() => fit()).observe(document.querySelector(".drop"));
 
 function toggle(name) {
   view = view === name ? "" : name;
@@ -201,7 +214,6 @@ function toggle(name) {
 $("btnCodes").addEventListener("click", () => toggle("codes"));
 $("btnList").addEventListener("click", () => toggle("list"));
 $("btnSet").addEventListener("click", () => toggle("settings"));
-$("btnClose").addEventListener("click", () => invoke("panel_hide", { label: "bdo" }));
 
 listen("bdo-changed", load);
 

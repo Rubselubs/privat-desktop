@@ -35,8 +35,8 @@ pub struct Code {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BdoSettings {
-    /// Minutter før spawn varselet kommer (0 = ingen bossvarsler).
-    pub lead_min: u32,
+    /// Minutter før spawn det kommer varsel, f.eks. [10, 5, 2] (tom = ingen bossvarsler).
+    pub leads: Vec<u32>,
     /// Les varslene høyt.
     pub voice: bool,
     /// Bosser du ikke vil ha varsel for (vises fortsatt i lista).
@@ -56,7 +56,7 @@ pub struct BdoSettings {
 impl Default for BdoSettings {
     fn default() -> Self {
         Self {
-            lead_min: 10,
+            leads: vec![10, 5, 2],
             voice: true,
             bosses_off: Vec::new(),
             code_alerts: true,
@@ -429,6 +429,8 @@ impl Alert {
 }
 
 static ALERTS: Mutex<Vec<Alert>> = Mutex::new(Vec::new());
+/// Bare én tråd lager varselvinduet om gangen.
+static OPENING: Mutex<()> = Mutex::new(());
 const ALERT_LABEL: &str = "bdoalert";
 const ALERT_W: f64 = 340.0;
 
@@ -437,11 +439,14 @@ fn push_alert(app: &AppHandle, mut a: Alert) {
         a.say.clear();
     }
     ALERTS.lock().unwrap().push(a);
+    // Lag vinduet fra en egen tråd (som skjermspareren). Bygges det på hovedtråden
+    // (run_on_main_thread / synkron kommando), henger WebView2 på Windows.
     let app2 = app.clone();
-    let _ = app.run_on_main_thread(move || open_alert_window(&app2));
+    std::thread::spawn(move || open_alert_window(&app2));
 }
 
 fn open_alert_window(app: &AppHandle) {
+    let _g = OPENING.lock().unwrap();
     if let Some(w) = app.get_webview_window(ALERT_LABEL) {
         let _ = w.emit("bdo-alert", ());
         return;
@@ -481,6 +486,7 @@ fn open_alert_window(app: &AppHandle) {
         }
         Err(e) => crate::logfile::write(&format!("bdo: varselvindu feilet: {e}")),
     }
+    crate::logfile::write("bdo: varsel vist");
 }
 
 /// Vinduet skal aldri ta fokus fra spillet, heller ikke når du klikker i det.
@@ -502,21 +508,22 @@ fn no_activate(w: &tauri::WebviewWindow) {
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
-        let mut alerted: HashSet<i64> = HashSet::new();
+        let mut alerted: HashSet<(i64, u32)> = HashSet::new();
         let mut ticks = 0u32;
         loop {
-            std::thread::sleep(Duration::from_secs(15));
+            std::thread::sleep(Duration::from_secs(10));
             ticks += 1;
             let s = app.state::<SettingsState>().get().bdo;
             let now = Utc::now().timestamp_millis();
-            if s.lead_min > 0 {
-                let lead = s.lead_min as i64 * 60_000;
+            for &lead_min in &s.leads {
+                let lead = lead_min as i64 * 60_000;
                 for sp in next_spawns(now, 3) {
                     let left = sp.at - now;
-                    // Varsle i vinduet [lead - 2 min, lead]; slik mister vi ikke et
+                    // Varsle i vinduet [lead - 1 min, lead]; slik mister vi ikke et
                     // varsel om PC-en var opptatt noen sekunder.
-                    if left <= lead && left > lead - 120_000 && !alerted.contains(&sp.at) {
-                        alerted.insert(sp.at);
+                    let key = (sp.at, lead_min);
+                    if left <= lead && left > lead - 60_000 && !alerted.contains(&key) {
+                        alerted.insert(key);
                         let names: Vec<String> = sp.names.iter().filter(|n| !s.bosses_off.contains(n)).cloned().collect();
                         if names.is_empty() {
                             continue;
@@ -536,10 +543,10 @@ pub fn start(app: &AppHandle) {
                         );
                     }
                 }
-                alerted.retain(|t| *t > now - 3_600_000);
             }
+            alerted.retain(|t| t.0 > now - 3_600_000);
             // Koder: første sjekk ca. 1 minutt etter oppstart, så hver 3. time.
-            if ticks >= 4 && now - s.last_check > CODE_EVERY_S * 1000 {
+            if ticks >= 6 && now - s.last_check > CODE_EVERY_S * 1000 {
                 check_codes(&app);
             }
         }
@@ -577,7 +584,7 @@ pub fn bdo_get(app: AppHandle) -> BdoView {
 
 #[derive(Deserialize)]
 pub struct BdoPrefs {
-    pub lead_min: u32,
+    pub leads: Vec<u32>,
     pub voice: bool,
     pub bosses_off: Vec<String>,
     pub code_alerts: bool,
@@ -586,7 +593,10 @@ pub struct BdoPrefs {
 #[tauri::command]
 pub fn bdo_set(app: AppHandle, prefs: BdoPrefs) {
     app.state::<SettingsState>().update(|s| {
-        s.bdo.lead_min = prefs.lead_min.min(60);
+        let mut l: Vec<u32> = prefs.leads.into_iter().filter(|m| (1..=60).contains(m)).collect();
+        l.sort_unstable_by(|a, b| b.cmp(a));
+        l.dedup();
+        s.bdo.leads = l;
         s.bdo.voice = prefs.voice;
         s.bdo.bosses_off = prefs.bosses_off;
         s.bdo.code_alerts = prefs.code_alerts;
@@ -627,9 +637,20 @@ pub fn bdo_alert_take() -> Vec<Alert> {
 }
 
 #[tauri::command]
-pub fn bdo_alert_size(app: AppHandle, height: f64) {
+pub async fn bdo_alert_size(app: AppHandle, height: f64) {
     if let Some(w) = app.get_webview_window(ALERT_LABEL) {
         let _ = w.set_size(tauri::LogicalSize::new(ALERT_W, height.clamp(10.0, 700.0)));
+    }
+}
+
+/// Tidtakerlinja: fast bredde, høyden følger det som er åpent (linje, liste, innstillinger).
+#[tauri::command]
+pub async fn bdo_fit(app: AppHandle, height: f64) {
+    if let Some(w) = app.get_webview_window("bdo") {
+        let scale = w.scale_factor().unwrap_or(1.0);
+        let width = w.inner_size().map(|s| s.to_logical::<f64>(scale).width).unwrap_or(340.0);
+        let _ = w.set_resizable(false);
+        let _ = w.set_size(tauri::LogicalSize::new(width.max(300.0), height.clamp(46.0, 700.0)));
     }
 }
 
@@ -655,7 +676,7 @@ pub async fn bdo_test_alert(app: AppHandle) {
     let s = app.state::<SettingsState>().get().bdo;
     let sp = next_spawns(now, 1).remove(0);
     let who = sp.names.join(" & ");
-    let lead = s.lead_min.max(1);
+    let lead = s.leads.first().copied().unwrap_or(10);
     push_alert(
         &app,
         Alert {

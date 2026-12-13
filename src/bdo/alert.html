@@ -10,7 +10,7 @@
     #stack { display: flex; flex-direction: column; gap: 6px; padding: 2px; }
     .card {
       position: relative; display: flex; align-items: center; gap: 10px;
-      padding: 9px 30px 9px 10px; min-height: 52px;
+      padding: 9px 12px 9px 10px; cursor: pointer; min-height: 52px;
       background: rgba(12, 3, 6, 0.92); border: 1px solid var(--line); border-radius: var(--radius);
       box-shadow: inset 0 0 16px hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 56% / 0.22);
       animation: in 0.25s ease-out;
@@ -74,10 +74,9 @@
       sig.textContent = a.kind === "boss" ? initials(a.title) : "✦";
       const txt = document.createElement("div");
       txt.className = "txt";
-      const x = document.createElement("button");
-      x.className = "x";
-      x.textContent = "✕";
-      x.addEventListener("click", () => close(card));
+      // Klikk på kortet (ikke på knappene) lukker det.
+      card.addEventListener("click", (e) => { if (!e.target.closest("button")) close(card); });
+      card.title = "Click to dismiss";
       let ms = 20000;
       if (a.kind === "boss") {
         txt.innerHTML = "<small>World boss</small><b></b>";
@@ -87,7 +86,7 @@
         const t = () => { const s = Math.max(0, Math.round((a.at - Date.now()) / 1000)); cd.textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`; };
         t();
         setInterval(t, 1000);
-        card.append(sig, txt, cd, x);
+        card.append(sig, txt, cd);
         ms = 30000;
       } else if (a.kind === "code") {
         txt.innerHTML = "<small>New BDO code</small>";
@@ -108,13 +107,13 @@
         const r = document.createElement("span");
         r.textContent = a.text;
         txt.append(r, b, u);
-        card.append(sig, txt, x);
+        card.append(sig, txt);
         ms = 90000;
       } else {
         txt.innerHTML = "<small></small><span></span>";
         txt.querySelector("small").textContent = a.title;
         txt.querySelector("span").textContent = a.text;
-        card.append(sig, txt, x);
+        card.append(sig, txt);
       }
       // Holder seg mens musa er over kortet.
       let timer = setTimeout(() => close(card), ms);

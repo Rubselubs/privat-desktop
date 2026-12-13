@@ -889,15 +889,36 @@ mod imp {
             if !IsWindow(Some(h)).as_bool() {
                 return false;
             }
-            let _ = ShowWindow(h, SW_SHOW);
-            // Spill (Black Desert) minimerer seg selv når de mister fokus; SW_SHOW
-            // alene viser dem da bare som minimert, så gjenopprett også.
-            if IsIconic(h).as_bool() {
-                let _ = ShowWindow(h, SW_RESTORE);
+        }
+        // Spill (Black Desert) minimerer seg selv når de mister fokus, ofte et lite øyeblikk
+        // ETTER at vi har vist dem (flyouten/dokken har fokus akkurat da). Derfor viser vi,
+        // gjenoppretter og henter fokus på nytt til vinduet faktisk er synlig, ikke
+        // minimert og fremst (opptil ca. 3 s), i stedet for ett forsøk.
+        let mut ok = false;
+        for _ in 0..15 {
+            unsafe {
+                if !IsWindowVisible(h).as_bool() {
+                    let _ = ShowWindow(h, SW_SHOW);
+                }
+                if IsIconic(h).as_bool() {
+                    let _ = ShowWindow(h, SW_RESTORE);
+                }
+                // Topmost-tricket gir et nektet SetForegroundWindow en ny sjanse.
+                let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                let _ = SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            focus(hwnd);
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            unsafe {
+                if IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() && GetForegroundWindow() == h {
+                    ok = true;
+                    break;
+                }
             }
         }
-        focus(hwnd);
-        true
+        crate::logfile::write(&format!("dokk: hentet fram {hwnd} fra tray, fremst={ok}"));
+        // Vinduet finnes og er vist selv om Windows ikke ga det fokus: ikke meld feil.
+        unsafe { IsWindowVisible(h).as_bool() }
     }
 
     pub fn window_alive(hwnd: isize) -> bool {

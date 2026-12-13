@@ -104,6 +104,9 @@ mod stub {
     pub fn window_alive(_hwnd: isize) -> bool {
         false
     }
+    pub fn window_exe(_hwnd: isize) -> Option<String> {
+        None
+    }
     pub fn other_windows(_skip: &[String]) -> Vec<(String, String, String, isize)> {
         Vec::new()
     }
@@ -899,6 +902,15 @@ mod imp {
 
     pub fn window_alive(hwnd: isize) -> bool {
         unsafe { IsWindow(Some(HWND(hwnd as *mut _))).as_bool() }
+    }
+
+    /// exe-sti (små bokstaver) for programmet som eier vinduet.
+    pub fn window_exe(hwnd: isize) -> Option<String> {
+        let mut pid = 0u32;
+        unsafe {
+            GetWindowThreadProcessId(HWND(hwnd as *mut _), Some(&mut pid));
+        }
+        (pid != 0).then(|| exe_of_pid(pid)).flatten()
     }
 
     /// (exe, vindu) – brukes der vi bare trenger programmet.

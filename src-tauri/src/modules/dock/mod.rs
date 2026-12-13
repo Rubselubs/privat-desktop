@@ -781,6 +781,22 @@ fn unpark(path: &str) -> bool {
     ok
 }
 
+/// Hent fram et vindu i tray ut fra programmets exe (brukes av tray-ikonene, f.eks.
+/// Black Desert sitt eget ikon når spillet er sendt til tray fra dokken).
+pub(crate) fn unpark_exe(exe: &str) -> bool {
+    let exe = exe.to_lowercase();
+    if exe.is_empty() {
+        return false;
+    }
+    let path = PARKED
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|p| p.hwnds.iter().any(|h| win::window_exe(*h).as_deref() == Some(exe.as_str())))
+        .map(|p| p.path.clone());
+    path.map(|p| unpark(&p)).unwrap_or(false)
+}
+
 #[tauri::command]
 pub async fn dock_to_tray(path: String, name: String, hwnd: Option<isize>) -> bool {
     tauri::async_runtime::spawn_blocking(move || {

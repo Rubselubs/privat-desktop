@@ -145,6 +145,7 @@
     if (c === "shuffle" || c === "repeat") {
       const k = knapp(c);
       if (k) k.click();
+      setTimeout(status, 250);
     } else if (c === "open" && e.data.id) {
       apne(String(e.data.id));
     } else if (c === "refresh") {

@@ -137,6 +137,47 @@ fn def(label: &str) -> Option<&'static PanelDef> {
     PANELS.iter().find(|p| p.label == label)
 }
 
+
+/// Monitorens arbeidsområde (uten oppgavelinja) for vinduet, i fysiske piksler: (venstre, topp, høyre, bunn).
+fn work_bounds(win: &WebviewWindow) -> Option<(i32, i32, i32, i32)> {
+    let m = win.current_monitor().ok().flatten().or(win.primary_monitor().ok().flatten())?;
+    let a = m.work_area();
+    Some((a.position.x, a.position.y, a.position.x + a.size.width as i32, a.position.y + a.size.height as i32))
+}
+
+/// Flytter (og om nødvendig krymper) panelet slik at det ligger helt inne på skjermen.
+/// `from` = (x, y, bredde, høyde) panelet vokser ut fra (sirkelen), slik at det kan åpne
+/// seg bort fra skjermkanten (venstre/opp) når det ikke er plass til høyre/ned.
+fn keep_on_screen(app: &AppHandle, win: &WebviewWindow, from: Option<(i32, i32, i32, i32)>) {
+    let Some((l, t, r, b)) = work_bounds(win) else { return };
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
+    let margin = 4;
+    let mut w = size.width as i32;
+    let mut h = size.height as i32;
+    let max_w = (r - l - 2 * margin).max(100);
+    let max_h = (b - t - 2 * margin).max(100);
+    if w > max_w || h > max_h {
+        w = w.min(max_w);
+        h = h.min(max_h);
+        let _ = win.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
+    }
+    let (mut x, mut y) = (pos.x, pos.y);
+    let smart = app.state::<SettingsState>().get().dock.smart_popup_positioning;
+    if let (true, Some((fx, fy, fw, fh))) = (smart, from) {
+        if fx + w > r - margin && fx + fw - w >= l + margin {
+            x = fx + fw - w;
+        }
+        if fy + h > b - margin && fy + fh - h >= t + margin {
+            y = fy + fh - h;
+        }
+    }
+    x = x.clamp(l + margin, (r - w - margin).max(l + margin));
+    y = y.clamp(t + margin, (b - h - margin).max(t + margin));
+    if (x, y) != (pos.x, pos.y) {
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+}
+
 /// Lager vinduet hvis det ikke finnes, og viser det.
 pub fn show_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
     let state = app.state::<SettingsState>();
@@ -152,8 +193,10 @@ pub fn show_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
             let _ = win.set_always_on_top(true);
         }
         win.set_focus()?;
+        keep_on_screen(app, &win, None);
     } else {
-        create_panel(app, label)?;
+        let win = create_panel(app, label)?;
+        keep_on_screen(app, &win, None);
     }
     state.update(|s| s.panels.entry(label.to_string()).or_default().visible = true);
     crate::modules::dock::panel_changed(app);
@@ -410,7 +453,12 @@ pub async fn panel_collapse(app: AppHandle, label: String, collapse: bool, size:
             return Ok(());
         }
         let ps = app.state::<SettingsState>().get().panel(&label);
+        let circle = match (win.outer_position(), win.outer_size()) {
+            (Ok(p), Ok(sz)) => Some((p.x, p.y, sz.width as i32, sz.height as i32)),
+            _ => None,
+        };
         win.set_size(LogicalSize::new(ps.width.max(d.min_width), ps.height.max(d.min_height))).map_err(e)?;
+        keep_on_screen(&app, &win, circle);
         win.set_min_size(Some(LogicalSize::new(d.min_width, d.min_height))).map_err(e)?;
         win.set_resizable(true).map_err(e)?;
         // Først nå, så Resized-hendelsene over ikke lagrer sirkelstørrelsen.

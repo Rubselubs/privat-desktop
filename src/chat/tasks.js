@@ -229,10 +229,10 @@ $("list").addEventListener("click", async (e) => {
   }
   if (a === "claude") {
     const url = item.querySelector("[data-url]").dataset.url;
-    const prompt = `Please review and fix if needed: ${url}\nFollow AGENTS.md in the repo. Don't publish; tell me when it's ready to merge.`;
+    const title = item.querySelector("[data-url]").textContent;
+    const prompt = `Take over this task: ${url} (${title}). I'm not happy with the result. Check it out, fix it on the same branch, follow AGENTS.md, and tell me when it's ready to merge. Don't publish without asking me.`;
     await navigator.clipboard.writeText(prompt).catch(() => {});
-    openUrl("https://claude.ai/code");
-    return note("Copied a prompt for Claude. This uses your Claude plan, so keep it for hard problems.");
+    return note("Copied. Paste it in your Claude project chat and Claude takes over this PR. Uses your Claude plan, so keep it for hard problems.");
   }
   if ((a === "merge" || a === "close" || a === "close_issue") && !b.classList.contains("confirm")) {
     b.classList.add("confirm");

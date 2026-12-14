@@ -417,6 +417,102 @@ mod imp {
         restore_windows(&[h.0 as isize])
     }
 
+    /// Sist fungerende blokk for tray-beskjeden (startmelding), prøves først neste gang.
+    static TRAY_MSG_HIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+    /// Spill med EGEN tray-modus (Black Desert: vinduet skjules, spillet går videre med lav FPS).
+    /// Viser vi vinduet med makt, skjuler spillet det igjen med en gang (loggen 2026-12-14:
+    /// fikk fokus, men synlig=false). Spillet kommer bare tilbake når tray-ikonet «klikkes».
+    /// Ikonets beskjeder går til spillets skjulte TRAY_ICON_MESSAGE_PROCESSOR_WND, men hvilket
+    /// meldingsnummer spillet bruker vet vi ikke (Windows 11 viser det ikke). Derfor sender vi
+    /// et venstreklikk på de vanlige numrene (WM_USER.., WM_APP..) i blokker, og stopper når
+    /// spillvinduet er synlig igjen.
+    pub fn tray_message_restore(exe: &str) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
+        unsafe extern "system" fn cb(hwnd: HWND, data: LPARAM) -> BOOL {
+            let out = &mut *(data.0 as *mut Vec<(u32, HWND)>);
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            out.push((pid, hwnd));
+            BOOL(1)
+        }
+        let exe = exe.to_lowercase();
+        let mut list: Vec<(u32, HWND)> = Vec::new();
+        unsafe {
+            let _ = EnumWindows(Some(cb), LPARAM(&mut list as *mut _ as isize));
+        }
+        let mut cache: std::collections::HashMap<u32, bool> = Default::default();
+        let mine: Vec<(u32, HWND)> = list
+            .into_iter()
+            .filter(|(pid, _)| *cache.entry(*pid).or_insert_with(|| exe_of_pid(*pid).as_deref() == Some(exe.as_str())))
+            .collect();
+        let trays: Vec<HWND> = mine.iter().map(|x| x.1).filter(|h| class_name(*h).to_lowercase().contains("tray")).collect();
+        let area = |h: HWND| {
+            let mut p = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+            unsafe {
+                let _ = GetWindowPlacement(h, &mut p);
+            }
+            let r = p.rcNormalPosition;
+            (r.right - r.left).max(0) as i64 * (r.bottom - r.top).max(0) as i64
+        };
+        let Some(&(pid, main)) = mine.iter().filter(|(_, h)| !trays.contains(h)).max_by_key(|(_, h)| area(*h)) else {
+            return false;
+        };
+        let visible = || unsafe { IsWindowVisible(main).as_bool() && !IsIconic(main).as_bool() };
+        if trays.is_empty() || visible() {
+            return false;
+        }
+        unsafe {
+            let _ = AllowSetForegroundWindow(pid);
+        }
+        // Blokker på 64 meldinger. Venstreklikk først (ned+opp, + NIN_SELECT for nye ikoner),
+        // dobbeltklikk bare hvis enkeltklikk ikke virket noe sted.
+        let mut starts: Vec<u32> = Vec::new();
+        let hit = TRAY_MSG_HIT.load(std::sync::atomic::Ordering::Relaxed);
+        if hit != 0 {
+            starts.push(hit);
+        }
+        for base in [WM_USER, WM_APP] {
+            let mut m = base;
+            while m < base + 0x400 {
+                if m != hit {
+                    starts.push(m);
+                }
+                m += 64;
+            }
+        }
+        const NIN_SELECT: u32 = WM_USER;
+        for events in [&[WM_LBUTTONDOWN, WM_LBUTTONUP, NIN_SELECT][..], &[WM_LBUTTONDBLCLK][..]] {
+            for &start in &starts {
+                for msg in start..start + 64 {
+                    for &t in &trays {
+                        for &ev in events {
+                            unsafe {
+                                // Gammel form: wParam = ikon-ID, lParam = hendelse (ID 0 og 1).
+                                let _ = PostMessageW(Some(t), msg, WPARAM(0), LPARAM(ev as isize));
+                                let _ = PostMessageW(Some(t), msg, WPARAM(1), LPARAM(ev as isize));
+                                // Versjon 4: lParam = hendelse | (ikon-ID << 16).
+                                let _ = PostMessageW(Some(t), msg, WPARAM(0), LPARAM((ev | (1 << 16)) as isize));
+                            }
+                        }
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(120));
+                if visible() {
+                    TRAY_MSG_HIT.store(start, std::sync::atomic::Ordering::Relaxed);
+                    crate::logfile::write(&format!("tray: spillet kom tilbake via tray-beskjed (blokk {start:#x}, hendelse {:#x})", events[0]));
+                    std::thread::sleep(std::time::Duration::from_millis(300));
+                    unsafe {
+                        force_foreground(main);
+                    }
+                    return true;
+                }
+            }
+        }
+        crate::logfile::write(&format!("tray: ingen tray-beskjed virket for {exe} ({} tray-vindu)", trays.len()));
+        false
+    }
+
     /// Kjenner Windows igjen denne shell:AppsFolder\…-stien?
     pub fn shell_item_ok(path: &str) -> bool {
         unsafe {

@@ -297,6 +297,9 @@ mod imp {
             // Spill som ligger skjult i sin egen tray (Black Desert): hent fram vinduet selv.
             // UIA-«trykket» på ikonet fant aldri BDO (ligger i overflow-boksen, som bare finnes
             // når den er åpen), så spillet gikk alltid hit uansett.
+            if game && super::super::win::tray_message_restore(exe) {
+                return true;
+            }
             if game && super::super::win::show_hidden(exe) {
                 crate::logfile::write(&format!("tray: viste skjult vindu {exe}"));
                 return true;

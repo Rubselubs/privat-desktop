@@ -131,6 +131,7 @@ pub struct KeyStatus {
     pub openai: bool,
     pub groq: bool,
     pub gemini: bool,
+    pub github: bool,
 }
 
 /// Bare om nøkkelen finnes. Selve nøkkelen sendes aldri tilbake til vinduet.
@@ -141,6 +142,7 @@ pub async fn chat_key_status() -> KeyStatus {
         openai: keys::get("openai").is_some(),
         groq: keys::get("groq").is_some(),
         gemini: keys::get("gemini").is_some(),
+        github: keys::get("github").is_some(),
     })
     .await
     .unwrap_or(KeyStatus {
@@ -148,6 +150,7 @@ pub async fn chat_key_status() -> KeyStatus {
         openai: false,
         groq: false,
         gemini: false,
+        github: false,
     })
 }
 

@@ -150,6 +150,17 @@ impl Mic {
         }
     }
 
+    /// Trykk-og-snakk: hvor langt opptaket er kommet nå (pluss litt før, så første ord er med).
+    pub fn mark(&self) -> u64 {
+        self.buf.lock().unwrap().total.saturating_sub(RATE as u64 / 4)
+    }
+
+    /// Trykk-og-snakk: alt som er tatt opp siden `mark()` (maks ca. 12 s).
+    pub fn take_since(&self, start: u64) -> Option<Vec<f32>> {
+        let s = self.buf.lock().unwrap().since(start);
+        (s.len() >= RATE as usize / 2).then_some(s)
+    }
+
     /// Etter «Jarvis»: ta med setningen som nettopp ble sagt, og fortsett til du er stille.
     /// None = du sa bare «Jarvis» og så ingenting.
     pub fn record_command(&self, phrase_secs: f32) -> Option<Vec<f32>> {

@@ -112,6 +112,17 @@ pub struct ChatSettings {
     pub enter_sends: bool,
     /// Send meldingen med en gang etter tale-input.
     pub voice_autosend: bool,
+    /// Oppgave-sentralen: hjernen som skriver issues og reviews ("gemini", "openai", "claude").
+    /// "claude" = Claude API (betales per bruk), aldri Claude-abonnementet.
+    pub brain: String,
+    /// Tom = standardmodellen for hjernen.
+    pub brain_model: String,
+    /// Hvem som får oppgavene: "copilot", "codex" eller "manual".
+    pub agent: String,
+    /// GitHub-repoet oppgavene havner i.
+    pub repo: String,
+    /// Talegjenkjenning: "auto" (OpenAI → Groq → Gemini), "openai", "groq" eller "gemini".
+    pub stt: String,
 }
 
 /// Raske, gratis standardmodeller (sjekket desember 2026).
@@ -135,6 +146,11 @@ impl Default for ChatSettings {
             theme: "jarvis".into(),
             enter_sends: true,
             voice_autosend: true,
+            brain: "gemini".into(),
+            brain_model: String::new(),
+            agent: "codex".into(),
+            repo: "Rubselubs/privat-desktop".into(),
+            stt: "auto".into(),
         }
     }
 }
@@ -321,7 +337,7 @@ pub struct HotkeySettings {
     pub toggle_claude: String,
     /// Vis/skjul systemmåleren (CPU, GPU, RAM).
     pub toggle_sysmon: String,
-    /// Hold inne for å snakke til AI-chatten (slipp = send).
+    /// Hold inne for å snakke til Jarvis uten vekkeord (slipp = utfør).
     pub voice: String,
     /// Slå av/på at paneler krymper til en sirkel når de ikke brukes.
     pub toggle_panel_bubbles: String,
@@ -491,5 +507,6 @@ pub fn get_chat_settings(state: tauri::State<SettingsState>) -> ChatSettings {
 #[tauri::command]
 pub fn save_chat_settings(mut chat: ChatSettings, state: tauri::State<SettingsState>) {
     chat.font_size = chat.font_size.clamp(10, 28);
+    crate::modules::chat::providers::set_stt(&chat.stt);
     state.update(|s| s.chat = chat);
 }

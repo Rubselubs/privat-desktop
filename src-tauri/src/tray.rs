@@ -10,7 +10,7 @@ use tauri_plugin_autostart::ManagerExt;
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let music = MenuItem::with_id(app, "toggle_music", "Show/hide music", true, None::<&str>)?;
-    let chat = MenuItem::with_id(app, "toggle_chat", "Show/hide AI chat", true, None::<&str>)?;
+    let chat = MenuItem::with_id(app, "toggle_chat", "Show/hide Tasks", true, None::<&str>)?;
     let claude = MenuItem::with_id(app, "toggle_claude", "Show/hide Claude.ai (Ctrl+Alt+A)", true, None::<&str>)?;
     let sysmon = MenuItem::with_id(app, "toggle_sysmon", "Show/hide system monitor (Ctrl+Alt+S)", true, None::<&str>)?;
     let sep0 = PredefinedMenuItem::separator(app)?;

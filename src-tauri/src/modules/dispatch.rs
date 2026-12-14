@@ -320,7 +320,89 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
             updated: i["updated_at"].as_str().unwrap_or("").into(),
         });
     }
+    // Grener fra Codex som er pushet men ennå ikke har en PR (Codex Free åpner ikke PR selv).
+    let open_heads: Vec<String> = pulls
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| p["head"]["ref"].as_str().map(String::from))
+        .collect();
+    if let Ok(br) = gh(reqwest::Method::GET, &format!("/repos/{r}/branches?per_page=100"), None).await {
+        for b in br.as_array().into_iter().flatten() {
+            let name = b["name"].as_str().unwrap_or("");
+            if !name.starts_with("codex/") || open_heads.iter().any(|h| h == name) {
+                continue;
+            }
+            let Ok(cmp) = gh(reqwest::Method::GET, &format!("/repos/{r}/compare/main...{name}"), None).await else { continue };
+            if cmp["ahead_by"].as_u64().unwrap_or(0) == 0 {
+                continue;
+            }
+            let last = cmp["commits"].as_array().and_then(|c| c.last()).cloned().unwrap_or(Value::Null);
+            out.push(Item {
+                number: 0,
+                title: last["commit"]["message"].as_str().unwrap_or(name).lines().next().unwrap_or(name).into(),
+                url: format!("https://github.com/{r}/tree/{name}"),
+                kind: "branch".into(),
+                state: name.into(),
+                checks: String::new(),
+                reviews: 0,
+                author: "Codex".into(),
+                updated: last["commit"]["committer"]["date"].as_str().unwrap_or("").into(),
+            });
+        }
+    }
     Ok(out)
+}
+
+/// Lager en PR av en pushet codex/-gren.
+#[tauri::command]
+pub async fn dispatch_open_pr(branch: String, st: State<'_, SettingsState>) -> Result<String, String> {
+    if !branch.starts_with("codex/") {
+        return Err("Only codex/ branches".into());
+    }
+    let r = repo(&st);
+    let cmp = gh(reqwest::Method::GET, &format!("/repos/{r}/compare/main...{branch}"), None).await?;
+    let last = cmp["commits"].as_array().and_then(|c| c.last()).cloned().unwrap_or(Value::Null);
+    let title = last["commit"]["message"].as_str().unwrap_or(&branch).lines().next().unwrap_or(&branch).to_string();
+    let mut body = String::from("Written by Codex (ChatGPT). PR opened from the Tasks panel.\n\nUntested on Windows.");
+    if let Some(n) = branch.strip_prefix("codex/task-").and_then(|x| x.split(|c: char| !c.is_ascii_digit()).next()).filter(|x| !x.is_empty()) {
+        body = format!("Closes #{n}\n\n{body}");
+    }
+    let v = gh(
+        reqwest::Method::POST,
+        &format!("/repos/{r}/pulls"),
+        Some(json!({ "title": title, "head": branch, "base": "main", "body": body })),
+    )
+    .await?;
+    Ok(format!("PR #{} opened.", v["number"].as_u64().unwrap_or(0)))
+}
+
+/// Kopierer tekst til utklippstavlen fra Rust (nettleser-API-et feilet stille i panelet).
+#[tauri::command]
+pub async fn dispatch_copy(text: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::io::Write;
+        use std::os::windows::process::CommandExt;
+        let mut child = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "[Console]::InputEncoding=[Text.Encoding]::UTF8; $t=[Console]::In.ReadToEnd(); Set-Clipboard -Value $t",
+            ])
+            .creation_flags(0x0800_0000)
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        if let Some(mut si) = child.stdin.take() {
+            let _ = si.write_all(text.as_bytes());
+        }
+        tauri::async_runtime::spawn_blocking(move || child.wait()).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(windows))]
+    let _ = text;
+    Ok(())
 }
 
 /// Knappene på en PR. `text` brukes av "fix" (beskjed til agenten).

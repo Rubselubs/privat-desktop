@@ -105,7 +105,7 @@ async function sendDraft() {
     $("draft").classList.add("hidden");
     if (agent === "codex") {
       // Codex (ChatGPT Free) jobber i skrivebordsappen på en kopi av repoet: kopier oppgaven og åpne appen.
-      await navigator.clipboard.writeText(codexPrompt(r.number, title, body)).catch(() => {});
+      await copy(codexPrompt(r.number, title, body));
       const m = await invoke("dispatch_open_codex").catch((e) => String(e));
       setTimeout(refresh, 1500);
       return `Task #${r.number} created and copied. ${m} Paste it into Codex in the privat-desktop folder.`;
@@ -113,6 +113,15 @@ async function sendDraft() {
     setTimeout(refresh, 4000);
     return r.note || `Issue #${r.number} created.`;
   });
+}
+
+// Kopier via Rust (nettleser-API-et feilet stille i panelet), med nettleser som reserve.
+async function copy(text) {
+  try {
+    await invoke("dispatch_copy", { text });
+  } catch {
+    await navigator.clipboard.writeText(text).catch(() => {});
+  }
 }
 
 function codexPrompt(n, title, body) {
@@ -124,8 +133,9 @@ How to deliver:
 - Follow AGENTS.md in the repo.
 - First run: git checkout main && git pull
 - Make a new branch named codex/task-${n}, do the work there, and run the checks from AGENTS.md.
-- Commit, push the branch, and open a pull request into main whose description starts with "Closes #${n}".
-- Don't merge, don't publish, and don't bump the version.`;
+- Commit and push the branch to GitHub. If you can, also open a pull request into main whose description starts with "Closes #${n}". If you can't, just push: the Tasks panel opens the PR.
+- Don't merge, don't publish, and don't bump the version.
+- When you finish, say which branch you pushed.`;
 }
 
 // ---------------- Listen ----------------
@@ -155,6 +165,13 @@ async function refresh() {
 }
 
 function row(it) {
+  if (it.kind === "branch") {
+    return `<div class="item" data-n="0" data-kind="branch" data-branch="${esc(it.state)}">
+      <div class="it-top"><span class="tag pr">Codex</span><a class="ttl" data-url="${esc(it.url)}">${esc(it.title)}</a><span class="muted">${ago(it.updated)}</span></div>
+      <div class="muted small">Pushed branch ${esc(it.state)}, no PR yet</div>
+      <div class="acts"><button data-a="open_pr" class="hot">Open PR</button></div>
+    </div>`;
+  }
   if (it.kind === "issue") {
     const who = it.author ? `assigned: ${esc(it.author)}` : "not assigned";
     return `<div class="item" data-n="${it.number}" data-kind="issue">
@@ -188,6 +205,13 @@ $("list").addEventListener("click", async (e) => {
   const item = b.closest(".item");
   const n = Number(item.dataset.n);
   const a = b.dataset.a;
+  if (a === "open_pr") {
+    return run("Opening the PR …", async () => {
+      const m = await invoke("dispatch_open_pr", { branch: item.dataset.branch });
+      setTimeout(refresh, 1500);
+      return m;
+    });
+  }
   if (a === "fix") {
     item.querySelector(".fixbox").classList.toggle("hidden");
     item.querySelector(".fixbox textarea").focus();
@@ -199,7 +223,7 @@ $("list").addEventListener("click", async (e) => {
       // Codex: kopier beskjeden og åpne appen (Codex Free har ingen GitHub-kommentarer).
       const url = item.querySelector("[data-url]").dataset.url;
       const text = `Fix this in pull request #${n} (${url}). Check out its branch, make the change, run the checks from AGENTS.md, commit and push to the same branch:\n\n${ta.value.trim()}`;
-      await navigator.clipboard.writeText(text).catch(() => {});
+      await copy(text);
       const m = await invoke("dispatch_open_codex").catch((e) => String(e));
       ta.value = "";
       item.querySelector(".fixbox").classList.add("hidden");
@@ -231,7 +255,7 @@ $("list").addEventListener("click", async (e) => {
     const url = item.querySelector("[data-url]").dataset.url;
     const title = item.querySelector("[data-url]").textContent;
     const prompt = `Take over this task: ${url} (${title}). I'm not happy with the result. Check it out, fix it on the same branch, follow AGENTS.md, and tell me when it's ready to merge. Don't publish without asking me.`;
-    await navigator.clipboard.writeText(prompt).catch(() => {});
+    await copy(prompt);
     return note("Copied. Paste it in your Claude project chat and Claude takes over this PR. Uses your Claude plan, so keep it for hard problems.");
   }
   if ((a === "merge" || a === "close" || a === "close_issue") && !b.classList.contains("confirm")) {

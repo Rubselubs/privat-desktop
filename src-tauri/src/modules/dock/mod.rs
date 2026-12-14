@@ -98,6 +98,8 @@ pub struct DockView {
     apps: Vec<DockApp>,
     hide_desktop_icons: bool,
     hide_taskbar: bool,
+    smart_popup_positioning: bool,
+    popup_direction: String,
     music: bool,
     chat: bool,
     claude: bool,
@@ -458,12 +460,32 @@ pub async fn dock_get(app: AppHandle) -> DockView {
         apps: s.apps,
         hide_desktop_icons: s.hide_desktop_icons,
         hide_taskbar: s.hide_taskbar,
+        smart_popup_positioning: s.smart_popup_positioning,
+        popup_direction: s.popup_direction,
         music: panel_visible(&app, "music"),
         chat: panel_visible(&app, "chat"),
         claude: panel_visible(&app, "claude"),
         sysmon: panel_visible(&app, "sysmon"),
         bdo: panel_visible(&app, "bdo"),
     }
+}
+
+#[tauri::command]
+pub async fn dock_popup_positioning_set(
+    app: AppHandle,
+    smart: Option<bool>,
+    direction: Option<String>,
+) {
+    app.state::<SettingsState>().update(|s| {
+        if let Some(smart) = smart {
+            s.dock.smart_popup_positioning = smart;
+        }
+        if let Some(direction) = direction {
+            if matches!(direction.as_str(), "up" | "down" | "left" | "right") {
+                s.dock.popup_direction = direction;
+            }
+        }
+    });
 }
 
 /// Lagrer ny rekkefølge / fjernede apper.
@@ -738,7 +760,6 @@ pub async fn dock_tray_click(name: String) -> bool {
 // ---------- Tray-boksen over ^-knappen (som «Vis skjulte ikoner» på oppgavelinja) ----------
 
 const TRAY: &str = "trayflyout";
-static TRAY_ANCHOR: Mutex<(i32, i32)> = Mutex::new((0, 0));
 
 /// Tray-ikonene med ekte bilder.
 #[tauri::command]
@@ -850,8 +871,14 @@ pub async fn dock_tray_activate(app: AppHandle, name: String, exe: Option<String
 
 /// Åpner tray-boksen over ^-knappen. `x`/`y` = midten/toppen av knappen i dokken (logiske piksler).
 #[tauri::command]
-pub async fn dock_tray_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
-    open_flyout(&app, TRAY, "dock/tray.html", "System tray", "tray-open", x, y)
+pub async fn dock_tray_flyout(
+    app: AppHandle,
+    x: f64,
+    y: f64,
+    anchor_width: f64,
+    anchor_height: f64,
+) -> Result<(), String> {
+    open_flyout(&app, TRAY, "dock/tray.html", "System tray", "tray-open", x, y, anchor_width, anchor_height)
 }
 
 /// Boksen vet hvor stor den blir; plasser den over ^-knappen og vis den.
@@ -864,9 +891,15 @@ const BOOST: &str = "boostflyout";
 
 /// Lydboost-panelet over volumknappen (Equalizer APO).
 #[tauri::command]
-pub async fn dock_boost_flyout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
+pub async fn dock_boost_flyout(
+    app: AppHandle,
+    x: f64,
+    y: f64,
+    anchor_width: f64,
+    anchor_height: f64,
+) -> Result<(), String> {
     volpop_hide(&app);
-    open_flyout(&app, BOOST, "dock/boost.html", "Sound boost", "boost-open", x, y)
+    open_flyout(&app, BOOST, "dock/boost.html", "Sound boost", "boost-open", x, y, anchor_width, anchor_height)
 }
 
 /// Lydmikseren i lydboost-panelet: åpne programmer med eget volum.
@@ -885,9 +918,19 @@ pub async fn boost_flyout_place(app: AppHandle, w: f64, h: f64) -> Result<(), St
     place_flyout(&app, BOOST, w, h)
 }
 
-static FLY_ANCHOR: Mutex<Option<(String, i32, i32)>> = Mutex::new(None);
+static FLY_ANCHOR: Mutex<Option<(String, i32, i32, i32, i32)>> = Mutex::new(None);
 
-fn open_flyout(app: &AppHandle, label: &str, url: &str, title: &str, ev: &str, x: f64, y: f64) -> Result<(), String> {
+fn open_flyout(
+    app: &AppHandle,
+    label: &str,
+    url: &str,
+    title: &str,
+    ev: &str,
+    x: f64,
+    y: f64,
+    anchor_width: f64,
+    anchor_height: f64,
+) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(label) {
         if w.is_visible().unwrap_or(false) {
             let _ = w.hide();
@@ -897,9 +940,13 @@ fn open_flyout(app: &AppHandle, label: &str, url: &str, title: &str, ev: &str, x
     let dock = app.get_webview_window(LABEL).ok_or("ingen dokk")?;
     let pos = dock.outer_position().map_err(|e| e.to_string())?;
     let scale = dock.scale_factor().unwrap_or(1.0);
-    let anchor = (pos.x + (x * scale) as i32, pos.y + ((y - 14.0) * scale) as i32);
-    *TRAY_ANCHOR.lock().unwrap() = anchor;
-    *FLY_ANCHOR.lock().unwrap() = Some((label.to_string(), anchor.0, anchor.1));
+    let anchor = (
+        pos.x + (x * scale).round() as i32,
+        pos.y + (y * scale).round() as i32,
+        (anchor_width * scale).round() as i32,
+        (anchor_height * scale).round() as i32,
+    );
+    *FLY_ANCHOR.lock().unwrap() = Some((label.to_string(), anchor.0, anchor.1, anchor.2, anchor.3));
     match app.get_webview_window(label) {
         Some(w) => {
             let _ = w.emit(ev, ());
@@ -938,21 +985,100 @@ fn open_flyout(app: &AppHandle, label: &str, url: &str, title: &str, ev: &str, x
 fn place_flyout(app: &AppHandle, label: &str, w: f64, h: f64) -> Result<(), String> {
     let win = app.get_webview_window(label).ok_or("ingen boks")?;
     let scale = win.scale_factor().unwrap_or(1.0);
-    let (ax, top) = match FLY_ANCHOR.lock().unwrap().clone() {
-        Some((l, x, y)) if l == label => (x, y),
-        _ => *TRAY_ANCHOR.lock().unwrap(),
-    };
+    let (ax, top, anchor_width, anchor_height) = FLY_ANCHOR
+        .lock()
+        .unwrap()
+        .clone()
+        .filter(|(l, ..)| l == label)
+        .map(|(_, x, y, w, h)| (x, y, w, h))
+        .ok_or("ingen anker for boksen")?;
     let (pw, ph) = ((w * scale) as i32, (h * scale) as i32);
-    let mut x = ax - pw / 2;
-    if let Some(m) = win.current_monitor().ok().flatten().or(app.primary_monitor().ok().flatten()) {
-        let r = m.position().x + m.size().width as i32;
-        x = x.clamp(m.position().x + 4, r - pw - 4);
-    }
+    let settings = app.state::<SettingsState>().get().dock;
+    let bounds = dock_work_area(app);
+    let (x, y) = popup_position(
+        (ax, top, anchor_width, anchor_height),
+        (pw, ph),
+        bounds,
+        &settings.popup_direction,
+        settings.smart_popup_positioning,
+        scale,
+    );
     win.set_size(PhysicalSize::new(pw as u32, ph as u32)).map_err(|e| e.to_string())?;
-    win.set_position(PhysicalPosition::new(x, top - ph)).map_err(|e| e.to_string())?;
+    win.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
     win.show().map_err(|e| e.to_string())?;
     let _ = win.set_focus();
     Ok(())
+}
+
+fn dock_work_area(app: &AppHandle) -> Option<(i32, i32, i32, i32)> {
+    let dock = app.get_webview_window(LABEL)?;
+    let monitor = dock.current_monitor().ok().flatten().or(app.primary_monitor().ok().flatten())?;
+    let area = monitor.work_area();
+    Some((
+        area.position.x,
+        area.position.y,
+        area.position.x + area.size.width as i32,
+        area.position.y + area.size.height as i32,
+    ))
+}
+
+fn popup_position(
+    anchor: (i32, i32, i32, i32),
+    popup: (i32, i32),
+    bounds: Option<(i32, i32, i32, i32)>,
+    preferred: &str,
+    smart: bool,
+    scale: f64,
+) -> (i32, i32) {
+    let (cx, top, aw, ah) = anchor;
+    let (pw, ph) = popup;
+    let gap = (14.0 * scale).round() as i32;
+    let side = match preferred {
+        "down" | "left" | "right" => preferred,
+        _ => "up",
+    };
+    let opposite = match side {
+        "up" => "down",
+        "down" => "up",
+        "left" => "right",
+        _ => "left",
+    };
+    let candidate = |direction: &str| match direction {
+        "down" => (cx - pw / 2, top + ah + gap),
+        "left" => (cx - aw / 2 - gap - pw, top + ah / 2 - ph / 2),
+        "right" => (cx + aw / 2 + gap, top + ah / 2 - ph / 2),
+        _ => (cx - pw / 2, top - gap - ph),
+    };
+    let mut pos = candidate(side);
+    if let Some((left, upper, right, lower)) = bounds {
+        let fits = |(x, y): (i32, i32)| x >= left + 4 && y >= upper + 4 && x + pw <= right - 4 && y + ph <= lower - 4;
+        if smart && !fits(pos) {
+            let flipped = candidate(opposite);
+            if fits(flipped) {
+                pos = flipped;
+            } else {
+                let (first, second) = if side == "up" || side == "down" {
+                    let left_space = cx - aw / 2 - left;
+                    let right_space = right - (cx + aw / 2);
+                    if left_space >= right_space { ("left", "right") } else { ("right", "left") }
+                } else {
+                    let up_space = top - upper;
+                    let down_space = lower - (top + ah);
+                    if up_space >= down_space { ("up", "down") } else { ("down", "up") }
+                };
+                if fits(candidate(first)) {
+                    pos = candidate(first);
+                } else if fits(candidate(second)) {
+                    pos = candidate(second);
+                }
+            }
+        }
+        let min_x = left + 4;
+        let min_y = upper + 4;
+        pos.0 = pos.0.clamp(min_x, (right - pw - 4).max(min_x));
+        pos.1 = pos.1.clamp(min_y, (lower - ph - 4).max(min_y));
+    }
+    pos
 }
 
 /// Språket du skriver på nå (f.eks. "NOR").
@@ -1082,7 +1208,15 @@ fn volpop_hide(app: &AppHandle) {
 /// når den har vært utenfor både knappen og glidebryteren i ~300 ms.
 /// (Musehendelser i vinduene var upålitelige: den kunne bli stående åpen.)
 #[tauri::command]
-pub async fn dock_volpop(app: AppHandle, who: String, on: bool, x: Option<f64>, y: Option<f64>) -> Result<(), String> {
+pub async fn dock_volpop(
+    app: AppHandle,
+    who: String,
+    on: bool,
+    x: Option<f64>,
+    y: Option<f64>,
+    anchor_width: Option<f64>,
+    anchor_height: Option<f64>,
+) -> Result<(), String> {
     if who != "dock" || !on {
         return Ok(()); // musa-tråden avgjør når den skjules
     }
@@ -1090,9 +1224,24 @@ pub async fn dock_volpop(app: AppHandle, who: String, on: bool, x: Option<f64>, 
     let dock = app.get_webview_window(LABEL).ok_or("ingen dokk")?;
     let pos = dock.outer_position().map_err(|e| e.to_string())?;
     let scale = dock.scale_factor().unwrap_or(1.0);
+    let anchor_width = anchor_width.unwrap_or(40.0);
+    let anchor_height = anchor_height.unwrap_or(40.0);
     let (pw, ph) = ((VOLPOP_W * scale).round() as i32, (VOLPOP_H * scale).round() as i32);
-    let px = pos.x + (x * scale) as i32 - pw / 2;
-    let py = pos.y + ((y - 6.0) * scale) as i32 - ph;
+    let anchor = (
+        pos.x + (x * scale).round() as i32,
+        pos.y + (y * scale).round() as i32,
+        (anchor_width * scale).round() as i32,
+        (anchor_height * scale).round() as i32,
+    );
+    let settings = app.state::<SettingsState>().get().dock;
+    let (px, py) = popup_position(
+        anchor,
+        (pw, ph),
+        dock_work_area(&app),
+        &settings.popup_direction,
+        settings.smart_popup_positioning,
+        scale,
+    );
     let win = match app.get_webview_window(VOLPOP) {
         Some(w) => w,
         None => WebviewWindowBuilder::new(&app, VOLPOP, WebviewUrl::App("dock/volpop.html".into()))
@@ -1118,10 +1267,12 @@ pub async fn dock_volpop(app: AppHandle, who: String, on: bool, x: Option<f64>, 
     win::show_dock(win.hwnd().map(|h| h.0 as isize).unwrap_or(0), true);
     #[cfg(not(windows))]
     let _ = win.show();
-    // Område som holder den åpen: glidebryteren + knappen under (fysiske piksler).
-    let half = (26.0 * scale) as i32;
-    let (l, r) = (px.min(px + pw / 2 - half), (px + pw).max(px + pw / 2 + half));
-    let (t, b) = (py, pos.y + ((y + 44.0) * scale) as i32);
+    // Område som holder den åpen: glidebryteren + volumknappen (fysiske piksler).
+    let anchor_left = anchor.0 - anchor.2 / 2;
+    let anchor_right = anchor_left + anchor.2;
+    let anchor_bottom = anchor.1 + anchor.3;
+    let (l, r) = (px.min(anchor_left), (px + pw).max(anchor_right));
+    let (t, b) = (py.min(anchor.1), (py + ph).max(anchor_bottom));
     let gen = VP_GEN.fetch_add(1, Ordering::Relaxed) + 1;
     let a = app.clone();
     std::thread::spawn(move || {

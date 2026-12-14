@@ -15,6 +15,8 @@ let others = []; // åpne programmer som ikke er festet
 let hideIcons = false;
 let hideTaskbar = false;
 let borders = false;
+let smartPopupPositioning = true;
+let popupDirection = "up";
 const iconCache = new Map(); // sti → dataURL (eller null)
 
 function esc(s) {
@@ -187,6 +189,8 @@ async function load() {
   apps = v.apps;
   hideIcons = v.hide_desktop_icons;
   hideTaskbar = v.hide_taskbar;
+  smartPopupPositioning = v.smart_popup_positioning !== false;
+  popupDirection = v.popup_direction || "up";
   borders = await invoke("borders_get").catch(() => false);
   setPanels(v.music, v.chat, v.claude, v.sysmon, v.bdo);
   render();
@@ -402,6 +406,31 @@ async function dockMenu() {
         load();
       },
     },
+    {
+      id: "popup-position",
+      text: "Widget popup positioning",
+      items: [
+        {
+          id: "popup-smart",
+          text: "Flip away from screen edges",
+          checked: smartPopupPositioning,
+          action: async () => {
+            smartPopupPositioning = !smartPopupPositioning;
+            await invoke("dock_popup_positioning_set", { smart: smartPopupPositioning, direction: null });
+          },
+        },
+        { item: "Separator" },
+        ...[["up", "Up"], ["down", "Down"], ["left", "Left"], ["right", "Right"]].map(([direction, name]) => ({
+          id: "popup-direction-" + direction,
+          text: `Prefer opening ${name.toLowerCase()}`,
+          checked: popupDirection === direction,
+          action: async () => {
+            popupDirection = direction;
+            await invoke("dock_popup_positioning_set", { smart: null, direction });
+          },
+        })),
+      ],
+    },
     { item: "Separator" },
     { id: "wp", text: "Wallpapers …", action: () => invoke("dock_toggle_panel", { label: "wallpapers" }) },
     ...(ss ? [screensaverMenu(ss)] : []),
@@ -566,7 +595,7 @@ async function refreshVol() {
 // Klikk = lydboost-panelet (Equalizer APO). Midtklikk = demp. Hover/rull = vanlig volum.
 $("btnVol").addEventListener("click", () => {
   const r = $("btnVol").getBoundingClientRect();
-  invoke("dock_boost_flyout", { x: r.left + r.width / 2, y: r.top }).catch(() => {});
+  invoke("dock_boost_flyout", { x: r.left + r.width / 2, y: r.top, anchorWidth: r.width, anchorHeight: r.height }).catch(() => {});
 });
 $("btnVol").addEventListener("auxclick", async (e) => {
   if (e.button !== 1) return;
@@ -581,7 +610,7 @@ $("vol").addEventListener("contextmenu", (e) => {
 // Hover: loddrett glidebryter i et eget lite vindu over knappen (dokken endres ikke).
 $("vol").addEventListener("mouseenter", () => {
   const r = $("btnVol").getBoundingClientRect();
-  invoke("dock_volpop", { who: "dock", on: true, x: r.left + r.width / 2, y: r.top }).catch(() => {});
+  invoke("dock_volpop", { who: "dock", on: true, x: r.left + r.width / 2, y: r.top, anchorWidth: r.width, anchorHeight: r.height }).catch(() => {});
 });
 $("vol").addEventListener("mouseleave", () => invoke("dock_volpop", { who: "dock", on: false, x: null, y: null }).catch(() => {}));
 $("vol").addEventListener(
@@ -809,7 +838,7 @@ load();
 // på oppgavelinja. Klikk = åpne, høyreklikk = appens egen meny.
 $("btnTray").addEventListener("click", () => {
   const r = $("btnTray").getBoundingClientRect();
-  invoke("dock_tray_flyout", { x: r.left + r.width / 2, y: r.top }).catch(() => invoke("dock_tray").catch(() => {}));
+  invoke("dock_tray_flyout", { x: r.left + r.width / 2, y: r.top, anchorWidth: r.width, anchorHeight: r.height }).catch(() => invoke("dock_tray").catch(() => {}));
 });
 
 // ---------- Språk ----------

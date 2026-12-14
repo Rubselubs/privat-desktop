@@ -155,6 +155,57 @@ const Panel = {
       await invoke("save_panel_settings", { label, panel: s });
     }
 
+    const tabStateKey = `panel-settings-tabs-v1:${label}`;
+    function readTabState() {
+      try {
+        const value = JSON.parse(localStorage.getItem(tabStateKey) || "{}");
+        return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function wrapSettingsTabs(box) {
+      const saved = readTabState();
+      const headings = [...box.querySelectorAll(":scope > h3")];
+      for (const heading of headings) {
+        const key = heading.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const expanded = typeof saved[key] === "boolean" ? saved[key] : true;
+        const section = document.createElement("section");
+        section.className = "settings-tab";
+        section.dataset.settingsTab = key;
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "settings-tab-toggle";
+        toggle.setAttribute("aria-expanded", String(expanded));
+        toggle.innerHTML = `<span>${heading.textContent}</span><span class="settings-tab-chevron" aria-hidden="true"></span>`;
+        const content = document.createElement("div");
+        content.className = "settings-tab-content";
+        content.hidden = !expanded;
+        toggle.setAttribute("aria-controls", `settings-${label}-${key}`);
+        content.id = `settings-${label}-${key}`;
+        section.append(toggle, content);
+        heading.before(section);
+        let next = section.nextSibling;
+        while (next && !(next.nodeType === Node.ELEMENT_NODE && next.matches("h3"))) {
+          const current = next;
+          next = next.nextSibling;
+          content.append(current);
+        }
+        heading.remove();
+        toggle.addEventListener("click", () => {
+          const open = toggle.getAttribute("aria-expanded") !== "true";
+          toggle.setAttribute("aria-expanded", String(open));
+          content.hidden = !open;
+          try {
+            const state = readTabState();
+            state[key] = open;
+            localStorage.setItem(tabStateKey, JSON.stringify(state));
+          } catch {}
+        });
+      }
+    }
+
     // ---- Felles innstillinger ----
     function renderSettings() {
       const box = settingsView.querySelector("[data-common-settings]");
@@ -184,6 +235,7 @@ const Panel = {
         <h3>Startup</h3>
         <div class="row"><label>Start when Windows starts</label><input type="checkbox" data-autostart></div>
       `;
+      wrapSettingsTabs(box);
       const sizeNote = sizeBeforeSettings;
       for (const el of box.querySelectorAll("[data-k]")) {
         const k = el.dataset.k;

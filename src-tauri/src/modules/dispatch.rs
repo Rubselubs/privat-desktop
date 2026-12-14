@@ -440,11 +440,39 @@ pub async fn dispatch_publish_status(st: State<'_, SettingsState>) -> Result<Opt
     }))
 }
 
+/// Finner Codex/ChatGPT-appen (også Store-apper, som ikke ligger som .lnk i Start-menyen)
+/// via Get-StartApps og starter den med shell:AppsFolder.
+#[cfg(windows)]
+fn open_store_app() -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    let ps = "Get-StartApps | Where-Object { $_.Name -match 'Codex|ChatGPT' } | Sort-Object { if ($_.Name -match 'Codex') { 0 } else { 1 } } | Select-Object -First 1 | ForEach-Object { $_.Name + '|' + $_.AppID }";
+    let out = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", ps])
+        .creation_flags(0x0800_0000)
+        .output()
+        .ok()?;
+    let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let (name, id) = line.split_once('|')?;
+    let id = id.trim();
+    if id.is_empty() || id.contains('"') {
+        return None;
+    }
+    std::process::Command::new("explorer.exe")
+        .arg(format!("shell:AppsFolder\\{id}"))
+        .spawn()
+        .ok()?;
+    Some(name.trim().to_string())
+}
+
 /// Åpner Codex-appen (ChatGPT Free har Codex i skrivebordsappen). Faller tilbake til nettsiden.
 #[tauri::command]
 pub async fn dispatch_open_codex(app: tauri::AppHandle) -> Result<String, String> {
     use crate::modules::jarvis::actions;
     let found = tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        if let Some(n) = open_store_app() {
+            return Some(n);
+        }
         for name in ["Codex", "ChatGPT"] {
             if let Some((n, how)) = actions::find_app(&app, name) {
                 if actions::start(&how).is_ok() {

@@ -32,6 +32,10 @@ static FOLDER: Mutex<Option<PathBuf>> = Mutex::new(None);
 static LAST_SCAN: Mutex<u64> = Mutex::new(0);
 /// Siste Codex-oppgave fra Tasks-panelet: (issue-nummer, tittel).
 static TASK: Mutex<Option<(u64, String)>> = Mutex::new(None);
+/// Codex kjører i bakgrunnen (codex exec): ikke commit midt i arbeidet.
+static CODEX_BUSY: AtomicBool = AtomicBool::new(false);
+/// Codex er ferdig: commit med en gang, uten å vente på stille-tiden.
+static FORCE: AtomicBool = AtomicBool::new(false);
 
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -119,6 +123,121 @@ pub async fn dispatch_auto_checkout(number: u64, app: AppHandle) -> Result<Strin
 fn repo_of(app: &AppHandle) -> String {
     let r = app.state::<SettingsState>().get().chat.repo;
     if r.trim().is_empty() { "Rubselubs/privat-desktop".into() } else { r.trim().to_string() }
+}
+
+// ---------------- Codex i bakgrunnen ----------------
+
+/// Codex CLI (`npm i -g @openai/codex`, logget inn med ChatGPT). Samme konto som appen.
+fn codex_bin() -> Option<PathBuf> {
+    let names: &[&str] = if cfg!(windows) { &["codex.cmd", "codex.exe"] } else { &["codex"] };
+    if let Some(path) = std::env::var_os("PATH") {
+        for d in std::env::split_paths(&path) {
+            for n in names {
+                let p = d.join(n);
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    let a = std::env::var_os("APPDATA")?;
+    names.iter().map(|n| PathBuf::from(&a).join("npm").join(n)).find(|p| p.is_file())
+}
+
+/// Tasks-panelet: kjør oppgaven med `codex exec` uten vindu og uten spørsmål.
+/// Gir false hvis Codex CLI ikke finnes (da kopierer panelet og åpner Codex-appen som før).
+#[tauri::command]
+pub async fn dispatch_codex_run(prompt: String, app: AppHandle) -> Result<bool, String> {
+    let Some(bin) = codex_bin() else { return Ok(false) };
+    if CODEX_BUSY.load(Ordering::SeqCst) {
+        return Err("Codex is still working on the last task. Try again when it's done.".into());
+    }
+    let dir = tauri::async_runtime::spawn_blocking(move || {
+        let (g, dir) = setup_with(Some(&app)).ok()?;
+        Some((app, g, dir))
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some((app, _g, dir)) = dir else { return Ok(false) };
+    CODEX_BUSY.store(true, Ordering::SeqCst);
+    *STATUS.lock().unwrap() = "Codex is working on the task in the background …".into();
+    std::thread::spawn(move || {
+        let ok = run_codex(&bin, &dir, &prompt);
+        log(&format!("codex exec ferdig: {ok:?}"));
+        CODEX_BUSY.store(false, Ordering::SeqCst);
+        FORCE.store(true, Ordering::SeqCst);
+        // Vent til en eventuell runde er ferdig, og kjør så commit/push/PR med en gang.
+        for _ in 0..30 {
+            if !RUNNING.load(Ordering::SeqCst) {
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(2));
+        }
+        let m = tick(&app);
+        if let Err(e) = ok {
+            *STATUS.lock().unwrap() = format!("Codex stopped: {e}. {m}");
+        }
+    });
+    Ok(true)
+}
+
+fn run_codex(bin: &Path, dir: &Path, prompt: &str) -> Result<(), String> {
+    match run_codex_with(bin, dir, prompt, &["--full-auto"]) {
+        // Eldre/nyere CLI uten --full-auto: samme ting sagt på en annen måte.
+        Err(e) if e.contains("unexpected argument") => run_codex_with(bin, dir, prompt, &["--sandbox", "workspace-write"]),
+        r => r,
+    }
+}
+
+fn run_codex_with(bin: &Path, dir: &Path, prompt: &str, mode: &[&str]) -> Result<(), String> {
+    use std::io::Write;
+    let mut c = Command::new(bin);
+    c.arg("exec").args(mode).args(["--skip-git-repo-check", "-C"])
+        .arg(dir)
+        .arg("-")
+        .current_dir(dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    let mut child = c.spawn().map_err(|e| format!("couldn't start Codex: {e}"))?;
+    if let Some(mut si) = child.stdin.take() {
+        let _ = si.write_all(prompt.as_bytes());
+    }
+    // Les stderr i egen tråd så røret ikke fylles opp.
+    let err = child.stderr.take();
+    let reader = std::thread::spawn(move || {
+        use std::io::Read;
+        let mut s = String::new();
+        if let Some(mut e) = err {
+            let _ = e.read_to_string(&mut s);
+        }
+        s
+    });
+    // Høyst 45 minutter.
+    let start = now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) if now().saturating_sub(start) > 45 * 60 => {
+                let _ = child.kill();
+                return Err("it took more than 45 minutes".into());
+            }
+            Ok(None) => std::thread::sleep(Duration::from_secs(5)),
+            Err(e) => return Err(e.to_string()),
+        }
+    };
+    let errtxt = reader.join().unwrap_or_default();
+    if status.success() {
+        Ok(())
+    } else {
+        let last: String = errtxt.lines().rev().take(3).collect::<Vec<_>>().join(" | ").chars().take(300).collect();
+        Err(if last.contains("login") || last.contains("auth") { format!("Codex isn't signed in ({last})") } else { last })
+    }
 }
 
 // ---------------- git ----------------
@@ -320,6 +439,10 @@ fn run(app: &AppHandle) -> Result<String, String> {
     // 4. Hold main oppdatert når ingen jobber i mappen.
     sync_main(&g, &dir);
 
+    FORCE.store(false, Ordering::SeqCst);
+    if CODEX_BUSY.load(Ordering::SeqCst) {
+        return Ok("Codex is working on the task in the background …".into());
+    }
     if !done.is_empty() {
         let m = done.join(", ");
         log(&m);
@@ -388,7 +511,10 @@ fn commit_dirty(g: &Git, wt: &Path, repo: &str) -> Result<Option<String>, String
             .unwrap_or(0);
         newest = newest.max(t);
     }
-    if now().saturating_sub(newest) < QUIET_SECS {
+    if CODEX_BUSY.load(Ordering::SeqCst) {
+        return Ok(None);
+    }
+    if !FORCE.load(Ordering::SeqCst) && now().saturating_sub(newest) < QUIET_SECS {
         return Ok(None);
     }
     let head = g.ok(wt, &["rev-parse", "--abbrev-ref", "HEAD"])?.trim().to_string();

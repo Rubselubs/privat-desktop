@@ -105,7 +105,12 @@ async function sendDraft() {
     $("draft").classList.add("hidden");
     if (agent === "codex") {
       // Codex (ChatGPT Free) jobber i skrivebordsappen på en kopi av repoet: kopier oppgaven og åpne appen.
-      await copy(codexPrompt(r.number, title, body));
+      const prompt = codexPrompt(r.number, title, body);
+      // Codex CLI installert og logget inn? Da jobber den i bakgrunnen uten at du gjør noe.
+      if (await invoke("dispatch_codex_run", { prompt }).catch(() => false)) {
+        return `Task #${r.number} created. Codex is working on it in the background; it gets merged and published by itself when the checks pass.`;
+      }
+      await copy(prompt);
       const m = await invoke("dispatch_open_codex").catch((e) => String(e));
       setTimeout(refresh, 1500);
       return `Task #${r.number} created and copied. ${m} Paste it into Codex in the privat-desktop folder. The app saves, pushes and merges Codex's work by itself.`;
@@ -224,9 +229,13 @@ $("list").addEventListener("click", async (e) => {
       const url = item.querySelector("[data-url]").dataset.url;
       const sw = await invoke("dispatch_auto_checkout", { number: n }).catch((e) => String(e));
       const text = `Fix this in pull request #${n} (${url}). The folder is already on its branch. Only edit files; don't run git commands that change anything. Privat Desktop commits and pushes your changes by itself:\n\n${ta.value.trim()}`;
+      ta.value = "";
+      item.querySelector(".fixbox").classList.add("hidden");
+      if (await invoke("dispatch_codex_run", { prompt: text }).catch(() => false)) {
+        return note(`${sw ? sw + " " : ""}Codex is fixing it in the background.`);
+      }
       await copy(text);
       const m = await invoke("dispatch_open_codex").catch((e) => String(e));
-      ta.value = "";
       item.querySelector(".fixbox").classList.add("hidden");
       return note(`${sw ? sw + " " : ""}Fix request copied. ${m} Paste it into Codex.`);
     }

@@ -121,8 +121,30 @@ pub fn start(app: &AppHandle) {
     });
 }
 
+/// Mapper der spill ligger (Steam, Xbox/Game Pass, Epic, Riot, EA, Ubisoft, GOG, Black Desert).
+const GAME_DIRS: &[&str] = &[
+    "\\steamapps\\common\\",
+    "\\xboxgames\\",
+    "\\epic games\\",
+    "\\riot games\\",
+    "\\ea games\\",
+    "\\ubisoft game launcher\\games\\",
+    "\\gog galaxy\\games\\",
+    "\\pearl abyss\\",
+    "\\black desert",
+];
+/// Programmer i spillmappene som ikke er spill.
+const NOT_GAMES: &[&str] = &["wallpaper_engine", "wallpaper32.exe", "wallpaper64.exe", "crashreport", "launcher.exe"];
+
+/// Ligger exe-en i en spillmappe (og er ikke en launcher o.l.)? `exe` i hvilken som helst kasus.
+pub fn is_game_exe(exe: &str) -> bool {
+    let low = exe.to_lowercase();
+    !NOT_GAMES.iter().any(|n| low.contains(n)) && GAME_DIRS.iter().any(|d| low.contains(d))
+}
+
 #[cfg(windows)]
 mod imp {
+    use super::{GAME_DIRS, NOT_GAMES};
     use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
@@ -134,20 +156,6 @@ mod imp {
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONULL};
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId};
 
-    /// Mapper der spill ligger (Steam, Xbox/Game Pass, Epic, Riot, EA, Ubisoft, GOG, Black Desert).
-    const GAME_DIRS: &[&str] = &[
-        "\\steamapps\\common\\",
-        "\\xboxgames\\",
-        "\\epic games\\",
-        "\\riot games\\",
-        "\\ea games\\",
-        "\\ubisoft game launcher\\games\\",
-        "\\gog galaxy\\games\\",
-        "\\pearl abyss\\",
-        "\\black desert",
-    ];
-    /// Programmer i spillmappene som ikke er spill.
-    const NOT_GAMES: &[&str] = &["wallpaper_engine", "wallpaper32.exe", "wallpaper64.exe", "crashreport", "launcher.exe"];
 
     /// Dekker vinduet hele skjermen sin?
     fn covers_monitor(fg: HWND) -> bool {

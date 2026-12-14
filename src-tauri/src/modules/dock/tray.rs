@@ -293,6 +293,14 @@ mod imp {
             if !exe.is_empty() && w && super::super::win::launch_or_focus(exe).is_ok() {
                 return true;
             }
+            let game = super::super::win::game_launcher(&exe.to_lowercase()).is_some();
+            // Spill som ligger skjult i sin egen tray (Black Desert): hent fram vinduet selv.
+            // UIA-«trykket» på ikonet fant aldri BDO (ligger i overflow-boksen, som bare finnes
+            // når den er åpen), så spillet gikk alltid hit uansett.
+            if game && super::super::win::show_hidden(exe) {
+                crate::logfile::write(&format!("tray: viste skjult vindu {exe}"));
+                return true;
+            }
             if super::super::win::tray_invoke(name) {
                 crate::logfile::write(&format!("tray: invoke {name}"));
                 return true;

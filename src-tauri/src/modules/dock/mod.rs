@@ -396,9 +396,7 @@ fn apply_desktop_icons(app: &AppHandle) {
 pub fn shutdown(app: &AppHandle) {
     // Vinduer vi har sendt til tray må tilbake, ellers blir de usynlige for godt.
     for p in std::mem::take(&mut *PARKED.lock().unwrap()) {
-        for h in p.hwnds {
-            win::restore_window(h);
-        }
+        win::restore_windows(&p.hwnds);
     }
     let st = app.state::<DockState>();
     if st.appbar.swap(false, Ordering::Relaxed) {
@@ -761,7 +759,7 @@ static PARKED: std::sync::Mutex<Vec<Parked>> = std::sync::Mutex::new(Vec::new())
 fn parked_pruned() -> Vec<Parked> {
     let mut l = PARKED.lock().unwrap();
     for p in l.iter_mut() {
-        p.hwnds.retain(|h| win::window_alive(*h));
+        p.hwnds.retain(|h| win::still_parked(*h));
     }
     l.retain(|p| !p.hwnds.is_empty());
     l.clone()
@@ -774,11 +772,8 @@ fn unpark(path: &str) -> bool {
         let Some(i) = l.iter().position(|p| p.path.eq_ignore_ascii_case(path)) else { return false };
         l.remove(i)
     };
-    let mut ok = false;
-    for h in p.hwnds {
-        ok |= win::restore_window(h);
-    }
-    ok
+    crate::logfile::write(&format!("dokk: hent fram «{}» fra tray", p.path));
+    win::restore_windows(&p.hwnds)
 }
 
 /// Hent fram et vindu i tray ut fra programmets exe (brukes av tray-ikonene, f.eks.
@@ -792,7 +787,14 @@ pub(crate) fn unpark_exe(exe: &str) -> bool {
         .lock()
         .unwrap()
         .iter()
-        .find(|p| p.hwnds.iter().any(|h| win::window_exe(*h).as_deref() == Some(exe.as_str())))
+        .find(|p| {
+            // Samme exe, eller launcheren til spillet (BlackDesertLauncher.exe ↔ BlackDesert64.exe).
+            p.path.eq_ignore_ascii_case(&exe)
+                || p.hwnds.iter().any(|h| {
+                    let w = win::window_exe(*h).unwrap_or_default();
+                    w == exe || win::game_launcher(&w).as_deref() == Some(exe.as_str())
+                })
+        })
         .map(|p| p.path.clone());
     path.map(|p| unpark(&p)).unwrap_or(false)
 }

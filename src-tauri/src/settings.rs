@@ -293,11 +293,24 @@ pub struct DockSettings {
     /// 2 = appene hentes fra oppgavelinja (0.7). Mangler = gammel fil.
     #[serde(default)]
     pub source_version: u32,
+    /// Flip dock popups away from monitor edges when the preferred side does not fit.
+    pub smart_popup_positioning: bool,
+    /// Preferred side for dock popups: "up", "down", "left", or "right".
+    pub popup_direction: String,
 }
 
 impl Default for DockSettings {
     fn default() -> Self {
-        Self { enabled: true, hide_desktop_icons: false, hide_taskbar: false, apps: Vec::new(), imported: false, source_version: 0 }
+        Self {
+            enabled: true,
+            hide_desktop_icons: false,
+            hide_taskbar: false,
+            apps: Vec::new(),
+            imported: false,
+            source_version: 0,
+            smart_popup_positioning: true,
+            popup_direction: "up".into(),
+        }
     }
 }
 

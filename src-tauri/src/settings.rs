@@ -48,7 +48,7 @@ impl Default for PanelSettings {
             height: 150.0,
             x: None,
             y: None,
-            always_on_top: true,
+            always_on_top: false,
             auto_hide: false,
             auto_hide_delay: 3,
             auto_hide_opacity: 15,
@@ -387,6 +387,8 @@ pub struct Settings {
     pub hotkeys: HotkeySettings,
     /// Settes til true første gang appen har slått på autostart.
     pub autostart_initialized: bool,
+    /// Panelene var tidligere tvunget øverst; ett engangsskifte til «ikke øverst».
+    pub panels_on_top_migrated: bool,
     /// Versjonen som sist slo på autostart (ny versjon = slå på igjen).
     pub autostart_version: String,
     /// Jarvis-fargen, f.eks. "#ff3347" (tom = standard rød).
@@ -434,6 +436,13 @@ impl SettingsState {
             .ok()
             .and_then(|s| serde_json::from_str::<Settings>(&s).ok())
             .unwrap_or_default();
+        let mut settings = settings;
+        if !settings.panels_on_top_migrated {
+            for p in settings.panels.values_mut() {
+                p.always_on_top = false;
+            }
+            settings.panels_on_top_migrated = true;
+        }
         Self {
             inner: Mutex::new(settings),
             path,

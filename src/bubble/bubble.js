@@ -5,7 +5,9 @@
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const { Menu } = window.__TAURI__.menu;
+const { getCurrentWindow } = window.__TAURI__.window;
 const $ = (id) => document.getElementById(id);
+const win = getCurrentWindow();
 
 const BASE = 96, SLOT = 56;
 let apps = [];
@@ -137,9 +139,18 @@ async function load() {
 }
 
 $("bubble").addEventListener("mouseenter", open);
+$("bubble").addEventListener("mousedown", (e) => {
+  if (e.button !== 0 || !e.altKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  win.startDragging().catch(() => {});
+});
 document.body.addEventListener("mouseenter", () => isOpen && clearTimeout(closeT));
 document.documentElement.addEventListener("mouseleave", () => close(false));
-$("bubble").addEventListener("click", () => (isOpen ? close(true) : open()));
+$("bubble").addEventListener("click", (e) => {
+  if (e.altKey) return;
+  isOpen ? close(true) : open();
+});
 document.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   popup([

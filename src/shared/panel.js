@@ -91,6 +91,12 @@ const Panel = {
     bub.className = "pbubble";
     bub.innerHTML = `<i class="rim"></i><i class="shine"></i>${ICONS[label] || ICONS.default}`;
     document.body.append(bub);
+    bub.addEventListener("mousedown", (e) => {
+      if (!collapsed || e.button !== 0 || !e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      win.startDragging().catch(() => {});
+    });
     async function setCollapsed(on) {
       if (busy || on === collapsed) return;
       busy = true;
@@ -117,6 +123,7 @@ const Panel = {
     document.addEventListener("mousemove", () => { if (!mouseIn) { mouseIn = true; hoverOpen(); } });
     bub.addEventListener("click", (e) => {
       if (!collapsed) return;
+      if (e.altKey) return;
       const m = openMode();
       if (m === "click" || (m === "ctrl" && e.ctrlKey)) setCollapsed(false);
       else if (m === "ctrl") B.onClick?.(e);

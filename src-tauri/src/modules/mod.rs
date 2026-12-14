@@ -12,5 +12,6 @@ pub mod lockscreen;
 pub mod music;
 pub mod screensaver;
 pub mod audioviz;
+pub mod autogit;
 pub mod sysmon;
 pub mod wallpaper;

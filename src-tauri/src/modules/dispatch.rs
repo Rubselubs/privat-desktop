@@ -28,7 +28,7 @@ fn client() -> reqwest::Client {
         .unwrap_or_default()
 }
 
-fn token() -> Result<String, String> {
+pub(crate) fn token() -> Result<String, String> {
     keys::get("github").ok_or_else(|| "Add a GitHub token under ⚙ first.".to_string())
 }
 
@@ -37,7 +37,7 @@ fn repo(st: &State<'_, SettingsState>) -> String {
     if r.trim().is_empty() { "Rubselubs/privat-desktop".into() } else { r.trim().to_string() }
 }
 
-async fn gh(method: reqwest::Method, path: &str, body: Option<Value>) -> Result<Value, String> {
+pub(crate) async fn gh(method: reqwest::Method, path: &str, body: Option<Value>) -> Result<Value, String> {
     let mut req = client()
         .request(method, format!("{GH}{path}"))
         .bearer_auth(token()?)
@@ -234,6 +234,9 @@ pub async fn dispatch_create(
     let number = v["number"].as_u64().unwrap_or(0);
     let url = v["html_url"].as_str().unwrap_or("").to_string();
     let mut note = String::new();
+    if agent == "codex" {
+        crate::modules::autogit::new_task(number, &title).await;
+    }
     if agent == "copilot" {
         let assigned = v["assignees"].as_array().map(|a| !a.is_empty()).unwrap_or(false);
         note = if assigned {
@@ -357,14 +360,19 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
 /// Lager en PR av en pushet codex/-gren.
 #[tauri::command]
 pub async fn dispatch_open_pr(branch: String, st: State<'_, SettingsState>) -> Result<String, String> {
+    let n = open_pr(&repo(&st), &branch).await?;
+    Ok(format!("PR #{n} opened. It merges by itself when the checks pass."))
+}
+
+/// Brukes også av autogit (Codex-arbeid pushes og blir PR automatisk).
+pub(crate) async fn open_pr(r: &str, branch: &str) -> Result<u64, String> {
     if !branch.starts_with("codex/") {
         return Err("Only codex/ branches".into());
     }
-    let r = repo(&st);
     let cmp = gh(reqwest::Method::GET, &format!("/repos/{r}/compare/main...{branch}"), None).await?;
     let last = cmp["commits"].as_array().and_then(|c| c.last()).cloned().unwrap_or(Value::Null);
-    let title = last["commit"]["message"].as_str().unwrap_or(&branch).lines().next().unwrap_or(&branch).to_string();
-    let mut body = String::from("Written by Codex (ChatGPT). PR opened from the Tasks panel.\n\nUntested on Windows.");
+    let title = last["commit"]["message"].as_str().unwrap_or(branch).lines().next().unwrap_or(branch).to_string();
+    let mut body = String::from("Written by Codex (ChatGPT). PR opened automatically by Privat Desktop; it merges by itself when CI passes.\n\nUntested on Windows.");
     if let Some(n) = branch.strip_prefix("codex/task-").and_then(|x| x.split(|c: char| !c.is_ascii_digit()).next()).filter(|x| !x.is_empty()) {
         body = format!("Closes #{n}\n\n{body}");
     }
@@ -374,7 +382,7 @@ pub async fn dispatch_open_pr(branch: String, st: State<'_, SettingsState>) -> R
         Some(json!({ "title": title, "head": branch, "base": "main", "body": body })),
     )
     .await?;
-    Ok(format!("PR #{} opened.", v["number"].as_u64().unwrap_or(0)))
+    Ok(v["number"].as_u64().unwrap_or(0))
 }
 
 /// Kopierer tekst til utklippstavlen fra Rust (nettleser-API-et feilet stille i panelet).

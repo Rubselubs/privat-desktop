@@ -1,0 +1,61 @@
+# When CI passes on a Codex pull request (branch codex/...), merge it and start
+# "Publish update". Nobody has to open GitHub. The app on Ruben's PC pushes Codex's
+# work and opens the PR; this finishes the job.
+name: Auto-merge Codex PRs
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+concurrency:
+  group: auto-merge
+  cancel-in-progress: false
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'codex/') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Merge the PR
+        id: merge
+        run: |
+          set -e
+          owner="${R%%/*}"
+          pr=$(gh api "repos/$R/pulls?state=open&base=main&head=$owner:$BRANCH" --jq '.[0] // empty')
+          if [ -z "$pr" ]; then echo "No open PR for $BRANCH"; exit 0; fi
+          n=$(jq -r .number <<<"$pr"); head=$(jq -r .head.sha <<<"$pr"); draft=$(jq -r .draft <<<"$pr")
+          title=$(jq -r .title <<<"$pr")
+          if [ "$head" != "$SHA" ]; then echo "PR #$n has newer commits; their CI run decides."; exit 0; fi
+          if [ "$draft" = "true" ]; then echo "PR #$n is a draft; not merging."; exit 0; fi
+          # Merge commit (not squash), so the app on the PC sees the branch as merged.
+          gh api -X PUT "repos/$R/pulls/$n/merge" -f merge_method=merge -f sha="$SHA" \
+            -f commit_title="$title (#$n)" >/dev/null
+          echo "Merged PR #$n"
+          gh api -X DELETE "repos/$R/git/refs/heads/$BRANCH" >/dev/null 2>&1 || true
+          {
+            echo "merged=1"
+            echo "notes<<EOF_NOTES"
+            echo "$title"
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
+      - name: Start "Publish update"
+        if: steps.merge.outputs.merged == '1'
+        env:
+          NOTES: ${{ steps.merge.outputs.notes }}
+        run: |
+          gh api -X POST "repos/$R/actions/workflows/publish.yml/dispatches" \
+            -f ref=main -f "inputs[notes]=$NOTES"
+          echo "Publishing started"

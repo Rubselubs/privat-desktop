@@ -121,6 +121,8 @@ pub struct ChatSettings {
     pub agent: String,
     /// GitHub-repoet oppgavene havner i.
     pub repo: String,
+    /// Mappen med den lokale kopien av repoet (der Codex jobber). Tom = finn den selv.
+    pub repo_dir: String,
     /// Talegjenkjenning: "auto" (OpenAI → Groq → Gemini), "openai", "groq" eller "gemini".
     pub stt: String,
 }
@@ -150,6 +152,7 @@ impl Default for ChatSettings {
             brain_model: String::new(),
             agent: "codex".into(),
             repo: "Rubselubs/privat-desktop".into(),
+            repo_dir: String::new(),
             stt: "auto".into(),
         }
     }

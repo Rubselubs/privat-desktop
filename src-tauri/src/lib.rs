@@ -246,6 +246,7 @@ pub fn run() {
             modules::dispatch::dispatch_copy,
             modules::autogit::dispatch_auto,
             modules::autogit::dispatch_auto_checkout,
+            modules::autogit::dispatch_codex_run,
             modules::dock::dock_launch,
             modules::dock::dock_focus,
             modules::dock::dock_force_end,

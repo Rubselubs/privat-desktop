@@ -104,15 +104,28 @@ async function sendDraft() {
     const r = await invoke("dispatch_create", { title, body, agent });
     $("draft").classList.add("hidden");
     if (agent === "codex") {
-      // Codex tar ikke issues direkte: kopier teksten og åpne Codex.
-      await navigator.clipboard.writeText(`${title}\n\n${body}\n\n(GitHub issue: ${r.url})`).catch(() => {});
-      openUrl("https://chatgpt.com/codex");
+      // Codex (ChatGPT Free) jobber i skrivebordsappen på en kopi av repoet: kopier oppgaven og åpne appen.
+      await navigator.clipboard.writeText(codexPrompt(r.number, title, body)).catch(() => {});
+      const m = await invoke("dispatch_open_codex").catch((e) => String(e));
       setTimeout(refresh, 1500);
-      return `Issue #${r.number} created. The task text is copied: paste it in Codex, pick this repo, and start.`;
+      return `Task #${r.number} created and copied. ${m} Paste it into Codex in the privat-desktop folder.`;
     }
     setTimeout(refresh, 4000);
     return r.note || `Issue #${r.number} created.`;
   });
+}
+
+function codexPrompt(n, title, body) {
+  return `${title}
+
+${body}
+
+How to deliver:
+- Follow AGENTS.md in the repo.
+- First run: git checkout main && git pull
+- Make a new branch named codex/task-${n}, do the work there, and run the checks from AGENTS.md.
+- Commit, push the branch, and open a pull request into main whose description starts with "Closes #${n}".
+- Don't merge, don't publish, and don't bump the version.`;
 }
 
 // ---------------- Listen ----------------
@@ -152,19 +165,17 @@ function row(it) {
   }
   const [cls, label] = CHECK[it.checks] || CHECK.none;
   const draft = it.state === "draft";
-  return `<div class="item" data-n="${it.number}" data-kind="pr">
+  return `<div class="item" data-n="${it.number}" data-kind="pr" data-author="${esc(it.author)}">
     <div class="it-top"><span class="tag pr">PR #${it.number}</span><a class="ttl" data-url="${esc(it.url)}">${esc(it.title)}</a><span class="muted">${ago(it.updated)}</span></div>
     <div class="small"><span class="dot ${cls}"></span>${label} · ${it.reviews} review${it.reviews === 1 ? "" : "s"} · ${draft ? "draft (agent working)" : "ready"} · ${esc(it.author)}</div>
     <div class="acts">
       <button data-a="ai_review" title="Free review with the brain">AI review</button>
-      <button data-a="copilot_review" title="Copilot code review (uses Copilot credits)">Copilot review</button>
-      <button data-a="codex_review" title="Comments @codex review on the PR">Codex review</button>
-      <button data-a="fix" title="Tell Copilot what to change">Ask for fix</button>
+      <button data-a="fix" title="Tell the agent what to change">Ask for fix</button>
       ${draft ? `<button data-a="ready">Ready</button>` : `<button data-a="merge" class="hot">Merge</button>`}
       <button data-a="claude" class="sec" title="Only for hard problems: copies a prompt and opens Claude">Claude…</button>
       <button data-a="close" class="sec">Close</button>
     </div>
-    <div class="fixbox hidden"><textarea rows="2" placeholder="What should Copilot change?"></textarea><button data-a="fix_send" class="btn">Send</button></div>
+    <div class="fixbox hidden"><textarea rows="2" placeholder="What should be changed?"></textarea><button data-a="fix_send" class="btn">Send</button></div>
     <div class="review hidden"></div>
   </div>`;
 }
@@ -184,6 +195,16 @@ $("list").addEventListener("click", async (e) => {
   }
   if (a === "fix_send") {
     const ta = item.querySelector(".fixbox textarea");
+    if (!/copilot/i.test(item.dataset.author || "")) {
+      // Codex: kopier beskjeden og åpne appen (Codex Free har ingen GitHub-kommentarer).
+      const url = item.querySelector("[data-url]").dataset.url;
+      const text = `Fix this in pull request #${n} (${url}). Check out its branch, make the change, run the checks from AGENTS.md, commit and push to the same branch:\n\n${ta.value.trim()}`;
+      await navigator.clipboard.writeText(text).catch(() => {});
+      const m = await invoke("dispatch_open_codex").catch((e) => String(e));
+      ta.value = "";
+      item.querySelector(".fixbox").classList.add("hidden");
+      return note(`Fix request copied. ${m} Paste it into Codex.`);
+    }
     return run("Sending …", async () => {
       const m = await invoke("dispatch_pr", { number: n, action: "fix", text: ta.value });
       ta.value = "";
@@ -385,7 +406,7 @@ async function main() {
   document.documentElement.dataset.theme = "jarvis";
   panel = await Panel.init("chat", { title: "Tasks", onSettingsOpen });
   setupSettings();
-  $("agent").value = cfg.agent || "copilot";
+  $("agent").value = cfg.agent || "codex";
 
   for (const b of document.querySelectorAll("#mode button")) b.addEventListener("click", () => setMode(b.dataset.m));
   $("send").addEventListener("click", send);

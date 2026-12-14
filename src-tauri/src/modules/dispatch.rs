@@ -439,3 +439,28 @@ pub async fn dispatch_publish_status(st: State<'_, SettingsState>) -> Result<Opt
         created: x["created_at"].as_str().unwrap_or("").into(),
     }))
 }
+
+/// Åpner Codex-appen (ChatGPT Free har Codex i skrivebordsappen). Faller tilbake til nettsiden.
+#[tauri::command]
+pub async fn dispatch_open_codex(app: tauri::AppHandle) -> Result<String, String> {
+    use crate::modules::jarvis::actions;
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        for name in ["Codex", "ChatGPT"] {
+            if let Some((n, how)) = actions::find_app(&app, name) {
+                if actions::start(&how).is_ok() {
+                    return Some(n);
+                }
+            }
+        }
+        None
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    match found {
+        Some(n) => Ok(format!("Opened {n}.")),
+        None => {
+            actions::open_url("https://chatgpt.com/codex")?;
+            Ok("Couldn't find the Codex app, so I opened Codex in the browser.".into())
+        }
+    }
+}

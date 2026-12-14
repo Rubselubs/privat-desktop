@@ -148,7 +148,7 @@ impl Default for ChatSettings {
             voice_autosend: true,
             brain: "gemini".into(),
             brain_model: String::new(),
-            agent: "copilot".into(),
+            agent: "codex".into(),
             repo: "Rubselubs/privat-desktop".into(),
             stt: "auto".into(),
         }

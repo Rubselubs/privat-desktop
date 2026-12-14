@@ -96,7 +96,7 @@ fn enc(s: &str) -> String {
     o
 }
 
-fn open_url(url: &str) -> Result<(), String> {
+pub(crate) fn open_url(url: &str) -> Result<(), String> {
     if url.contains('"') || !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("steam://")) {
         return Err("Ugyldig lenke".into());
     }
@@ -164,19 +164,19 @@ fn media_key(_what: &str) {}
 
 // ---------------- Finne programmer og spill ----------------
 
-enum How {
+pub(crate) enum How {
     Steam(String),
     Path(String),
 }
 
-fn start(how: &How) -> Result<(), String> {
+pub(crate) fn start(how: &How) -> Result<(), String> {
     match how {
         How::Steam(id) => open_url(&format!("steam://rungameid/{id}")),
         How::Path(p) => crate::modules::dock::launch_path(p),
     }
 }
 
-fn find_app(app: &AppHandle, target: &str) -> Option<(String, How)> {
+pub(crate) fn find_app(app: &AppHandle, target: &str) -> Option<(String, How)> {
     if target.trim().is_empty() {
         return None;
     }

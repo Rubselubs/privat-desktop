@@ -239,6 +239,8 @@ pub fn run() {
             modules::dispatch::dispatch_publish,
             modules::dispatch::dispatch_publish_status,
             modules::dispatch::dispatch_open_codex,
+            modules::dispatch::dispatch_open_pr,
+            modules::dispatch::dispatch_copy,
             modules::dock::dock_launch,
             modules::dock::dock_focus,
             modules::dock::dock_force_end,

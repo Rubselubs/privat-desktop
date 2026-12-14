@@ -46,6 +46,7 @@
           <div id="note" class="note hidden"></div>
           <div class="sec-h">Waiting for review <span class="muted" id="pubState"></span></div>
           <div id="list"></div>
+          <div class="muted small" id="autoState"></div>
           <div class="pub">
             <input type="text" id="pubNotes" placeholder="What's new (optional)" spellcheck="false" />
             <button class="btn" id="publish" title="Build and publish main as a new version (GitHub Actions, no Claude)">Publish update</button>
@@ -71,6 +72,8 @@
         </div>
         <p class="hint">github.com → Settings → Developer settings → <b>Fine-grained tokens</b> → Generate. Only this repository. Permissions (read and write): <b>Issues, Pull requests, Contents, Actions</b>.</p>
         <div class="row"><label>Repository</label><input type="text" id="repo" spellcheck="false" /></div>
+        <div class="row"><label>Codex folder</label><input type="text" id="repoDir" placeholder="Found automatically" spellcheck="false" /></div>
+        <p class="hint">The local privat-desktop folder Codex works in. The app commits, pushes and opens the PR from there; GitHub merges and publishes when the checks pass.</p>
 
         <h3>Brain</h3>
         <p class="hint">Writes the task text, quick answers and AI reviews. It never uses your Claude plan.</p>

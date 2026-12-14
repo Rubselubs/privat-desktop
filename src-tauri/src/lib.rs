@@ -131,6 +131,8 @@ pub fn run() {
             // App-dokken på venstre side (erstatter skrivebordsikonene).
             logfile::write("oppstart: app-dokk");
             modules::dock::start(&handle);
+            // Codex-arbeid i den lokale repo-mappen: commit, push og PR automatisk.
+            modules::autogit::start(&handle);
             logfile::write("oppstart: røde vinduskanter");
             modules::borders::start(&handle);
             passthrough::start(&handle);
@@ -242,6 +244,8 @@ pub fn run() {
             modules::dispatch::dispatch_open_codex,
             modules::dispatch::dispatch_open_pr,
             modules::dispatch::dispatch_copy,
+            modules::autogit::dispatch_auto,
+            modules::autogit::dispatch_auto_checkout,
             modules::dock::dock_launch,
             modules::dock::dock_focus,
             modules::dock::dock_force_end,

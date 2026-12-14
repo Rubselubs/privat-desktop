@@ -108,7 +108,7 @@ async function sendDraft() {
       await copy(codexPrompt(r.number, title, body));
       const m = await invoke("dispatch_open_codex").catch((e) => String(e));
       setTimeout(refresh, 1500);
-      return `Task #${r.number} created and copied. ${m} Paste it into Codex in the privat-desktop folder.`;
+      return `Task #${r.number} created and copied. ${m} Paste it into Codex in the privat-desktop folder. The app saves, pushes and merges Codex's work by itself.`;
     }
     setTimeout(refresh, 4000);
     return r.note || `Issue #${r.number} created.`;
@@ -130,12 +130,11 @@ function codexPrompt(n, title, body) {
 ${body}
 
 How to deliver:
-- Follow AGENTS.md in the repo.
-- First run: git checkout main && git pull
-- Make a new branch named codex/task-${n}, do the work there, and run the checks from AGENTS.md.
-- Commit and push the branch to GitHub. If you can, also open a pull request into main whose description starts with "Closes #${n}". If you can't, just push: the Tasks panel opens the PR.
-- Don't merge, don't publish, and don't bump the version.
-- When you finish, say which branch you pushed.`;
+- Follow AGENTS.md in the repo. Work in this folder on the current branch.
+- Only edit files. Do NOT run git commands that change anything (no branch, commit, push or pull) and don't ask for permission to: Privat Desktop saves your changes as branch codex/task-${n}, pushes them and opens the pull request by itself a few minutes after you stop.
+- If you can, run node --check on JavaScript files you changed. Skip cargo check if it needs permission; GitHub runs it.
+- Don't bump the version and don't publish.
+- When you finish, say in one line what you changed.`;
 }
 
 // ---------------- Listen ----------------
@@ -162,6 +161,7 @@ async function refresh() {
     list.innerHTML = items.map(row).join("");
   }
   pubStatus();
+  invoke("dispatch_auto", { run: false }).then((m) => ($("autoState").textContent = m || "")).catch(() => {});
 }
 
 function row(it) {
@@ -222,12 +222,13 @@ $("list").addEventListener("click", async (e) => {
     if (!/copilot/i.test(item.dataset.author || "")) {
       // Codex: kopier beskjeden og åpne appen (Codex Free har ingen GitHub-kommentarer).
       const url = item.querySelector("[data-url]").dataset.url;
-      const text = `Fix this in pull request #${n} (${url}). Check out its branch, make the change, run the checks from AGENTS.md, commit and push to the same branch:\n\n${ta.value.trim()}`;
+      const sw = await invoke("dispatch_auto_checkout", { number: n }).catch((e) => String(e));
+      const text = `Fix this in pull request #${n} (${url}). The folder is already on its branch. Only edit files; don't run git commands that change anything. Privat Desktop commits and pushes your changes by itself:\n\n${ta.value.trim()}`;
       await copy(text);
       const m = await invoke("dispatch_open_codex").catch((e) => String(e));
       ta.value = "";
       item.querySelector(".fixbox").classList.add("hidden");
-      return note(`Fix request copied. ${m} Paste it into Codex.`);
+      return note(`${sw ? sw + " " : ""}Fix request copied. ${m} Paste it into Codex.`);
     }
     return run("Sending …", async () => {
       const m = await invoke("dispatch_pr", { number: n, action: "fix", text: ta.value });
@@ -404,6 +405,7 @@ function setupSettings() {
       saveCfg();
     });
   bind("repo", "repo");
+  bind("repoDir", "repo_dir");
   bind("brain", "brain");
   bind("brainModel", "brain_model");
   bind("stt", "stt");
@@ -417,6 +419,7 @@ function setupSettings() {
 
 function onSettingsOpen() {
   $("repo").value = cfg.repo || "Rubselubs/privat-desktop";
+  $("repoDir").value = cfg.repo_dir || "";
   $("brain").value = cfg.brain || "gemini";
   $("brainModel").value = cfg.brain_model || "";
   $("stt").value = cfg.stt || "auto";
@@ -445,6 +448,10 @@ async function main() {
   $("draftSend").addEventListener("click", sendDraft);
   $("draftCancel").addEventListener("click", () => $("draft").classList.add("hidden"));
   $("refresh").addEventListener("click", refresh);
+  // Refresh-knappen: kjør auto-git (commit/push/PR av Codex-arbeid) med en gang.
+  $("refresh").addEventListener("click", () =>
+    invoke("dispatch_auto", { run: true }).then((m) => ($("autoState").textContent = m || "")).catch(() => {}),
+  );
 
   const st = await refreshKeys();
   if (!st.github) {

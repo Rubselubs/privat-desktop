@@ -45,6 +45,14 @@ you change anything.
 - Describe in the PR what you changed and how the owner can test it on Windows.
   Most code here can't be run on Linux, so say clearly what is untested.
 
+## Codex on the owner's PC
+
+The app (`modules/autogit.rs`) handles git for Codex: when the files in the local
+folder have been quiet for 8 minutes it commits them to `codex/task-N`, pushes, and
+opens the PR. CI passing on a `codex/` PR makes `auto-merge.yml` merge it and start
+"Publish update". So Codex should only edit files and should not run git commands
+that change anything.
+
 ## Code Review Rules
 
 - Flag any sync `#[tauri::command]` that may create or show a window.

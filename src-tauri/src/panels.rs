@@ -124,7 +124,7 @@ pub fn ensure_defaults(app: &AppHandle) {
                     visible: p.default_visible,
                     width: p.default_width,
                     height: p.default_height,
-                    always_on_top: p.default_on_top,
+                    always_on_top: false,
                     opacity: if p.default_on_top { 90 } else { 100 },
                     ..Default::default()
                 },

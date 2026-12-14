@@ -111,9 +111,8 @@ async function sendDraft() {
         return `Task #${r.number} created. Codex is working on it in the background; it gets merged and published by itself when the checks pass.`;
       }
       await copy(prompt);
-      const m = await invoke("dispatch_open_codex").catch((e) => String(e));
       setTimeout(refresh, 1500);
-      return `Task #${r.number} created and copied. ${m} Paste it into Codex in the privat-desktop folder. The app saves, pushes and merges Codex's work by itself.`;
+      return `Task #${r.number} created and the prompt is copied. Codex CLI wasn't found, so nothing was started. Run Codex-oppsett once, or paste the prompt into Codex yourself.`;
     }
     setTimeout(refresh, 4000);
     return r.note || `Issue #${r.number} created.`;
@@ -235,9 +234,8 @@ $("list").addEventListener("click", async (e) => {
         return note(`${sw ? sw + " " : ""}Codex is fixing it in the background.`);
       }
       await copy(text);
-      const m = await invoke("dispatch_open_codex").catch((e) => String(e));
       item.querySelector(".fixbox").classList.add("hidden");
-      return note(`${sw ? sw + " " : ""}Fix request copied. ${m} Paste it into Codex.`);
+      return note(`${sw ? sw + " " : ""}Fix request copied. Codex CLI wasn't found, so I didn't open anything. Paste it into Codex yourself.`);
     }
     return run("Sending …", async () => {
       const m = await invoke("dispatch_pr", { number: n, action: "fix", text: ta.value });

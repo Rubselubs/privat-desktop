@@ -8,3 +8,4 @@ Follow every rule in [`AGENTS.md`](../AGENTS.md) at the repository root. The mos
 - No new autostart apps, services or scheduled tasks.
 - No secrets in code. Don't rename the repo (the updater URL depends on it).
 - Run `cd src-tauri && cargo check --target x86_64-pc-windows-gnu` and `node --check` on changed JS before finishing.
+- Run `node scripts/guard.js`. When you fix a bug, add a row to `docs/LESSONS.md` and a check in `scripts/guard.js` in the same PR.

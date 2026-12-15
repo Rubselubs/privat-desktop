@@ -1,0 +1,28 @@
+# Lessons learned (mistake -> rule -> automatic check)
+
+Every bug that came back more than once lands here. A rule that only lives in a
+document gets forgotten, so each lesson should have a **check** in
+`scripts/guard.js` (runs in CI on every PR and push; a red CI blocks auto-merge and
+auto-publish). Lessons marked "manual" can't be checked cheaply; reviewers must watch them.
+
+| Mistake that happened | Rule | Check |
+|---|---|---|
+| Sync Tauri command that built a window froze the whole app (0.4.1, 0.14.41 BDO test alert) | Commands that create/show windows are `async fn` | guard: `sync-window-command` |
+| Panels forced always-on-top covering games | Only dock, Jarvis voice overlay, BDO alert, screensaver may force it | guard: `always-on-top` |
+| Version bumped in 2 of 3 files / parallel PRs colliding on version number | PRs never bump versions; publishing does, and all three files must match | CI rules guard (PR) + guard: `version-sync` |
+| Updater breaks if repo/owner/branch renamed | Never rename; updater URL keeps `Rubselubs/privat-desktop` | guard: `updater-url` + CI updater-config guard |
+| Apps autostarting (Ruben dislikes it) | Only Privat Desktop itself autostarts | guard: `autostart` |
+| Windows built without the shared WebView2 folder (memory/perf, profile mixups) | New app windows use `shared_webview::dir` + `ARGS` | guard: `shared-webview` |
+| Keys/tokens committed | Secrets only in Credential Manager | guard: `secrets` |
+| Threads running publish-update.sh after merge, double publishing | Push to main auto-publishes; nobody else publishes | guard: `no-manual-publish` |
+| Settings sections shipped empty / missing (0.15.12 collapsible settings) | After a UI change, check each panel's settings still shows its content | manual (needs a real window) |
+| `app.manage()` after a window was created crashed startup | `manage()` first in `setup` | manual |
+| Norwegian text shown in the UI | User-facing text is English | manual |
+
+## Habit: every bug fix adds a guard
+
+When you fix a bug that could happen again:
+1. Add a row to the table above.
+2. If it can be detected by reading code, add a `check(...)` in `scripts/guard.js`.
+3. Run `node scripts/guard.js` and make sure it fails without your fix and passes with it.
+Put all three in the same PR as the fix.

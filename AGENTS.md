@@ -37,8 +37,19 @@ you change anything.
 9. Keep it light: no heavy new dependencies, no polling faster than needed. The
    owner plays games on this PC.
 
+## Mistakes are guarded automatically
+
+Past mistakes and the rule that stops each one are listed in
+[`docs/LESSONS.md`](docs/LESSONS.md). Many have an automatic check in
+`scripts/guard.js`, which CI runs on every PR (red CI = no auto-merge). Run
+`node scripts/guard.js` before opening a PR.
+
+**When you fix a bug, in the same PR add a row to `docs/LESSONS.md` and, if it can be
+detected from code, a check in `scripts/guard.js`.**
+
 ## Before you open a pull request
 
+- `node scripts/guard.js` must pass.
 - `cd src-tauri && cargo check --target x86_64-pc-windows-gnu` must pass (CI runs it).
 - Every changed `.js` file must pass `node --check`.
 - Keep the change small and focused on the issue. Don't reformat unrelated code.

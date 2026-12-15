@@ -20,6 +20,8 @@ jobs:
         run: |
           set -e
           find src -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Guard checks (past mistakes)
+        run: node scripts/guard.js
       - name: Install MinGW
         timeout-minutes: 25
         run: |

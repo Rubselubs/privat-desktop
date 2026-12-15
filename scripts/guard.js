@@ -1,0 +1,78 @@
+// Guard checks: every rule here exists because a real mistake happened before.
+// Runs in CI on every push/PR (fast, no build). Run locally: node scripts/guard.js
+// To add a rule: add a check() below + a line in docs/LESSONS.md.
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..');
+const fails = [];
+const check = (name, fn) => { try { const m = fn(); if (m && m.length) m.forEach(x => fails.push(`[${name}] ${x}`)); } catch (e) { fails.push(`[${name}] guard crashed: ${e.message}`); } };
+const walk = (d, ext, out = []) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (!['target', 'node_modules', '.git'].includes(f.name)) walk(p, ext, out); } else if (ext.some(e => f.name.endsWith(e))) out.push(p); } return out; };
+const rel = p => path.relative(root, p).replace(/\\/g, '/');
+const rs = walk(path.join(root, 'src-tauri/src'), ['.rs']);
+const read = p => fs.readFileSync(p, 'utf8');
+
+// 1. Sync Tauri commands must not create windows (froze the app: 0.4.1, 0.14.41).
+check('sync-window-command', () => {
+  const out = [];
+  for (const f of rs) {
+    const lines = read(f).split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      if (!/#\[tauri::command\]/.test(lines[i])) continue;
+      let j = i + 1; while (j < lines.length && !/\bfn\s+\w+/.test(lines[j])) j++;
+      const sig = lines[j] || ''; if (/\basync\s+fn\b/.test(sig)) continue;
+      let k = j + 1; while (k < lines.length && !/^}/.test(lines[k])) k++;
+      const body = lines.slice(j, k + 1).join('\n');
+      if (/WebviewWindowBuilder|WebviewWindow::builder|panels::(create|open|show|ensure|toggle)|\.show\(\)/.test(body))
+        out.push(`${rel(f)}:${j + 1} sync #[tauri::command] creates/shows a window -> make it "async fn" (sync ones deadlock the app)`);
+    }
+  }
+  return out;
+});
+
+// 2. Only these may force always_on_top(true): dock, Jarvis voice overlay, BDO alert, screensaver.
+check('always-on-top', () => {
+  const ok = ['modules/dock/', 'modules/jarvis/', 'modules/bdo.rs', 'modules/screensaver/', 'modules/lockscreen.rs'];
+  return rs.filter(f => /\.always_on_top\(true\)/.test(read(f)) && !ok.some(o => rel(f).includes(o)))
+    .map(f => `${rel(f)} forces always_on_top(true). Panels must not (only dock, Jarvis, BDO alert, screensaver).`);
+});
+
+// 3. Version numbers must agree across the three files.
+check('version-sync', () => {
+  const a = JSON.parse(read(path.join(root, 'package.json'))).version;
+  const b = JSON.parse(read(path.join(root, 'src-tauri/tauri.conf.json'))).version;
+  const c = (read(path.join(root, 'src-tauri/Cargo.toml')).match(/^version\s*=\s*"([^"]+)"/m) || [])[1];
+  return a === b && b === c ? [] : [`versions differ: package.json ${a}, tauri.conf.json ${b}, Cargo.toml ${c}`];
+});
+
+// 4. Updater URL depends on the repo name (never rename).
+check('updater-url', () => {
+  const t = read(path.join(root, 'src-tauri/tauri.conf.json'));
+  return /Rubselubs\/privat-desktop/i.test(t) ? [] : ['updater endpoint no longer points to Rubselubs/privat-desktop'];
+});
+
+// 5. No new autostart entries besides the app's own plugin.
+check('autostart', () => rs.filter(f => /CurrentVersion\\+Run|schtasks[^;]*\"\/create\"|RunOnce|shell:startup|\\Startup\\/i.test(read(f)) && !/lockscreen|autostart/.test(rel(f)))
+  .map(f => `${rel(f)} looks like it adds a Windows startup entry. Only Privat Desktop itself may autostart.`));
+
+// 6. Windows must use the shared WebView2 folder (and not be built without it).
+check('shared-webview', () => rs.filter(f => !/shared_webview\.rs/.test(f)).flatMap(f => {
+  const t = read(f); const n = (t.match(/WebviewWindowBuilder::new\([^)]*WebviewUrl::App/g) || []).length; const s = (t.match(/shared_webview::dir/g) || []).length;
+  return n > s ? [`${rel(f)}: ${n} app window builders (external login windows are exempt) but only ${s} use shared_webview::dir (rule 8 in AGENTS.md)`] : [];
+}));
+
+// 7. No secrets in the repo.
+check('secrets', () => {
+  const files = [...walk(path.join(root, 'src'), ['.js', '.html', '.css', '.json']), ...rs, path.join(root, 'src-tauri/tauri.conf.json')];
+  return files.filter(f => /ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|BEGIN (RSA |EC )?PRIVATE KEY/.test(read(f)))
+    .map(f => `${rel(f)} contains something that looks like a secret/API key`);
+});
+
+// 8. Publishing is automatic: nothing but the publish workflow may run the publish script.
+check('no-manual-publish', () => {
+  const wf = path.join(root, '.github/workflows');
+  return fs.readdirSync(wf).filter(n => n !== 'publish.yml' && n !== 'rollback.yml' && /publish-update\.sh/.test(read(path.join(wf, n))))
+    .map(n => `${n} runs publish-update.sh; only publish.yml publishes`);
+});
+
+if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
+console.log('guard: all checks passed');

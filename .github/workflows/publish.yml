@@ -62,13 +62,16 @@ jobs:
           open(p, 'w').write(re.sub(r'(?m)^version = "[^"]+"', f'version = "{v}"', s, count=1))
           PY
       - name: Install build tools
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: |
           # The tauri CLI also wants the Linux tray library. Each try is time-limited, because
           # apt sometimes hangs on GitHub's runners.
+          # man-db rebuilds its index after every install, which can take minutes on the runners.
+          sudo rm -f /var/lib/man-db/auto-update
           for i in 1 2 3; do
-            timeout 300 sudo apt-get install -y -qq mingw-w64 nsis libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev && break
+            timeout 600 sudo apt-get install -y -qq mingw-w64 nsis libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev && break
             echo "apt try $i failed, refreshing the package list"
+            sudo dpkg --configure -a || true
             timeout 180 sudo apt-get update -qq || true
           done
           command -v x86_64-w64-mingw32-gcc && command -v makensis

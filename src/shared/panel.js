@@ -45,6 +45,11 @@ const Panel = {
       // Gjør vinduet større mens innstillingene er åpne, hvis det er lite.
       if (opening) {
         renderSettings();
+        // Panelets egne seksjoner (Music source, GitHub, …) blir også sammenleggbare. Bare én gang.
+        if (!settingsView.dataset.tabsWrapped) {
+          settingsView.dataset.tabsWrapped = "1";
+          wrapSettingsTabs(settingsView);
+        }
         opts.onSettingsOpen?.();
         const size = await win.innerSize();
         const factor = await win.scaleFactor();
@@ -186,8 +191,9 @@ const Panel = {
         content.id = `settings-${label}-${key}`;
         section.append(toggle, content);
         heading.before(section);
-        let next = section.nextSibling;
-        while (next && !(next.nodeType === Node.ELEMENT_NODE && next.matches("h3"))) {
+        // Start etter overskriften (seksjonen ligger foran den, så section.nextSibling er selve h3-en).
+        let next = heading.nextSibling;
+        while (next && !(next.nodeType === Node.ELEMENT_NODE && next.matches("h3, section.settings-tab, [data-common-settings]"))) {
           const current = next;
           next = next.nextSibling;
           content.append(current);

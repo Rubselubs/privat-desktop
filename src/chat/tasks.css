@@ -40,7 +40,8 @@
 .review { font-size: 12.5px; border-left: 2px solid var(--accent); padding-left: 8px; }
 .review p, .md p { margin: 0 0 .5em; }
 .review ul, .md ul { margin: 0 0 .5em; padding-left: 1.2em; }
-.pub { display: flex; gap: 6px; margin-top: 4px; }
-.pub input { flex: 1; }
+.pub { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pub input { flex: 1 1 100%; }
+.pub .btn { flex: 1; }
 .btn.confirm { background: var(--danger); }
 .hidden { display: none !important; }

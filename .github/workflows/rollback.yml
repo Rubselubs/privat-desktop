@@ -1,0 +1,74 @@
+# "Undo last update" in the Tasks panel. Reverts the newest change on main (not the
+# version bumps), reopens its task with the label "reverted" so it can be sent to
+# Codex/Claude again, and publishes a new version without that change.
+name: Undo last update
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "What broke (goes on the task)"
+        required: false
+        default: ""
+permissions:
+  contents: write
+  issues: write
+  pull-requests: read
+  actions: write
+concurrency:
+  group: publish-undo
+  cancel-in-progress: false
+jobs:
+  undo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+      REASON: ${{ inputs.reason }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 50
+      - name: Revert the newest change
+        id: rev
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          line=$(git log --first-parent --format='%H%x09%s' -30 | grep -v $'\t[0-9.]* (published by workflow)$' | grep -v $'\tRevert "' | head -1)
+          sha=${line%%$'\t'*}; subj=${line#*$'\t'}
+          [ -n "$sha" ] || { echo "::error::Nothing to undo"; exit 1; }
+          echo "Undoing $sha: $subj"
+          if [ "$(git rev-list --parents -n1 "$sha" | wc -w)" -gt 2 ]; then
+            git revert --no-edit -m 1 "$sha"
+          else
+            git revert --no-edit "$sha"
+          fi
+          git push origin HEAD:main
+          pr=$(grep -oE '#[0-9]+' <<<"$subj" | tail -1 | tr -d '#' || true)
+          {
+            echo "pr=$pr"
+            echo "subj<<EOF_S"; echo "$subj"; echo "EOF_S"
+          } >> "$GITHUB_OUTPUT"
+      - name: Reopen the task
+        if: steps.rev.outputs.pr != ''
+        env:
+          PR: ${{ steps.rev.outputs.pr }}
+        run: |
+          body=$(gh api "repos/$R/pulls/$PR" --jq .body 2>/dev/null || true)
+          issue=$(grep -oiE '(closes|fixes|resolves) #[0-9]+' <<<"$body" | head -1 | grep -oE '[0-9]+' || true)
+          [ -n "$issue" ] || { echo "No linked task"; exit 0; }
+          gh api -X PATCH "repos/$R/issues/$issue" -f state=open >/dev/null
+          gh api -X POST "repos/$R/issues/$issue/labels" -f "labels[]=reverted" >/dev/null || true
+          msg="This change (PR #$PR) was undone from the Tasks panel because it broke something."
+          [ -n "$REASON" ] && msg="$msg
+
+          What broke: $REASON"
+          gh api -X POST "repos/$R/issues/$issue/comments" -f body="$msg" >/dev/null
+          echo "Reopened task #$issue"
+      - name: Publish the version without it
+        env:
+          SUBJ: ${{ steps.rev.outputs.subj }}
+        run: |
+          gh api -X POST "repos/$R/actions/workflows/publish.yml/dispatches" -f ref=main -f "inputs[notes]=Undid: $SUBJ"

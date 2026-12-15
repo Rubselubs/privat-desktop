@@ -98,6 +98,12 @@ check('bubble-spot', () => {
   return f && !/BUBBLE_SPOT/.test(read(f)) ? ['panels.rs: panel_collapse must remember/restore the bubble position (BUBBLE_SPOT), else bubbles drift when opening/closing'] : [];
 });
 
+// 10b. Fullscreen detection must also catch borderless-fullscreen games (BDO).
+check('fullscreen-borderless', () => {
+  const f = rs.find(f => /modules\/dock\/win\.rs$/.test(f));
+  return f && !/SHQueryUserNotificationState/.test(read(f)) ? ['dock/win.rs: fullscreen_app_on_primary must use SHQueryUserNotificationState so borderless fullscreen games count'] : [];
+});
+
 // 10. The apps bubble must follow the dock's fullscreen-hide rule, not float over games (PR 74 mistake).
 check('bubble-fullscreen', () => {
   const f = rs.find(f => /modules\/bubble\/mod\.rs$/.test(f));

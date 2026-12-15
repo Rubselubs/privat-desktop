@@ -1,7 +1,7 @@
 //! Såpeboblen på skrivebordet (venstre kant).
 //!
 //! En liten, roterende boble som bare ligger på skrivebordet: den holdes rett over
-//! skrivebordet i Z-rekkefølgen, så alle vanlige vinduer (og spill) dekker den.
+//! over alt, som dokken (også over spill), slik at den er tilgjengelig etter alt-tab.
 //! Hold musa over den, så vokser en loddrett linje ut nedover med appene du har
 //! festet (f.eks. YouTube Music og Google Dokumenter fra Brave).
 //!
@@ -45,14 +45,14 @@ pub fn start(app: &AppHandle) {
             log::error!("Kunne ikke lage boblen: {e}");
         }
     }
-    // Hold boblen nede på skrivebordet (under alle vanlige vinduer).
+    // Hold boblen øverst (som dokken), også over spill. Sjekkes jevnlig fordi spill kan ta over.
     let h = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(500));
         let Some(w) = h.get_webview_window(LABEL) else { continue };
         #[cfg(windows)]
         if let Ok(hwnd) = w.hwnd() {
-            imp::keep_on_desktop(hwnd.0 as isize);
+            imp::keep_on_top(hwnd.0 as isize);
         }
         #[cfg(not(windows))]
         let _ = w;
@@ -72,7 +72,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         .minimizable(false)
         .maximizable(false)
         .skip_taskbar(true)
-        .always_on_top(false)
+        .always_on_top(true)
         .focused(false)
         .visible(false)
         .inner_size(W, H)
@@ -93,7 +93,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
     {
         if let Ok(h) = win.hwnd() {
             imp::show_noactivate(h.0 as isize);
-            imp::keep_on_desktop(h.0 as isize);
+            imp::keep_on_top(h.0 as isize);
         }
     }
     #[cfg(not(windows))]
@@ -341,66 +341,16 @@ mod imp {
         }
     }
 
-    /// Skjulte UWP-vinduer er «synlige», men usynlige på skjermen (cloaked).
-    fn cloaked(h: HWND) -> bool {
-        use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
-        let mut v = 0u32;
-        unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut v as *mut _ as *mut _, 4).is_ok() && v != 0 }
-    }
-
-    fn class_of(h: HWND) -> String {
-        let mut buf = [0u16; 64];
-        let n = unsafe { GetClassNameW(h, &mut buf) };
-        String::from_utf16_lossy(&buf[..n.max(0) as usize])
-    }
-
-    /// Legger boblen rett over skrivebordet: under det laveste vanlige vinduet.
-    /// Da dekker alle åpne programmer den, og den synes bare på skrivebordet.
-    pub fn keep_on_desktop(hwnd_raw: isize) {
+    /// Holder boblen øverst, som dokken, slik at den er tilgjengelig også over spill
+    /// (borderless) når du alt-tabber ut. Rører ikke fokus.
+    pub fn keep_on_top(hwnd_raw: isize) {
         unsafe {
             let me = HWND(hwnd_raw as _);
-            if GetForegroundWindow() == me {
-                return; // du bruker den akkurat nå
-            }
-            // Fra bunnen og opp: hopp over skrivebordet (Progman/WorkerW), skjulte vinduer og oss selv.
-            let Ok(mut h) = GetWindow(me, GW_HWNDLAST) else { return };
-            let mut lowest = None;
-            for _ in 0..2000 {
-                if h.0.is_null() {
-                    break;
-                }
-                let c = class_of(h);
-                let skip = h == me
-                    || !IsWindowVisible(h).as_bool()
-                    || IsIconic(h).as_bool()
-                    || cloaked(h)
-                    || c == "Progman"
-                    || c == "WorkerW"
-                    || c == "Shell_TrayWnd"
-                    || c == "Shell_SecondaryTrayWnd";
-                if !skip {
-                    lowest = Some(h);
-                    break;
-                }
-                match GetWindow(h, GW_HWNDPREV) {
-                    Ok(p) => h = p,
-                    Err(_) => break,
-                }
+            if GetWindowLongW(me, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 {
+                return;
             }
             let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
-            match lowest {
-                // Allerede rett under det vinduet: ingenting å gjøre.
-                Some(l) if GetWindow(me, GW_HWNDPREV).ok() == Some(l) => {}
-                Some(l) => {
-                    // Topp-vinduer (dokk, paneler) kan ikke ha oss under seg uten å gjøre oss til topp-vindu.
-                    if GetWindowLongW(l, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 == 0 {
-                        let _ = SetWindowPos(me, Some(l), 0, 0, 0, 0, flags);
-                    }
-                }
-                None => {
-                    let _ = SetWindowPos(me, Some(HWND_TOP), 0, 0, 0, 0, flags);
-                }
-            }
+            let _ = SetWindowPos(me, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
         }
     }
 }

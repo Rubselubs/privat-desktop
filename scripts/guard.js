@@ -29,11 +29,11 @@ check('sync-window-command', () => {
   return out;
 });
 
-// 2. Only these may force always_on_top(true): dock, Jarvis voice overlay, BDO alert, screensaver.
+// 2. Only these may force always_on_top(true): dock, apps bubble (must stay reachable over games like the dock), Jarvis voice overlay, BDO alert, screensaver.
 check('always-on-top', () => {
-  const ok = ['modules/dock/', 'modules/jarvis/', 'modules/bdo.rs', 'modules/screensaver/', 'modules/lockscreen.rs'];
+  const ok = ['modules/dock/', 'modules/bubble/', 'modules/jarvis/', 'modules/bdo.rs', 'modules/screensaver/', 'modules/lockscreen.rs'];
   return rs.filter(f => /\.always_on_top\(true\)/.test(read(f)) && !ok.some(o => rel(f).includes(o)))
-    .map(f => `${rel(f)} forces always_on_top(true). Panels must not (only dock, Jarvis, BDO alert, screensaver).`);
+    .map(f => `${rel(f)} forces always_on_top(true). Panels must not (only dock, apps bubble, Jarvis, BDO alert, screensaver).`);
 });
 
 // 2b. The BDO widget has its own settings (no shared panel.js), so it must keep its own checkbox.

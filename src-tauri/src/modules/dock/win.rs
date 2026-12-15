@@ -1755,6 +1755,18 @@ mod imp {
             if pid == GetCurrentProcessId() || SHELL.contains(&class_name(fg).as_str()) {
                 return false;
             }
+            // Windows' egen fullskjerm-sjekk fanger også «borderless fullscreen»-spill
+            // (vindu uten ramme som dekker skjermen), som BDO.
+            {
+                use windows::Win32::UI::Shell::{
+                    SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
+                };
+                if let Ok(q) = SHQueryUserNotificationState() {
+                    if q == QUNS_RUNNING_D3D_FULL_SCREEN || q == QUNS_BUSY || q == QUNS_PRESENTATION_MODE {
+                        return true;
+                    }
+                }
+            }
             // Vanlige maksimerte vinduer (med tittellinje) skal ikke skjule dokken.
             // Nettleser-fullskjerm (YouTube i Brave/Chrome) kan derimot stå som
             // "maksimert" uten tittellinje, og noen spill beholder stilbitene,

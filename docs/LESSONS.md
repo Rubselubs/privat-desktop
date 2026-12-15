@@ -9,6 +9,7 @@ auto-publish). Lessons marked "manual" can't be checked cheaply; reviewers must 
 |---|---|---|
 | Sync Tauri command that built a window froze the whole app (0.4.1, 0.14.41 BDO test alert) | Commands that create/show windows are `async fn` | guard: `sync-window-command` |
 | Panels forced always-on-top covering games | Only dock, Jarvis voice overlay, BDO alert, screensaver may force it | guard: `always-on-top` |
+| BDO widget had no "Always on top" option after forced always-on-top was removed (it has its own settings, not the shared panel one) | Panels with custom settings must offer the checkbox themselves | guard: `bdo-on-top-option` |
 | Version bumped in 2 of 3 files / parallel PRs colliding on version number | PRs never bump versions; publishing does, and all three files must match | CI rules guard (PR) + guard: `version-sync` |
 | Updater breaks if repo/owner/branch renamed | Never rename; updater URL keeps `Rubselubs/privat-desktop` | guard: `updater-url` + CI updater-config guard |
 | Apps autostarting (Ruben dislikes it) | Only Privat Desktop itself autostarts | guard: `autostart` |

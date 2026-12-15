@@ -248,6 +248,32 @@ pub async fn dispatch_create(
     Ok(Created { number, url, note })
 }
 
+/// Versjonen som ligger i latest.json på updates-grenen (det brukerne får).
+async fn live_version(r: &str) -> String {
+    let url = format!("https://raw.githubusercontent.com/{r}/updates/latest.json");
+    let Ok(resp) = client().get(url).send().await else { return String::new() };
+    resp.json::<Value>().await.ok().and_then(|v| v["version"].as_str().map(String::from)).unwrap_or_default()
+}
+
+/// Timer siden et ISO-tidspunkt (grov; brukes bare for å skjule gamle oppgaver).
+fn age_hours(iso: &str) -> f64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    // ÅÅÅÅ-MM-DDTHH:MM:SSZ → dager siden 1970 (sivil-algoritme).
+    let n: Vec<i64> = iso.split(|c: char| !c.is_ascii_digit()).filter_map(|x| x.parse().ok()).collect();
+    if n.len() < 6 {
+        return 0.0;
+    }
+    let (y, m, d) = (if n[1] <= 2 { n[0] - 1 } else { n[0] }, n[1], n[2]);
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    let t = days * 86400 + n[3] * 3600 + n[4] * 60 + n[5];
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    (now - t) as f64 / 3600.0
+}
+
 #[derive(Serialize)]
 pub struct Item {
     number: u64,
@@ -265,6 +291,10 @@ pub struct Item {
     /// Issue: teksten (for «Send to Codex» igjen) og om den ble angret.
     body: String,
     reverted: bool,
+    /// Samlet status for oppgaven: working | pr_open | failed | merged | publishing | published | publish_failed
+    stage: String,
+    /// Versjon som er live (kun for nyeste publiserte)
+    version: String,
 }
 
 /// Åpne oppgaver (issues med etiketten "task") og åpne PR-er, nyeste først.
@@ -302,12 +332,19 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
             url: p["html_url"].as_str().unwrap_or("").into(),
             kind: "pr".into(),
             state: if p["draft"].as_bool() == Some(true) { "draft".into() } else { "open".into() },
-            checks,
+            checks: checks.clone(),
             reviews,
             author: p["user"]["login"].as_str().unwrap_or("").into(),
             updated: p["updated_at"].as_str().unwrap_or("").into(),
             body: String::new(),
             reverted: false,
+            stage: match (checks.as_str(), p["draft"].as_bool() == Some(true)) {
+                ("failure", _) => "failed",
+                (_, true) => "working",
+                _ => "pr_open",
+            }
+            .into(),
+            version: String::new(),
         });
     }
     let issues = gh(reqwest::Method::GET, &format!("/repos/{r}/issues?state=open&labels={LABEL}&per_page=15&sort=updated"), None).await?;
@@ -328,6 +365,8 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
             updated: i["updated_at"].as_str().unwrap_or("").into(),
             body: i["body"].as_str().unwrap_or("").chars().take(4000).collect(),
             reverted: i["labels"].as_array().into_iter().flatten().any(|l| l["name"].as_str() == Some("reverted")),
+            stage: "working".into(),
+            version: String::new(),
         });
     }
     // Grener fra Codex som er pushet men ennå ikke har en PR (Codex Free åpner ikke PR selv).
@@ -360,6 +399,57 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
                 updated: last["commit"]["committer"]["date"].as_str().unwrap_or("").into(),
                 body: String::new(),
                 reverted: false,
+                stage: "working".into(),
+                version: String::new(),
+            });
+        }
+    }
+    // Nylig ferdige oppgaver: merget → publiseres → live.
+    let runs = gh(reqwest::Method::GET, &format!("/repos/{r}/actions/workflows/publish.yml/runs?per_page=30"), None)
+        .await
+        .ok()
+        .and_then(|v| v["workflow_runs"].as_array().cloned())
+        .unwrap_or_default();
+    let live = live_version(&r).await;
+    let newest_ok = runs.iter().find(|x| x["conclusion"].as_str() == Some("success")).map(|x| x["id"].as_u64());
+    if let Ok(closed) = gh(reqwest::Method::GET, &format!("/repos/{r}/pulls?state=closed&per_page=12&sort=updated&direction=desc"), None).await {
+        let mut shown = 0;
+        for p in closed.as_array().into_iter().flatten() {
+            let Some(merged) = p["merged_at"].as_str() else { continue };
+            let title = p["title"].as_str().unwrap_or("");
+            if title.starts_with("Revert") || title.chars().next().map_or(false, |c| c.is_ascii_digit()) {
+                continue; // versjonsløft og tilbakerullinger
+            }
+            if shown >= 5 || age_hours(merged) > 72.0 {
+                break;
+            }
+            shown += 1;
+            // Første publisering som startet etter at PR-en ble merget (ISO-tider sammenlignes som tekst).
+            let run = runs.iter().rev().find(|x| x["created_at"].as_str().unwrap_or("") >= merged);
+            let (stage, version) = match run {
+                None => ("merged", String::new()),
+                Some(x) if x["status"].as_str() != Some("completed") => ("publishing", String::new()),
+                Some(x) if x["conclusion"].as_str() == Some("success") => {
+                    let latest = Some(x["id"].as_u64()) == newest_ok;
+                    ("published", if latest { live.clone() } else { String::new() })
+                }
+                Some(x) if x["conclusion"].as_str() == Some("cancelled") => ("merged", String::new()),
+                Some(_) => ("publish_failed", String::new()),
+            };
+            out.push(Item {
+                number: p["number"].as_u64().unwrap_or(0),
+                title: title.into(),
+                url: p["html_url"].as_str().unwrap_or("").into(),
+                kind: "done".into(),
+                state: "merged".into(),
+                checks: String::new(),
+                reviews: 0,
+                author: p["user"]["login"].as_str().unwrap_or("").into(),
+                updated: merged.into(),
+                body: String::new(),
+                reverted: false,
+                stage: stage.into(),
+                version,
             });
         }
     }

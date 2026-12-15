@@ -20,6 +20,7 @@ auto-publish). Lessons marked "manual" can't be checked cheaply; reviewers must 
 | Settings sections shipped empty / missing (0.15.12 collapsible settings) | After a UI change, check each panel's settings still shows its content | manual (needs a real window) |
 | `app.manage()` after a window was created crashed startup | `manage()` first in `setup` | manual |
 | Norwegian text shown in the UI | User-facing text is English | manual |
+| Panels shifted position when opening from / shrinking back to a bubble (#70) | Remember the bubble spot (`BUBBLE_SPOT`) on expand, restore it on collapse | guard: `bubble-spot` |
 
 ## Habit: every bug fix adds a guard
 

@@ -92,5 +92,11 @@ check('no-manual-publish', () => {
     .map(n => `${n} runs publish-update.sh; only publish.yml publishes`);
 });
 
+// 9. Collapsing a panel to a bubble must restore the remembered bubble spot (not keep top-left fixed).
+check('bubble-spot', () => {
+  const f = rs.find(f => /panels\.rs$/.test(f));
+  return f && !/BUBBLE_SPOT/.test(read(f)) ? ['panels.rs: panel_collapse must remember/restore the bubble position (BUBBLE_SPOT), else bubbles drift when opening/closing'] : [];
+});
+
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

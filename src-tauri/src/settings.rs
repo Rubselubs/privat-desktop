@@ -399,6 +399,8 @@ pub struct Settings {
     pub jarvis_off: bool,
     /// Paneler krymper til en sirkel etter en stund uten mus over (Shift+Alt+W).
     pub panel_bubbles: bool,
+    /// Sirkelen åpner seg ikke innover mot skjermens midte slått av (standard: på).
+    pub panel_inward_off: bool,
     /// Låseskjerm/innlogging følger bakgrunnen i Jarvis-stil slått av (standard: på).
     pub lockscreen_off: bool,
     /// Fokusmodus i spill (stillbilde + Jarvis-rødt) slått av (standard: på).

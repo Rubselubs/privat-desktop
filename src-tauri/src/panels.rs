@@ -452,13 +452,37 @@ pub async fn panel_collapse(app: AppHandle, label: String, collapse: bool, size:
         if !is_collapsed(&label) {
             return Ok(());
         }
-        let ps = app.state::<SettingsState>().get().panel(&label);
-        let circle = match (win.outer_position(), win.outer_size()) {
-            (Ok(p), Ok(sz)) => Some((p.x, p.y, sz.width as i32, sz.height as i32)),
+        let st = app.state::<SettingsState>().get();
+        let ps = st.panel(&label);
+        let (lw, lh) = (ps.width.max(d.min_width), ps.height.max(d.min_height));
+        let scale = win.scale_factor().unwrap_or(1.0);
+        let (mut w, mut h) = ((lw * scale).round() as i32, (lh * scale).round() as i32);
+        let placed = match (win.outer_position(), win.outer_size(), work_bounds(&win)) {
+            (Ok(p), Ok(sz), Some((l, t, r, b))) => {
+                let margin = 4;
+                w = w.min((r - l - 2 * margin).max(100));
+                h = h.min((b - t - 2 * margin).max(100));
+                let (cw, ch) = (sz.width as i32, sz.height as i32);
+                let (mut x, mut y) = (p.x, p.y);
+                if !st.panel_inward_off {
+                    // Sirkelen ligger nærmest en kant: åpne innover mot midten av skjermen.
+                    if p.x + cw / 2 > (l + r) / 2 {
+                        x = p.x + cw - w;
+                    }
+                    if p.y + ch / 2 > (t + b) / 2 {
+                        y = p.y + ch - h;
+                    }
+                }
+                x = x.clamp(l + margin, (r - w - margin).max(l + margin));
+                y = y.clamp(t + margin, (b - h - margin).max(t + margin));
+                Some((x, y))
+            }
             _ => None,
         };
-        win.set_size(LogicalSize::new(ps.width.max(d.min_width), ps.height.max(d.min_height))).map_err(e)?;
-        keep_on_screen(&app, &win, circle);
+        win.set_size(tauri::PhysicalSize::new(w as u32, h as u32)).map_err(e)?;
+        if let Some((x, y)) = placed {
+            win.set_position(tauri::PhysicalPosition::new(x, y)).map_err(e)?;
+        }
         win.set_min_size(Some(LogicalSize::new(d.min_width, d.min_height))).map_err(e)?;
         win.set_resizable(true).map_err(e)?;
         // Først nå, så Resized-hendelsene over ikke lagrer sirkelstørrelsen.
@@ -475,6 +499,16 @@ pub fn set_bubbles(app: &AppHandle, on: bool) {
     use tauri::Emitter;
     app.state::<SettingsState>().update(|s| s.panel_bubbles = on);
     let _ = app.emit("panel-bubbles", on);
+}
+
+#[tauri::command]
+pub fn panel_inward_get(app: AppHandle) -> bool {
+    !app.state::<SettingsState>().get().panel_inward_off
+}
+
+#[tauri::command]
+pub fn panel_inward_set(app: AppHandle, on: bool) {
+    app.state::<SettingsState>().update(|s| s.panel_inward_off = !on);
 }
 
 #[tauri::command]

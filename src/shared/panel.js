@@ -225,6 +225,7 @@ const Panel = {
         <p class="hint">You can also drag the window edge to resize it, and the title bar to move it.</p>
         <h3>Auto-hide</h3>
         <div class="row"><label>Fade out when the mouse is away</label><input type="checkbox" data-k="auto_hide"></div>
+        <div class="row"><label>Open toward the screen center (no clipping at edges)</label><input type="checkbox" data-inward></div>
         <div class="row"><label>After (seconds)</label><input type="number" min="1" max="60" data-k="auto_hide_delay"></div>
         <div class="row"><label>Opacity when hidden</label>
           <input type="range" min="0" max="100" step="5" data-k="auto_hide_opacity"><span class="val" data-v="auto_hide_opacity"></span></div>
@@ -276,6 +277,9 @@ const Panel = {
       const bcb = box.querySelector("[data-bubbles]");
       bcb.checked = bubblesOn;
       bcb.addEventListener("change", () => invoke("panel_bubbles_set", { on: bcb.checked }));
+      const icb = box.querySelector("[data-inward]");
+      invoke("panel_inward_get").then((v) => { icb.checked = !!v; }).catch(() => {});
+      icb.addEventListener("change", () => invoke("panel_inward_set", { on: icb.checked }));
       const acc = box.querySelector("[data-accent]");
       if (acc && window.Accent) {
         const autoBox = box.querySelector("[data-accent-auto]");

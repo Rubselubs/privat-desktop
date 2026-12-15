@@ -168,6 +168,8 @@ pub fn run() {
             panels::panel_collapse,
             panels::panel_bubbles_get,
             panels::panel_bubbles_set,
+            panels::panel_inward_get,
+            panels::panel_inward_set,
             settings::get_chat_settings,
             settings::save_chat_settings,
             panels::panel_hide,

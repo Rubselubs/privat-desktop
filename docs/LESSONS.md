@@ -21,7 +21,7 @@ auto-publish). Lessons marked "manual" can't be checked cheaply; reviewers must 
 | `app.manage()` after a window was created crashed startup | `manage()` first in `setup` | manual |
 | Norwegian text shown in the UI | User-facing text is English | manual |
 | Panels shifted position when opening from / shrinking back to a bubble (#70) | Remember the bubble spot (`BUBBLE_SPOT`) on expand, restore it on collapse | guard: `bubble-spot` |
-| Desktop apps bubble sat under all windows, unreachable after alt-tab from a game | The apps bubble is topmost like the dock (allowlisted in `always-on-top`) | guard: `always-on-top` |
+| Desktop apps bubble sat under all windows, unreachable after alt-tab; then plain topmost floated over the game (0.15.x PR 74) | Bubble copies the dock/taskbar rule: topmost but hidden while a game is fullscreen (`fullscreen_app_on_primary`), visible on alt-tab/Windows key | guard: `bubble-fullscreen` |
 
 ## Habit: every bug fix adds a guard
 

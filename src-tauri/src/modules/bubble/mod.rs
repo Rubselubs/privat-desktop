@@ -1,7 +1,7 @@
 //! Såpeboblen på skrivebordet (venstre kant).
 //!
-//! En liten, roterende boble som bare ligger på skrivebordet: den holdes rett over
-//! over alt, som dokken (også over spill), slik at den er tilgjengelig etter alt-tab.
+//! En liten, roterende boble på skrivebordet:
+//! øverst som dokken, men skjult mens et spill er i fullskjerm (samme regel som oppgavelinja).
 //! Hold musa over den, så vokser en loddrett linje ut nedover med appene du har
 //! festet (f.eks. YouTube Music og Google Dokumenter fra Brave).
 //!
@@ -45,14 +45,23 @@ pub fn start(app: &AppHandle) {
             log::error!("Kunne ikke lage boblen: {e}");
         }
     }
-    // Hold boblen øverst (som dokken), også over spill. Sjekkes jevnlig fordi spill kan ta over.
+    // Boblen følger dokken: skjult i fullskjerm-spill, øverst ellers.
     let h = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(500));
         let Some(w) = h.get_webview_window(LABEL) else { continue };
         #[cfg(windows)]
         if let Ok(hwnd) = w.hwnd() {
-            imp::keep_on_top(hwnd.0 as isize);
+            let raw = hwnd.0 as isize;
+            // Samme regel som dokken/oppgavelinja: skjult mens et spill er i fullskjerm,
+            // synlig når du alt-tabber ut eller trykker Windows-tasten.
+            let _ = h.run_on_main_thread(move || {
+                let full = crate::modules::dock::win::fullscreen_app_on_primary();
+                crate::modules::dock::win::show_dock(raw, !full);
+                if !full {
+                    imp::keep_on_top(raw);
+                }
+            });
         }
         #[cfg(not(windows))]
         let _ = w;
@@ -341,8 +350,7 @@ mod imp {
         }
     }
 
-    /// Holder boblen øverst, som dokken, slik at den er tilgjengelig også over spill
-    /// (borderless) når du alt-tabber ut. Rører ikke fokus.
+    /// Holder boblen øverst når den vises (skjules separat i fullskjerm). Rører ikke fokus.
     pub fn keep_on_top(hwnd_raw: isize) {
         unsafe {
             let me = HWND(hwnd_raw as _);

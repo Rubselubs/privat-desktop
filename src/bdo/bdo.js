@@ -199,6 +199,12 @@ $("opacity").addEventListener("input", async () => {
   $("wrap").style.opacity = panel.opacity / 100;
   await invoke("save_panel_settings", { label: "bdo", panel });
 });
+$("onTop").addEventListener("change", async () => {
+  if (!panel) return;
+  panel.always_on_top = $("onTop").checked;
+  await win.setAlwaysOnTop(panel.always_on_top).catch(() => {});
+  await invoke("save_panel_settings", { label: "bdo", panel });
+});
 $("btnTest").addEventListener("click", () => invoke("bdo_test_alert"));
 
 // Vinduet vokser nedover når en liste er åpen, og krymper til bare linja igjen.
@@ -222,7 +228,10 @@ listen("bdo-changed", load);
 
 (async () => {
   panel = await invoke("get_panel_settings", { label: "bdo" }).catch(() => null);
-  if (panel) $("wrap").style.opacity = (panel.opacity || 100) / 100;
+  if (panel) {
+    $("wrap").style.opacity = (panel.opacity || 100) / 100;
+    $("onTop").checked = !!panel.always_on_top;
+  }
   await load();
   fit();
   setInterval(tick, 1000);

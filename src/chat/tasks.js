@@ -150,6 +150,60 @@ const CHECK = {
   none: ["", "no CI yet"],
 };
 
+// Status per oppgave, lett å lese: Working / PR open / Failed / Merged / Publishing / Published.
+const STAGE = {
+  working: ["wait", "Working"],
+  pr_open: ["wait", "PR open"],
+  failed: ["bad", "Failed (CI)"],
+  merged: ["wait", "Merged, publish pending"],
+  publishing: ["wait", "Publishing …"],
+  published: ["ok", "Published"],
+  publish_failed: ["bad", "Publish failed"],
+};
+
+function stageBadge(it) {
+  const [cls, label] = STAGE[it.stage] || ["", ""];
+  if (!label) return "";
+  const ver = it.stage === "published" && it.version ? ` · live in v${esc(it.version)}` : "";
+  return `<span class="badge ${cls}">${label}${ver}</span>`;
+}
+
+// Pling + banner når en oppgave går fra merget/publiseres til publisert.
+let prevStage = null;
+function chime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1318].forEach((f, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.18);
+      g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + i * 0.18 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.18 + 0.4);
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.18);
+      o.stop(ctx.currentTime + i * 0.18 + 0.45);
+    });
+    setTimeout(() => ctx.close().catch(() => {}), 1200);
+  } catch {}
+}
+
+function watchStages(items) {
+  const cur = {};
+  for (const it of items) if (it.kind !== "branch" && it.kind !== "issue") cur[it.number] = it.stage;
+  if (prevStage) {
+    const done = items.filter((it) => it.kind === "done" && it.stage === "published" && prevStage[it.number] && prevStage[it.number] !== "published");
+    const bad = items.filter((it) => it.stage === "publish_failed" && prevStage[it.number] && prevStage[it.number] !== "publish_failed");
+    if (done.length) {
+      chime();
+      note(`✓ Live now: ${done.map((d) => d.title).join(", ")}${done[0].version ? " (v" + done[0].version + ")" : ""}. Restart the app if it hasn't updated yet.`);
+    } else if (bad.length) {
+      note(`Publish failed for: ${bad.map((d) => d.title).join(", ")}`, "err");
+    }
+  }
+  prevStage = cur;
+}
+
 async function refresh() {
   const list = $("list");
   let items;
@@ -157,6 +211,7 @@ async function refresh() {
     items = await invoke("dispatch_list");
   } catch (e) {
     list.innerHTML = `<div class="empty-s">${esc(e)}</div>`;
+    schedule([]);
     return;
   }
   if (!items.length) {
@@ -164,16 +219,35 @@ async function refresh() {
   } else {
     window.__items = items;
     list.innerHTML = items.map(row).join("");
+    watchStages(items);
   }
+  schedule(items);
   pubStatus();
   invoke("dispatch_auto", { run: false }).then((m) => ($("autoState").textContent = m || "")).catch(() => {});
 }
 
+// Raskere oppdatering (30 s) mens noe pågår, ellers hvert 90. sekund.
+let timer = null;
+function schedule(items) {
+  clearTimeout(timer);
+  const active = (items || []).some((i) => ["working", "pr_open", "merged", "publishing"].includes(i.stage));
+  timer = setTimeout(() => {
+    if (!document.hidden && !busy) refresh();
+    else schedule(items);
+  }, active ? 30_000 : 90_000);
+}
+
 function row(it) {
+  if (it.kind === "done") {
+    return `<div class="item done" data-n="${it.number}" data-kind="done">
+      <div class="it-top"><span class="tag pr">PR #${it.number}</span><a class="ttl" data-url="${esc(it.url)}">${esc(it.title)}</a><span class="muted">${ago(it.updated)}</span></div>
+      <div class="small">${stageBadge(it)}</div>
+    </div>`;
+  }
   if (it.kind === "branch") {
     return `<div class="item" data-n="0" data-kind="branch" data-branch="${esc(it.state)}">
       <div class="it-top"><span class="tag pr">Codex</span><a class="ttl" data-url="${esc(it.url)}">${esc(it.title)}</a><span class="muted">${ago(it.updated)}</span></div>
-      <div class="muted small">Pushed branch ${esc(it.state)}, no PR yet</div>
+      <div class="small"><span class="badge wait">Working</span> <span class="muted">Pushed ${esc(it.state)}, no PR yet</span></div>
       <div class="acts"><button data-a="open_pr" class="hot">Open PR</button></div>
     </div>`;
   }
@@ -181,7 +255,7 @@ function row(it) {
     const who = it.reverted ? "undone, needs a new try" : it.author ? `assigned: ${esc(it.author)}` : "not assigned";
     return `<div class="item" data-n="${it.number}" data-kind="issue">
       <div class="it-top"><span class="tag">Task #${it.number}</span><a class="ttl" data-url="${esc(it.url)}">${esc(it.title)}</a><span class="muted">${ago(it.updated)}</span></div>
-      <div class="muted small">${who} · waiting for a PR</div>
+      <div class="small"><span class="badge wait">${it.reverted ? "Undone" : "Working"}</span> <span class="muted">${who} · waiting for a PR</span></div>
       <div class="acts"><button data-a="retry" class="${it.reverted ? "hot" : ""}" title="Give this task to Codex (again)">Send to Codex</button><button data-a="close_issue" class="sec">Close</button></div>
     </div>`;
   }
@@ -189,7 +263,7 @@ function row(it) {
   const draft = it.state === "draft";
   return `<div class="item" data-n="${it.number}" data-kind="pr" data-author="${esc(it.author)}">
     <div class="it-top"><span class="tag pr">PR #${it.number}</span><a class="ttl" data-url="${esc(it.url)}">${esc(it.title)}</a><span class="muted">${ago(it.updated)}</span></div>
-    <div class="small"><span class="dot ${cls}"></span>${label} · ${it.reviews} review${it.reviews === 1 ? "" : "s"} · ${draft ? "draft (agent working)" : "ready"} · ${esc(it.author)}</div>
+    <div class="small">${stageBadge(it)} <span class="dot ${cls}"></span>${label} · ${it.reviews} review${it.reviews === 1 ? "" : "s"} · ${draft ? "draft (agent working)" : "ready"} · ${esc(it.author)}</div>
     <div class="acts">
       <button data-a="ai_review" title="Free review with the brain">AI review</button>
       <button data-a="fix" title="Tell the agent what to change">Ask for fix</button>
@@ -468,9 +542,7 @@ async function main() {
     refresh();
   }
   // Oppdater av og til mens panelet er synlig (billig: noen få GitHub-kall).
-  setInterval(() => {
-    if (!document.hidden && !busy) refresh();
-  }, 90_000);
+  // (refresh planlegges i schedule(): raskere mens noe pågår)
 }
 
 // «Jarvis, <spørsmål>» → svar i Ask-modus.

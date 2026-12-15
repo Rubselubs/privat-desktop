@@ -36,6 +36,12 @@ check('always-on-top', () => {
     .map(f => `${rel(f)} forces always_on_top(true). Panels must not (only dock, Jarvis, BDO alert, screensaver).`);
 });
 
+// 2b. The BDO widget has its own settings (no shared panel.js), so it must keep its own checkbox.
+check('bdo-on-top-option', () => {
+  const html = read(path.join(root, 'src/bdo/bdo.html'));
+  return /id="onTop"/.test(html) ? [] : ['src/bdo/bdo.html lost the "Always on top" checkbox (BDO has no shared settings).'];
+});
+
 // 3. Version numbers must agree across the three files.
 check('version-sync', () => {
   const a = JSON.parse(read(path.join(root, 'package.json'))).version;

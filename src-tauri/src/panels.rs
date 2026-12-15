@@ -430,6 +430,10 @@ pub fn panel_hide(app: AppHandle, label: String) -> Result<(), String> {
 
 static COLLAPSED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
+/// Per panel: (sirkelens x, y, bredde, høyde, panelets x, y etter åpning), alt i fysiske piksler.
+/// Brukes slik at panelet krymper tilbake til nøyaktig samme sirkelplass.
+static BUBBLE_SPOT: std::sync::Mutex<Vec<(String, [i32; 6])>> = std::sync::Mutex::new(Vec::new());
+
 pub fn is_collapsed(label: &str) -> bool {
     COLLAPSED.lock().unwrap().iter().any(|l| l == label)
 }
@@ -445,9 +449,34 @@ pub async fn panel_collapse(app: AppHandle, label: String, collapse: bool, size:
             return Ok(());
         }
         COLLAPSED.lock().unwrap().push(label.clone());
+        // Pass på at sirkelen havner der den lå før panelet ble åpnet (ikke øvre venstre hjørne).
+        let bs = (size * win.scale_factor().unwrap_or(1.0)).round() as i32;
+        let target = match (win.outer_position(), win.outer_size()) {
+            (Ok(p), Ok(sz)) => {
+                let spot = BUBBLE_SPOT.lock().unwrap().iter().find(|(l, _)| l == &label).map(|(_, v)| *v);
+                match spot {
+                    // Panelet står der det ble åpnet: tilbake til den nøyaktige sirkelplassen.
+                    Some(v) if (p.x - v[4]).abs() <= 3 && (p.y - v[5]).abs() <= 3 => Some((v[0], v[1])),
+                    // Flyttet av brukeren: behold hjørnet sirkelen åpnet fra.
+                    Some(v) => {
+                        let right = v[4] != v[0] && v[0] > v[4];
+                        let bottom = v[5] != v[1] && v[1] > v[5];
+                        Some((
+                            if right { p.x + sz.width as i32 - bs } else { p.x },
+                            if bottom { p.y + sz.height as i32 - bs } else { p.y },
+                        ))
+                    }
+                    None => Some((p.x, p.y)),
+                }
+            }
+            _ => None,
+        };
         win.set_min_size(None::<LogicalSize<f64>>).map_err(e)?;
         win.set_resizable(false).map_err(e)?;
         win.set_size(LogicalSize::new(size, size)).map_err(e)?;
+        if let Some((x, y)) = target {
+            win.set_position(tauri::PhysicalPosition::new(x, y)).map_err(e)?;
+        }
     } else {
         if !is_collapsed(&label) {
             return Ok(());
@@ -479,6 +508,11 @@ pub async fn panel_collapse(app: AppHandle, label: String, collapse: bool, size:
             }
             _ => None,
         };
+        if let (Ok(p), Ok(sz), Some((x, y))) = (win.outer_position(), win.outer_size(), placed) {
+            let mut v = BUBBLE_SPOT.lock().unwrap();
+            v.retain(|(l, _)| l != &label);
+            v.push((label.clone(), [p.x, p.y, sz.width as i32, sz.height as i32, x, y]));
+        }
         win.set_size(tauri::PhysicalSize::new(w as u32, h as u32)).map_err(e)?;
         if let Some((x, y)) = placed {
             win.set_position(tauri::PhysicalPosition::new(x, y)).map_err(e)?;

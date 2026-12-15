@@ -29,7 +29,7 @@ check('sync-window-command', () => {
   return out;
 });
 
-// 2. Only these may force always_on_top(true): dock, apps bubble (must stay reachable over games like the dock), Jarvis voice overlay, BDO alert, screensaver.
+// 2. Only these may force always_on_top(true): dock, apps bubble (hidden in fullscreen like the dock), Jarvis voice overlay, BDO alert, screensaver.
 check('always-on-top', () => {
   const ok = ['modules/dock/', 'modules/bubble/', 'modules/jarvis/', 'modules/bdo.rs', 'modules/screensaver/', 'modules/lockscreen.rs'];
   return rs.filter(f => /\.always_on_top\(true\)/.test(read(f)) && !ok.some(o => rel(f).includes(o)))
@@ -96,6 +96,12 @@ check('no-manual-publish', () => {
 check('bubble-spot', () => {
   const f = rs.find(f => /panels\.rs$/.test(f));
   return f && !/BUBBLE_SPOT/.test(read(f)) ? ['panels.rs: panel_collapse must remember/restore the bubble position (BUBBLE_SPOT), else bubbles drift when opening/closing'] : [];
+});
+
+// 10. The apps bubble must follow the dock's fullscreen-hide rule, not float over games (PR 74 mistake).
+check('bubble-fullscreen', () => {
+  const f = rs.find(f => /modules\/bubble\/mod\.rs$/.test(f));
+  return f && !/fullscreen_app_on_primary/.test(read(f)) ? ['bubble/mod.rs: topmost bubble must hide with win::fullscreen_app_on_primary() like the dock'] : [];
 });
 
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }

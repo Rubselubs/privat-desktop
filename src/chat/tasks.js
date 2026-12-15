@@ -162,6 +162,7 @@ async function refresh() {
   if (!items.length) {
     list.innerHTML = `<div class="empty-s">Nothing open. Type a change below to start.</div>`;
   } else {
+    window.__items = items;
     list.innerHTML = items.map(row).join("");
   }
   pubStatus();
@@ -177,11 +178,11 @@ function row(it) {
     </div>`;
   }
   if (it.kind === "issue") {
-    const who = it.author ? `assigned: ${esc(it.author)}` : "not assigned";
+    const who = it.reverted ? "undone, needs a new try" : it.author ? `assigned: ${esc(it.author)}` : "not assigned";
     return `<div class="item" data-n="${it.number}" data-kind="issue">
       <div class="it-top"><span class="tag">Task #${it.number}</span><a class="ttl" data-url="${esc(it.url)}">${esc(it.title)}</a><span class="muted">${ago(it.updated)}</span></div>
       <div class="muted small">${who} · waiting for a PR</div>
-      <div class="acts"><button data-a="close_issue" class="sec">Close</button></div>
+      <div class="acts"><button data-a="retry" class="${it.reverted ? "hot" : ""}" title="Give this task to Codex (again)">Send to Codex</button><button data-a="close_issue" class="sec">Close</button></div>
     </div>`;
   }
   const [cls, label] = CHECK[it.checks] || CHECK.none;
@@ -209,6 +210,18 @@ $("list").addEventListener("click", async (e) => {
   const item = b.closest(".item");
   const n = Number(item.dataset.n);
   const a = b.dataset.a;
+  if (a === "retry") {
+    const it = (window.__items || []).find((x) => x.kind === "issue" && x.number === n);
+    if (!it) return;
+    const extra = it.reverted ? "\n\nThe previous attempt was undone because it broke something (see the task's comments). Do it differently this time." : "";
+    const prompt = codexPrompt(n, it.title, it.body + extra);
+    return run("Sending to Codex …", async () => {
+      if (await invoke("dispatch_codex_run", { prompt }).catch(() => false)) return `Codex is working on task #${n} in the background.`;
+      await copy(prompt);
+      const m = await invoke("dispatch_open_codex").catch((e) => String(e));
+      return `Task #${n} copied. ${m} Paste it into Codex.`;
+    });
+  }
   if (a === "open_pr") {
     return run("Opening the PR …", async () => {
       const m = await invoke("dispatch_open_pr", { branch: item.dataset.branch });
@@ -266,16 +279,6 @@ $("list").addEventListener("click", async (e) => {
     await copy(prompt);
     return note("Copied. Paste it in your Claude project chat and Claude takes over this PR. Uses your Claude plan, so keep it for hard problems.");
   }
-  if ((a === "merge" || a === "close" || a === "close_issue") && !b.classList.contains("confirm")) {
-    b.classList.add("confirm");
-    b.dataset.label = b.textContent;
-    b.textContent = "Sure?";
-    setTimeout(() => {
-      b.classList.remove("confirm");
-      b.textContent = b.dataset.label;
-    }, 3000);
-    return;
-  }
   run("Working …", async () => {
     const m = await invoke("dispatch_pr", { number: n, action: a, text: "" });
     setTimeout(refresh, 1500);
@@ -299,23 +302,21 @@ async function pubStatus() {
 
 $("pubState").addEventListener("click", (e) => openUrl(e.currentTarget.dataset.url));
 
-$("publish").addEventListener("click", (e) => {
-  const b = e.currentTarget;
-  if (!b.classList.contains("confirm")) {
-    b.classList.add("confirm");
-    b.textContent = "Publish main now?";
-    setTimeout(() => {
-      b.classList.remove("confirm");
-      b.textContent = "Publish update";
-    }, 3500);
-    return;
-  }
-  b.classList.remove("confirm");
-  b.textContent = "Publish update";
+$("publish").addEventListener("click", () => {
   run("Starting publish …", async () => {
     const m = await invoke("dispatch_publish", { notes: $("pubNotes").value });
     $("pubNotes").value = "";
     setTimeout(pubStatus, 4000);
+    return m;
+  });
+});
+
+// «Undo last update»: angre den nyeste endringen og publiser uten den. Teksten i feltet = hva som var galt.
+$("undo").addEventListener("click", () => {
+  run("Undoing the last change …", async () => {
+    const m = await invoke("dispatch_undo", { reason: $("pubNotes").value });
+    $("pubNotes").value = "";
+    setTimeout(refresh, 20000);
     return m;
   });
 });

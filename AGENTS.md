@@ -49,8 +49,9 @@ you change anything.
 
 The app (`modules/autogit.rs`) handles git for Codex: when the files in the local
 folder have been quiet for 8 minutes it commits them to `codex/task-N`, pushes, and
-opens the PR. CI passing on a `codex/` PR makes `auto-merge.yml` merge it and start
-"Publish update". So Codex should only edit files and should not run git commands
+opens the PR. CI passing on a `codex/`, `claude/` or `copilot/` PR (not a draft) makes
+`auto-merge.yml` merge it and start "Publish update". If an update breaks something,
+"Undo last update" in the Tasks panel reverts the newest change and republishes. So Codex should only edit files and should not run git commands
 that change anything.
 
 ## Code Review Rules

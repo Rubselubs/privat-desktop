@@ -48,8 +48,9 @@
           <div id="list"></div>
           <div class="muted small" id="autoState"></div>
           <div class="pub">
-            <input type="text" id="pubNotes" placeholder="What's new (optional)" spellcheck="false" />
-            <button class="btn" id="publish" title="Build and publish main as a new version (GitHub Actions, no Claude)">Publish update</button>
+            <input type="text" id="pubNotes" placeholder="Note (optional): what's new, or what broke" spellcheck="false" />
+            <button class="btn secondary" id="undo" title="Something broke? Undo the newest change and publish the version without it">Undo last update</button>
+            <button class="btn" id="publish" title="Publishing happens by itself after every merge. Use this only to publish again by hand.">Publish</button>
           </div>
         </div>
 

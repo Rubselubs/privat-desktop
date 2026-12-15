@@ -4,6 +4,12 @@
 # Needs the repository secret TAURI_SIGNING_PRIVATE_KEY (the updater signing key).
 name: Publish update
 on:
+  # Every merge to main is published (Ruben wants no publish clicks). Pushes made by
+  # workflows themselves (auto-merge, the version bump, undo) don't trigger this; those
+  # start publishing with a dispatch instead.
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", ".github/**"]
   workflow_dispatch:
     inputs:
       notes:
@@ -87,7 +93,7 @@ jobs:
         env:
           V: ${{ steps.ver.outputs.next }}
           LIVE: ${{ steps.ver.outputs.live }}
-          NOTES: ${{ inputs.notes }}
+          NOTES: ${{ inputs.notes || github.event.head_commit.message }}
         run: |
           set -e
           B=src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis

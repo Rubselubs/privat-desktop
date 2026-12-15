@@ -262,6 +262,9 @@ pub struct Item {
     reviews: u64,
     author: String,
     updated: String,
+    /// Issue: teksten (for «Send to Codex» igjen) og om den ble angret.
+    body: String,
+    reverted: bool,
 }
 
 /// Åpne oppgaver (issues med etiketten "task") og åpne PR-er, nyeste først.
@@ -303,6 +306,8 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
             reviews,
             author: p["user"]["login"].as_str().unwrap_or("").into(),
             updated: p["updated_at"].as_str().unwrap_or("").into(),
+            body: String::new(),
+            reverted: false,
         });
     }
     let issues = gh(reqwest::Method::GET, &format!("/repos/{r}/issues?state=open&labels={LABEL}&per_page=15&sort=updated"), None).await?;
@@ -321,6 +326,8 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
             reviews: 0,
             author: who.join(", "),
             updated: i["updated_at"].as_str().unwrap_or("").into(),
+            body: i["body"].as_str().unwrap_or("").chars().take(4000).collect(),
+            reverted: i["labels"].as_array().into_iter().flatten().any(|l| l["name"].as_str() == Some("reverted")),
         });
     }
     // Grener fra Codex som er pushet men ennå ikke har en PR (Codex Free åpner ikke PR selv).
@@ -351,6 +358,8 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
                 reviews: 0,
                 author: "Codex".into(),
                 updated: last["commit"]["committer"]["date"].as_str().unwrap_or("").into(),
+                body: String::new(),
+                reverted: false,
             });
         }
     }
@@ -450,8 +459,8 @@ pub async fn dispatch_pr(number: u64, action: String, text: String, st: State<'_
             if pr["draft"].as_bool() == Some(true) {
                 return Err("This PR is still a draft (the agent may still be working). Press Ready first.".into());
             }
-            gh(reqwest::Method::PUT, &format!("/repos/{r}/pulls/{number}/merge"), Some(json!({ "merge_method": "squash" }))).await?;
-            Ok("Merged into main. Press Publish update when you want it live.".into())
+            gh(reqwest::Method::PUT, &format!("/repos/{r}/pulls/{number}/merge"), Some(json!({ "merge_method": "merge" }))).await?;
+            Ok("Merged. It's being published now; the app updates itself in about 15 minutes.".into())
         }
         "close" => {
             gh(reqwest::Method::PATCH, &format!("/repos/{r}/pulls/{number}"), Some(json!({ "state": "closed" }))).await?;
@@ -507,6 +516,19 @@ pub async fn dispatch_publish(notes: String, st: State<'_, SettingsState>) -> Re
     )
     .await?;
     Ok("Publishing started. It takes about 10–15 minutes; the app updates itself after that.".into())
+}
+
+/// «Undo last update»: angrer den nyeste endringen på main og publiserer uten den.
+#[tauri::command]
+pub async fn dispatch_undo(reason: String, st: State<'_, SettingsState>) -> Result<String, String> {
+    let r = repo(&st);
+    gh(
+        reqwest::Method::POST,
+        &format!("/repos/{r}/actions/workflows/rollback.yml/dispatches"),
+        Some(json!({ "ref": "main", "inputs": { "reason": reason.trim() } })),
+    )
+    .await?;
+    Ok("Undoing the last change. The fixed version is published in about 15 minutes, and the task is reopened so you can send it again.".into())
 }
 
 #[derive(Serialize)]

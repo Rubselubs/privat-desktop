@@ -107,7 +107,7 @@ async function sendDraft() {
       // Codex (ChatGPT Free) jobber i skrivebordsappen på en kopi av repoet: kopier oppgaven og åpne appen.
       const prompt = codexPrompt(r.number, title, body);
       // Codex CLI installert og logget inn? Da jobber den i bakgrunnen uten at du gjør noe.
-      if (await invoke("dispatch_codex_run", { prompt }).catch(() => false)) {
+      if (await invoke("dispatch_codex_run", { prompt, task: r.number })) {
         return `Task #${r.number} created. Codex is working on it in the background; it gets merged and published by itself when the checks pass.`;
       }
       await copy(prompt);
@@ -154,7 +154,7 @@ const CHECK = {
 const STAGE = {
   working: ["wait", "Working"],
   pr_open: ["wait", "PR open"],
-  failed: ["bad", "Failed (CI)"],
+  failed: ["bad", "Failed"],
   merged: ["wait", "Merged, publish pending"],
   publishing: ["wait", "Publishing …"],
   published: ["ok", "Published"],
@@ -165,7 +165,8 @@ function stageBadge(it) {
   const [cls, label] = STAGE[it.stage] || ["", ""];
   if (!label) return "";
   const ver = it.stage === "published" && it.version ? ` · live in v${esc(it.version)}` : "";
-  return `<span class="badge ${cls}">${label}${ver}</span>`;
+  const why = it.reason ? ` · ${esc(it.reason)}` : "";
+  return `<span class="badge ${cls}">${label}${ver}</span>${why ? `<span class="muted">${why}</span>` : ""}`;
 }
 
 // Pling + banner når en oppgave går fra merget/publiseres til publisert.
@@ -190,15 +191,15 @@ function chime() {
 
 function watchStages(items) {
   const cur = {};
-  for (const it of items) if (it.kind !== "branch" && it.kind !== "issue") cur[it.number] = it.stage;
+  for (const it of items) if (it.kind !== "branch") cur[it.number] = it.stage;
   if (prevStage) {
     const done = items.filter((it) => it.kind === "done" && it.stage === "published" && prevStage[it.number] && prevStage[it.number] !== "published");
-    const bad = items.filter((it) => it.stage === "publish_failed" && prevStage[it.number] && prevStage[it.number] !== "publish_failed");
+    const bad = items.filter((it) => (it.stage === "publish_failed" || (it.kind === "issue" && it.stage === "failed")) && prevStage[it.number] && prevStage[it.number] !== "publish_failed");
     if (done.length) {
       chime();
       note(`✓ Live now: ${done.map((d) => d.title).join(", ")}${done[0].version ? " (v" + done[0].version + ")" : ""}. Restart the app if it hasn't updated yet.`);
     } else if (bad.length) {
-      note(`Publish failed for: ${bad.map((d) => d.title).join(", ")}`, "err");
+      note(`Failed: ${bad.map((d) => d.title + (d.reason ? " (" + d.reason + ")" : "")).join(", ")}`, "err");
     }
   }
   prevStage = cur;
@@ -255,7 +256,7 @@ function row(it) {
     const who = it.reverted ? "undone, needs a new try" : it.author ? `assigned: ${esc(it.author)}` : "not assigned";
     return `<div class="item" data-n="${it.number}" data-kind="issue">
       <div class="it-top"><span class="tag">Task #${it.number}</span><a class="ttl" data-url="${esc(it.url)}">${esc(it.title)}</a><span class="muted">${ago(it.updated)}</span></div>
-      <div class="small"><span class="badge wait">${it.reverted ? "Undone" : "Working"}</span> <span class="muted">${who} · waiting for a PR</span></div>
+      <div class="small">${it.reason ? stageBadge(it) : `<span class="badge wait">${it.reverted ? "Undone" : "Working"}</span> <span class="muted">${who} · waiting for a PR</span>`}</div>
       <div class="acts"><button data-a="retry" class="${it.reverted ? "hot" : ""}" title="Give this task to Codex (again)">Send to Codex</button><button data-a="close_issue" class="sec">Close</button></div>
     </div>`;
   }
@@ -290,7 +291,7 @@ $("list").addEventListener("click", async (e) => {
     const extra = it.reverted ? "\n\nThe previous attempt was undone because it broke something (see the task's comments). Do it differently this time." : "";
     const prompt = codexPrompt(n, it.title, it.body + extra);
     return run("Sending to Codex …", async () => {
-      if (await invoke("dispatch_codex_run", { prompt }).catch(() => false)) return `Codex is working on task #${n} in the background.`;
+      if (await invoke("dispatch_codex_run", { prompt, task: n })) return `Codex is working on task #${n} in the background.`;
       await copy(prompt);
       const m = await invoke("dispatch_open_codex").catch((e) => String(e));
       return `Task #${n} copied. ${m} Paste it into Codex.`;
@@ -317,9 +318,13 @@ $("list").addEventListener("click", async (e) => {
       const text = `Fix this in pull request #${n} (${url}). The folder is already on its branch. Only edit files; don't run git commands that change anything. Privat Desktop commits and pushes your changes by itself:\n\n${ta.value.trim()}`;
       ta.value = "";
       item.querySelector(".fixbox").classList.add("hidden");
-      if (await invoke("dispatch_codex_run", { prompt: text }).catch(() => false)) {
-        return note(`${sw ? sw + " " : ""}Codex is fixing it in the background.`);
+      let started;
+      try {
+        started = await invoke("dispatch_codex_run", { prompt: text });
+      } catch (e) {
+        return note(`Codex could not start: ${e}`, "err");
       }
+      if (started) return note(`${sw ? sw + " " : ""}Codex is fixing it in the background.`);
       await copy(text);
       item.querySelector(".fixbox").classList.add("hidden");
       return note(`${sw ? sw + " " : ""}Fix request copied. Codex CLI wasn't found, so I didn't open anything. Paste it into Codex yourself.`);

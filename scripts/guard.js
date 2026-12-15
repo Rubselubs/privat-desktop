@@ -42,6 +42,18 @@ check('bdo-on-top-option', () => {
   return /id="onTop"/.test(html) ? [] : ['src/bdo/bdo.html lost the "Always on top" checkbox (BDO has no shared settings).'];
 });
 
+// 2c. Codex task failures must be visible: no swallowed invoke errors, no silent fallback, state shown in the list.
+check('task-failures-visible', () => {
+  const js = read(path.join(root, 'src/chat/tasks.js'));
+  const ag = read(path.join(root, 'src-tauri/src/modules/autogit.rs'));
+  const dp = read(path.join(root, 'src-tauri/src/modules/dispatch.rs'));
+  const out = [];
+  if (/dispatch_codex_run[^\n]*\.catch\(\(\) => false\)/.test(js)) out.push('tasks.js swallows dispatch_codex_run errors with .catch(() => false) (silent copy fallback).');
+  if (/let Some\(\(app, _g, dir\)\) = dir else \{ return Ok\(false\) \}/.test(ag)) out.push('autogit.rs returns Ok(false) when setup fails; return the error and set_state(failed).');
+  if (!/task_state\(/.test(dp)) out.push('dispatch.rs no longer shows autogit task_state (failure reasons) in the list.');
+  return out;
+});
+
 // 3. Version numbers must agree across the three files.
 check('version-sync', () => {
   const a = JSON.parse(read(path.join(root, 'package.json'))).version;

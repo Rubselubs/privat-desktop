@@ -36,6 +36,23 @@ static TASK: Mutex<Option<(u64, String)>> = Mutex::new(None);
 static CODEX_BUSY: AtomicBool = AtomicBool::new(false);
 /// Codex er ferdig: commit med en gang, uten å vente på stille-tiden.
 static FORCE: AtomicBool = AtomicBool::new(false);
+/// Hva som skjedde med hver oppgave (issue-nummer): "running" eller "failed:<grunn>".
+/// Vises i Tasks-panelet, så en feil aldri bare havner i loggen.
+static TASK_STATE: Mutex<Vec<(u64, String)>> = Mutex::new(Vec::new());
+
+fn set_state(task: Option<u64>, state: &str) {
+    let Some(n) = task else { return };
+    let mut v = TASK_STATE.lock().unwrap();
+    v.retain(|(k, _)| *k != n);
+    if !state.is_empty() {
+        v.push((n, state.to_string()));
+    }
+}
+
+/// "running", "failed:<grunn>" eller tom streng.
+pub(crate) fn task_state(n: u64) -> String {
+    TASK_STATE.lock().unwrap().iter().find(|(k, _)| *k == n).map(|(_, s)| s.clone()).unwrap_or_default()
+}
 
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -147,18 +164,27 @@ fn codex_bin() -> Option<PathBuf> {
 /// Tasks-panelet: kjør oppgaven med `codex exec` uten vindu og uten spørsmål.
 /// Gir false hvis Codex CLI ikke finnes (da kopierer panelet og åpner Codex-appen som før).
 #[tauri::command]
-pub async fn dispatch_codex_run(prompt: String, app: AppHandle) -> Result<bool, String> {
+pub async fn dispatch_codex_run(prompt: String, task: Option<u64>, app: AppHandle) -> Result<bool, String> {
     let Some(bin) = codex_bin() else { return Ok(false) };
     if CODEX_BUSY.load(Ordering::SeqCst) {
         return Err("Codex is still working on the last task. Try again when it's done.".into());
     }
-    let dir = tauri::async_runtime::spawn_blocking(move || {
-        let (g, dir) = setup_with(Some(&app)).ok()?;
-        Some((app, g, dir))
+    let setup = tauri::async_runtime::spawn_blocking(move || {
+        let r = setup_with(Some(&app)).map(|(g, dir)| (g, dir));
+        (app, r)
     })
     .await
     .map_err(|e| e.to_string())?;
-    let Some((app, _g, dir)) = dir else { return Ok(false) };
+    let (app, r) = setup;
+    // Feil her (ingen token, ingen Git, mappen finnes ikke) skal synes, ikke gi en stille kopi-reserve.
+    let (_g, dir) = match r {
+        Ok(x) => x,
+        Err(e) => {
+            set_state(task, &format!("failed:{e}"));
+            return Err(e);
+        }
+    };
+    set_state(task, "running");
     CODEX_BUSY.store(true, Ordering::SeqCst);
     *STATUS.lock().unwrap() = "Codex is working on the task in the background …".into();
     std::thread::spawn(move || {
@@ -174,8 +200,14 @@ pub async fn dispatch_codex_run(prompt: String, app: AppHandle) -> Result<bool, 
             std::thread::sleep(Duration::from_secs(2));
         }
         let m = tick(&app);
-        if let Err(e) = ok {
-            *STATUS.lock().unwrap() = format!("Codex stopped: {e}. {m}");
+        match ok {
+            Err(e) => {
+                set_state(task, &format!("failed:Codex stopped: {e}"));
+                *STATUS.lock().unwrap() = format!("Codex stopped: {e}. {m}");
+            }
+            Ok(()) if m.starts_with("Just now") => set_state(task, ""),
+            Ok(()) if m.starts_with("Problem") => set_state(task, &format!("failed:{m}")),
+            Ok(()) => set_state(task, "failed:Codex finished but changed no files, so nothing was pushed. Send it again with more detail."),
         }
     });
     Ok(true)
@@ -413,6 +445,7 @@ fn run(app: &AppHandle) -> Result<String, String> {
     g.net(&dir, &["fetch", "--prune", "--quiet", "origin"])?;
     let mut done: Vec<String> = Vec::new();
     let mut fresh: Vec<String> = Vec::new();
+    let mut errs: Vec<String> = Vec::new();
 
     // 1. Ucommittet Codex-arbeid (hovedmappen og evt. Codex-worktrees).
     for wt in worktrees(&g, &dir) {
@@ -422,17 +455,23 @@ fn run(app: &AppHandle) -> Result<String, String> {
                 fresh.push(b);
             }
             Ok(None) => {}
-            Err(e) => log(&e),
+            Err(e) => {
+                log(&e);
+                errs.push(e);
+            }
         }
     }
 
     // 2. Push codex/-grener som mangler på GitHub, og 3. åpne PR.
     let mut waiting = false;
-    for (b, sha) in push_branches(&g, &dir, &fresh, &mut waiting) {
+    for (b, sha) in push_branches(&g, &dir, &fresh, &mut waiting, &mut errs) {
         match tauri::async_runtime::block_on(ensure_pr(&repo, &b, &sha)) {
             Ok(Some(n)) => done.push(format!("opened PR #{n} for {b}")),
             Ok(None) => {}
-            Err(e) => log(&e),
+            Err(e) => {
+                log(&e);
+                errs.push(e);
+            }
         }
     }
 
@@ -440,6 +479,9 @@ fn run(app: &AppHandle) -> Result<String, String> {
     sync_main(&g, &dir);
 
     FORCE.store(false, Ordering::SeqCst);
+    if !errs.is_empty() {
+        return Err(format!("Problem: {}", errs.join("; ")));
+    }
     if CODEX_BUSY.load(Ordering::SeqCst) {
         return Ok("Codex is working on the task in the background …".into());
     }
@@ -543,7 +585,7 @@ fn commit_dirty(g: &Git, wt: &Path, repo: &str) -> Result<Option<String>, String
 }
 
 /// Pusher codex/-grener med nye commits. Gir (gren, sha) for grener som er på GitHub.
-fn push_branches(g: &Git, dir: &Path, fresh: &[String], waiting: &mut bool) -> Vec<(String, String)> {
+fn push_branches(g: &Git, dir: &Path, fresh: &[String], waiting: &mut bool, errs: &mut Vec<String>) -> Vec<(String, String)> {
     let mut ready = Vec::new();
     let Ok(list) = g.ok(dir, &["for-each-ref", "--format=%(refname:short)%09%(objectname)%09%(committerdate:unix)", "refs/heads/codex/"]) else {
         return ready;
@@ -583,7 +625,10 @@ fn push_branches(g: &Git, dir: &Path, fresh: &[String], waiting: &mut bool) -> V
                 log(&format!("pushet {b}"));
                 ready.push((b.to_string(), sha.to_string()));
             }
-            Err(e) => log(&e),
+            Err(e) => {
+                log(&e);
+                errs.push(e);
+            }
         }
     }
     ready

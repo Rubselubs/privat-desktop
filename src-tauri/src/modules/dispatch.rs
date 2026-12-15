@@ -293,6 +293,8 @@ pub struct Item {
     reverted: bool,
     /// Samlet status for oppgaven: working | pr_open | failed | merged | publishing | published | publish_failed
     stage: String,
+    /// Hvorfor en oppgave feilet (vises i panelet)
+    reason: String,
     /// Versjon som er live (kun for nyeste publiserte)
     version: String,
 }
@@ -345,6 +347,7 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
             }
             .into(),
             version: String::new(),
+            reason: String::new(),
         });
     }
     let issues = gh(reqwest::Method::GET, &format!("/repos/{r}/issues?state=open&labels={LABEL}&per_page=15&sort=updated"), None).await?;
@@ -353,6 +356,7 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
             continue;
         }
         let who: Vec<&str> = i["assignees"].as_array().into_iter().flatten().filter_map(|a| a["login"].as_str()).collect();
+        let st = crate::modules::autogit::task_state(i["number"].as_u64().unwrap_or(0));
         out.push(Item {
             number: i["number"].as_u64().unwrap_or(0),
             title: i["title"].as_str().unwrap_or("").into(),
@@ -365,8 +369,9 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
             updated: i["updated_at"].as_str().unwrap_or("").into(),
             body: i["body"].as_str().unwrap_or("").chars().take(4000).collect(),
             reverted: i["labels"].as_array().into_iter().flatten().any(|l| l["name"].as_str() == Some("reverted")),
-            stage: "working".into(),
+            stage: if st.starts_with("failed:") { "failed".into() } else { "working".into() },
             version: String::new(),
+            reason: st.strip_prefix("failed:").unwrap_or("").to_string(),
         });
     }
     // Grener fra Codex som er pushet men ennå ikke har en PR (Codex Free åpner ikke PR selv).
@@ -401,6 +406,7 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
                 reverted: false,
                 stage: "working".into(),
                 version: String::new(),
+                reason: String::new(),
             });
         }
     }
@@ -450,6 +456,7 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
                 reverted: false,
                 stage: stage.into(),
                 version,
+                reason: String::new(),
             });
         }
     }

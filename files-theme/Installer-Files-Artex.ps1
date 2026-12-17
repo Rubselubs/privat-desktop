@@ -1,4 +1,4 @@
-﻿# Files (files.community) med Artex-stil (Privat Desktop)
+﻿# Files (files.community) med Artex-stil (Artex)
 # 1) Installerer Files med winget (hopper over hvis den finnes)
 # 2) Gir Files Artex-farger + et HUD-bakgrunnsbilde i Files sin egen innstillingsfil
 #    (tar kopi av den gamle først, så Angre-Files-Jarvis kan sette alt tilbake)
@@ -48,7 +48,7 @@ function Stopp-Files {
     }
 }
 
-# ---- Artex-fargen -> Files-farger (samme tabell som Privat Desktop, borders/files.rs) ----
+# ---- Artex-fargen -> Files-farger (samme tabell som Artex, borders/files.rs) ----
 function HslTilRgb([double]$h, [double]$s, [double]$l) {
     $h = ((($h % 360) + 360) % 360) / 360
     $q = if ($l -lt 0.5) { $l * (1 + $s) } else { $l + $s - $l * $s }
@@ -219,7 +219,7 @@ foreach ($kv in (Lag-Farger $farge).GetEnumerator()) { $json[$kv.Key] = $kv.Valu
 if ($bilde) { $json["AppThemeBackgroundImageSource"] = $bilde }
 New-Item -ItemType Directory -Force $innstMappe | Out-Null
 [IO.File]::WriteAllText($innstFil, (New-Object PSObject -Property $json | ConvertTo-Json -Depth 50), $utf8)
-# Privat Desktop finner Files via denne fila og holder fargen oppdatert.
+# Artex finner Files via denne fila og holder fargen oppdatert.
 [IO.File]::WriteAllText((Join-Path $mappe "sti.txt"), $innstFil, $utf8)
 Skriv "Artex-stil lagt inn (farge $farge)." Green
 
@@ -233,6 +233,6 @@ Skriv "  Files åpnes nå. Trykk tannhjulet (Innstillinger) > Avansert >"
 Skriv "  slå på 'Angi Files som standard filbehandler' (Set Files as the default file manager)."
 Skriv "  Da åpner Win+E og mapper seg i Files."
 Skriv "`nEr teksten mørk og vanskelig å lese: Innstillinger > Utseende > Tema > Mørk." Gray
-Skriv "Bytter du Artex-farge i Privat Desktop, får Files den nye fargen når Files-vinduene er lukket."
+Skriv "Bytter du Artex-farge i Artex, får Files den nye fargen når Files-vinduene er lukket."
 Skriv "Angre alt: dobbeltklikk Angre-Files-Jarvis.bat." Gray
 Slutt 0

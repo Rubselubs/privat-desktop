@@ -889,7 +889,7 @@ mod imp {
     /// bestemt vindu (hwnd ≠ 0), som "Avslutt oppgave" i Oppgavebehandling.
     /// Nettleser-apper (PWA) og Store-apper (ApplicationFrameHost) deler prosess med
     /// andre vinduer, så der lukkes bare vinduene (WM_CLOSE) i stedet. Utforsker og
-    /// Privat Desktop selv drepes aldri. Gir antall prosesser/vinduer som ble avsluttet.
+    /// Artex selv drepes aldri. Gir antall prosesser/vinduer som ble avsluttet.
     pub fn force_end(path: &str, hwnd: isize) -> Result<usize, String> {
         use windows::Win32::System::Diagnostics::ToolHelp::{
             CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,

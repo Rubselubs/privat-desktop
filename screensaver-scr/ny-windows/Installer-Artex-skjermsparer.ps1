@@ -1,5 +1,5 @@
 ﻿# Artex-skjermsparer: settes som Windows sin egen skjermsparer.
-# Når Privat Desktop kjører, holder den seg usynlig (appen viser sin animerte skjermsparer).
+# Når Artex kjører, holder den seg usynlig (appen viser sin animerte skjermsparer).
 # Når appen er lukket, viser den et mørkt Artex-bilde med klokke.
 # Kjør:  dobbeltklikk Installer-Artex-skjermsparer.bat   (trenger ikke administrator)
 
@@ -52,9 +52,9 @@ public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, 
     [void][PD.Spi]::SystemParametersInfo(17, 1, [IntPtr]::Zero, 3)                          # SPI_SETSCREENSAVEACTIVE
 
     Skriv "`nFerdig! Artex-skjermspareren starter etter $minutter minutter uten bruk." Green
-    Skriv " - Når Privat Desktop kjører, viser appen sin egen skjermsparer som før."
+    Skriv " - Når Artex kjører, viser appen sin egen skjermsparer som før."
     Skriv " - Når appen er lukket, viser Windows Artex-bildet med klokke."
-    Skriv " - Privat Desktop 0.14.15 eller nyere lar den stå på. (Eldre versjoner slår den av når appen starter.)"
+    Skriv " - Artex 0.14.15 eller nyere lar den stå på. (Eldre versjoner slår den av når appen starter.)"
     Skriv " - Endre ventetid: Innstillinger > Personalisering > Låseskjerm > Skjermsparer."
 
     $svar = Read-Host "`nVil du se den nå? (J/N)"

@@ -110,5 +110,18 @@ check('bubble-fullscreen', () => {
   return f && !/fullscreen_app_on_primary/.test(read(f)) ? ['bubble/mod.rs: topmost bubble must hide with win::fullscreen_app_on_primary() like the dock'] : [];
 });
 
+// 11. Rename safety: productName Artex needs the migration hook (old "Privat Desktop" install removed, autostart moved),
+// and identifier/updater must stay so existing installs still auto-update.
+check('product-rename', () => {
+  const out = []; const c = read(path.join(root, 'src-tauri/tauri.conf.json'));
+  if (!/"identifier":\s*"com\.privatdesktop\.app"/.test(c)) out.push('tauri.conf.json: identifier must stay com.privatdesktop.app (settings + updater depend on it)');
+  const h = read(path.join(root, 'src-tauri/windows/hooks.nsh'));
+  if (/"productName":\s*"Artex"/.test(c) && !/NSIS_HOOK_PREINSTALL[\s\S]*Uninstall\\Privat Desktop/.test(h)) out.push('hooks.nsh: PREINSTALL must remove the old "Privat Desktop" install (else two installs after update)');
+  const pw = read(path.join(root, '.github/workflows/publish.yml'));
+  const name = (c.match(/"productName":\s*"([^"]+)"/) || [])[1];
+  if (name && !pw.includes(`$B/${name}_`)) out.push(`publish.yml must copy "$B/${name}_<ver>_x64-setup.exe" (productName is "${name}")`);
+  return out;
+});
+
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

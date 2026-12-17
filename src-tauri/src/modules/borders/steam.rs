@@ -71,7 +71,7 @@ pub fn accent_css(hex: &str) -> String {
     ];
     let lines: Vec<String> = table.iter().map(|(n, sm, ll)| format!("  {n}: {} !important;", hsl_rgb(h, sm * js, *ll))).collect();
     format!(
-        "/* Skrevet av Privat Desktop. Artex-farge: {hex} */\n:root {{\n  --jh: {h:.1}deg !important;\n  --js: {js:.2} !important;\n{}\n}}\n",
+        "/* Skrevet av Artex. Artex-farge: {hex} */\n:root {{\n  --jh: {h:.1}deg !important;\n  --js: {js:.2} !important;\n{}\n}}\n",
         lines.join("\n")
     )
 }

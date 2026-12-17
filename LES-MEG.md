@@ -456,7 +456,7 @@ npm run build
 Installeren havner her:
 
 ```
-src-tauri\target\release\bundle\nsis\Privat Desktop_0.3.3_x64-setup.exe
+src-tauri\target\release\bundle\nsis\Artex_0.3.3_x64-setup.exe
 ```
 
 Dobbeltklikk den for å installere. Appen slår på **Start når Windows starter**

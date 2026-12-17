@@ -100,10 +100,10 @@ jobs:
         run: |
           set -e
           B=src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis
-          N=PrivatDesktop_${V}_x64-setup.exe
+          N=Artex_${V}_x64-setup.exe
           D=$RUNNER_TEMP/upd; rm -rf $D; mkdir $D
-          cp "$B/Privat Desktop_${V}_x64-setup.exe" "$D/$N"
-          SIG=$(cat "$B/Privat Desktop_${V}_x64-setup.exe.sig")
+          cp "$B/Artex_${V}_x64-setup.exe" "$D/$N"
+          SIG=$(cat "$B/Artex_${V}_x64-setup.exe.sig")
           python3 - "$V" "$N" "$SIG" "${NOTES:-New version}" "$D/latest.json" <<'PY'
           import json, sys, datetime
           v, n, sig, notes, out = sys.argv[1:]

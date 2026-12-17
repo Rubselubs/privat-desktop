@@ -1,4 +1,4 @@
-// Leser accent.json fra utvidelsesmappa (Privat Desktop skriver den når Artex-fargen endres)
+// Leser accent.json fra utvidelsesmappa (Artex skriver den når Artex-fargen endres)
 // og lagrer fargen i chrome.storage, så alle YT Music-/Docs-faner bytter farge med en gang.
 async function hent() {
   try {
@@ -22,7 +22,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, svar) => {
 chrome.runtime.onStartup.addListener(hent);
 chrome.runtime.onInstalled.addListener(hent);
 
-// Musikkpanelet i Privat Desktop: spiller.js sender status hit, vi sender den videre til appen
+// Musikkpanelet i Artex: spiller.js sender status hit, vi sender den videre til appen
 // (lokalt, 127.0.0.1) og får tilbake kommandoer (tilfeldig, gjenta, åpne spilleliste).
 chrome.runtime.onMessage.addListener((msg, _sender, svar) => {
   if (msg && msg.t === "pd-bridge") {

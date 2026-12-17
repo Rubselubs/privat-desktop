@@ -1,8 +1,8 @@
-﻿# CPU-temperatur til Privat Desktop via HWiNFO (gratis, signert driver som anti-cheat godtar).
+﻿# CPU-temperatur til Artex via HWiNFO (gratis, signert driver som anti-cheat godtar).
 # - Installerer HWiNFO64 med winget
 # - Setter HWiNFO til "bare sensorer", start minimert, delt minne på, ingen egen autostart/oppdatering
 # - Lager en oppgave UTEN utløser (PrivatDesktop\HWiNFO) som kjører som admin uten UAC-spørsmål.
-#   Privat Desktop starter den selv når systemmåleren åpnes. Ingenting legges i oppstart.
+#   Artex starter den selv når systemmåleren åpnes. Ingenting legges i oppstart.
 $ErrorActionPreference = 'Stop'
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Start-Process powershell -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
@@ -45,12 +45,12 @@ $a = New-ScheduledTaskAction -Execute $exe
 $p = New-ScheduledTaskPrincipal -UserId $bruker -LogonType Interactive -RunLevel Highest
 $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskPath '\PrivatDesktop\' -TaskName 'HWiNFO' -Action $a -Principal $p -Settings $s -Force | Out-Null
-Ok "Oppgave PrivatDesktop\HWiNFO (ingen utløser, starter bare når Privat Desktop ber om det)"
+Ok "Oppgave PrivatDesktop\HWiNFO (ingen utløser, starter bare når Artex ber om det)"
 
 Start-ScheduledTask -TaskPath '\PrivatDesktop\' -TaskName 'HWiNFO'
 Ok "HWiNFO startet. Første gang kan HWiNFO vise et velkomstvindu: trykk Start."
 Write-Host ""
 Write-Host "Gratisversjonen av HWiNFO slår av delt minne etter 12 timer. Vil du ha temp lenger:" -ForegroundColor Cyan
 Write-Host "  i HWiNFO sitt sensorvindu, høyreklikk CPU (Tctl/Tdie) eller CPU Package > Show in Gadget (huk av)."
-Write-Host "  Privat Desktop leser den også, uten tidsgrense."
+Write-Host "  Artex leser den også, uten tidsgrense."
 Read-Host "Trykk Enter for å avslutte"

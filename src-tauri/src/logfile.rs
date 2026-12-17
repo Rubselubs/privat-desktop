@@ -101,7 +101,7 @@ pub fn init() {
         SetUnhandledExceptionFilter(Some(on_crash));
     }
 
-    write(&format!("===== Privat Desktop {} starter =====", env!("CARGO_PKG_VERSION")));
+    write(&format!("===== Artex {} starter =====", env!("CARGO_PKG_VERSION")));
 }
 
 static PONG: AtomicU64 = AtomicU64::new(0);

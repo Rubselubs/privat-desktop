@@ -1,8 +1,8 @@
-﻿# Jarvis-tema for Discord (Privat Desktop)
+﻿# Artex-tema for Discord (Privat Desktop)
 # 1) Installerer Vencord (gratis tillegg som lar Discord bruke temaer), hvis det mangler.
 #    Har du BetterDiscord fra før, brukes det i stedet (du kan bare ha ett av dem).
-# 2) Legger inn Jarvis-temaet (midnight som grunnlag + rød HUD) og skrur det på.
-# Kjør:  powershell -ExecutionPolicy Bypass -File Installer-Discord-Jarvis.ps1
+# 2) Legger inn Artex-temaet (midnight som grunnlag + rød HUD) og skrur det på.
+# Kjør:  powershell -ExecutionPolicy Bypass -File Installer-Discord-Artex.ps1
 # Uoffisielt: Discord sine vilkår tillater ikke endrede klienter. Temaet er bare utseende
 # (ingen automatisering), og utestengelse for tema er svært sjelden, men risikoen finnes.
 param(
@@ -33,8 +33,8 @@ function Stopp-Discord {
 }
 function Start-Discord { Start-Process $discordExe -ArgumentList "--processStart", "Discord.exe" }
 
-# Jarvis-fargen (#rrggbb) -> --jh (fargetone) og --js (metning), samme regel som Privat Desktop
-function Jarvis-Farge {
+# Artex-fargen (#rrggbb) -> --jh (fargetone) og --js (metning), samme regel som Privat Desktop
+function Artex-Farge {
     $hex = "#ff3347"
     $innst = Join-Path $env:APPDATA "com.privatdesktop.app\settings.json"
     if (Test-Path $innst) {
@@ -65,15 +65,15 @@ function Lag-Tema {
         Skriv "Henter temaet fra GitHub..."
         $css = (Invoke-WebRequest "https://raw.githubusercontent.com/Rubselubs/privat-desktop/main/discord-theme/$temaNavn" -UseBasicParsing).Content
     }
-    $f = Jarvis-Farge
+    $f = Artex-Farge
     $css = ([regex]'--jh:[^;]*;').Replace($css, "--jh: $($f.jh);", 1)
     $css = ([regex]'--js:[^;]*;').Replace($css, "--js: $($f.js);", 1)
-    Skriv "Jarvis-farge: $($f.hex)"
+    Skriv "Artex-farge: $($f.hex)"
     return $css
 }
 
 # ---------------------------------------------------------------------------
-Skriv "`n=== Jarvis-tema for Discord ===" Cyan
+Skriv "`n=== Artex-tema for Discord ===" Cyan
 if (-not (Test-Path $discordExe)) {
     Skriv "Fant ikke Discord. Installer Discord først, og kjør dette på nytt." Red
     Slutt 1
@@ -109,7 +109,7 @@ if ($brukBD) {
         if ($p.PSObject.Properties["Jarvis"]) { $p.Jarvis = $true } else { $p | Add-Member Jarvis $true }
         [IO.File]::WriteAllText($fil, ($p | ConvertTo-Json -Depth 20), $utf8)
     }
-    $tilbake = "Discord -> Innstillinger -> Themes (BetterDiscord) -> skru av Jarvis."
+    $tilbake = "Discord -> Innstillinger -> Themes (BetterDiscord) -> skru av Artex."
 } else {
     # ---------- Vencord ----------
     $vcMappe = Join-Path $env:APPDATA "Vencord"
@@ -144,14 +144,14 @@ if ($brukBD) {
     if ($liste -notcontains $temaNavn) { $liste += $temaNavn }
     if ($v.PSObject.Properties["enabledThemes"]) { $v.enabledThemes = $liste } else { $v | Add-Member enabledThemes $liste }
     [IO.File]::WriteAllText($fil, (ConvertTo-Json $v -Depth 100), $utf8)
-    $tilbake = "Discord -> Innstillinger -> Vencord -> Themes -> skru av Jarvis."
+    $tilbake = "Discord -> Innstillinger -> Vencord -> Themes -> skru av Artex."
 }
 
-Skriv "Jarvis-temaet er lagt inn i $temaer" Green
+Skriv "Artex-temaet er lagt inn i $temaer" Green
 Skriv "Starter Discord..."
 Start-Discord
-Skriv "`nFerdig! Discord er nå i Jarvis-stil." Green
-Skriv "Bytter du Jarvis-farge i Privat Desktop, følger Discord etter av seg selv."
+Skriv "`nFerdig! Discord er nå i Artex-stil." Green
+Skriv "Bytter du Artex-farge i Privat Desktop, følger Discord etter av seg selv."
 Skriv "Forsvinner temaet etter en Discord-oppdatering: kjør dette skriptet på nytt."
 Skriv "Vil du tilbake til vanlig Discord: $tilbake"
 Slutt 0

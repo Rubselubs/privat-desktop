@@ -1,4 +1,4 @@
-//! Jarvis-tema i Steam (Millennium): skriver accent.css i temaet når Jarvis-fargen
+//! Artex-tema i Steam (Millennium): skriver accent.css i temaet når Artex-fargen
 //! endres, så Steam følger fargen med en gang (temaets jarvis.js leser fila hvert 3. s).
 //! Gjør ingenting hvis temaet ikke er installert.
 //! Samme for Discord-temaet (Vencord/BetterDiscord), som laster fila på nytt selv.
@@ -27,7 +27,7 @@ pub(super) fn hsl_rgb(h: f64, s: f64, l: f64) -> String {
     format!("{}, {}, {}", c(f(h + 1.0 / 3.0)), c(f(h)), c(f(h - 1.0 / 3.0)))
 }
 
-/// Jarvis-fargen som fargetone (grader) og metningsfaktor (js), som i appens CSS.
+/// Artex-fargen som fargetone (grader) og metningsfaktor (js), som i appens CSS.
 pub(super) fn hue_js(hex: &str) -> (String, f64, f64) {
     let hex = if hex.len() == 7 && hex.starts_with('#') && u32::from_str_radix(&hex[1..], 16).is_ok() { hex.to_lowercase() } else { "#ff3347".into() };
     let ch = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0) as f64 / 255.0;
@@ -51,7 +51,7 @@ pub(super) fn hue_js(hex: &str) -> (String, f64, f64) {
     (hex, h, js)
 }
 
-/// Samme innhold som Lag-AccentCss i steam-theme/Installer-Steam-Jarvis.ps1.
+/// Samme innhold som Lag-AccentCss i steam-theme/Installer-Steam-Artex.ps1.
 pub fn accent_css(hex: &str) -> String {
     let (hex, h, js) = hue_js(hex);
     let table: [(&str, f64, f64); 13] = [
@@ -71,15 +71,15 @@ pub fn accent_css(hex: &str) -> String {
     ];
     let lines: Vec<String> = table.iter().map(|(n, sm, ll)| format!("  {n}: {} !important;", hsl_rgb(h, sm * js, *ll))).collect();
     format!(
-        "/* Skrevet av Privat Desktop. Jarvis-farge: {hex} */\n:root {{\n  --jh: {h:.1}deg !important;\n  --js: {js:.2} !important;\n{}\n}}\n",
+        "/* Skrevet av Privat Desktop. Artex-farge: {hex} */\n:root {{\n  --jh: {h:.1}deg !important;\n  --js: {js:.2} !important;\n{}\n}}\n",
         lines.join("\n")
     )
 }
 
-/// Skriver fila hvis Jarvis-temaet finnes i Steam. Feil ignoreres.
+/// Skriver fila hvis Artex-temaet finnes i Steam. Feil ignoreres.
 pub fn write(hex: &str) {
     let Some(root) = crate::modules::jarvis::actions::steam_path() else { return };
-    let dir = std::path::Path::new(&root.replace('/', "\\")).join("millennium").join("themes").join("Jarvis").join("jarvis");
+    let dir = std::path::Path::new(&root.replace('/', "\\")).join("millennium").join("themes").join("Artex").join("jarvis");
     if !dir.is_dir() {
         return;
     }

@@ -1,4 +1,4 @@
-// Jarvis-farge: hele appen er tegnet i rødt, og fargen byttes ved å vri på fargetonen.
+// Artex-farge: hele appen er tegnet i rødt, og fargen byttes ved å vri på fargetonen.
 // CSS bruker --jh (fargetone) og --js (metning, 1 = full). Lerret (bakgrunnen)
 // bruker Accent.shift(r, g, b) for å gjøre om de røde fargene.
 (function () {
@@ -70,7 +70,7 @@
     anim = requestAnimationFrame(step);
   }
 
-  /** Gjør om en rød farge (r, g, b) til samme farge i valgt Jarvis-farge. Gir "r, g, b". */
+  /** Gjør om en rød farge (r, g, b) til samme farge i valgt Artex-farge. Gir "r, g, b". */
   A.shift = (r, g, b) => {
     const c = hexToHsl("#" + [r, g, b].map((x) => x.toString(16).padStart(2, "0")).join(""));
     if (c.s < 0.15) return `${r}, ${g}, ${b}`;

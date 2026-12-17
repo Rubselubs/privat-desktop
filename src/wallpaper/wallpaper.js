@@ -295,8 +295,8 @@ function showLive(L, anim) {
   else L.scene.stop();
 }
 
-// ---------- Jarvis-ramme rundt din egen bakgrunn ----------
-// Velger du en video/et bilde og har "Jarvis-ramme" på, vises den i en boks i
+// ---------- Artex-ramme rundt din egen bakgrunn ----------
+// Velger du en video/et bilde og har "Artex-ramme" på, vises den i en boks i
 // midten (tilpasset automatisk), med rød HUD og glød rundt.
 
 function applyFrame() {
@@ -358,7 +358,7 @@ async function swap(item) {
   if (L.dead) return;
   const fade = view.transition && old;
   // «Følg bakgrunnen»: finn fargen i det nye bildet NÅ, rett før det tones inn,
-  // så Jarvis-fargen skifter samtidig med bakgrunnen (ikke opptil 4 s etter).
+  // så Artex-fargen skifter samtidig med bakgrunnen (ikke opptil 4 s etter).
   reportColor(L);
   scheduleLock();
   L.el.classList.toggle("instant", !fade);
@@ -413,14 +413,14 @@ setInterval(async () => {
     if (want !== have || anim !== !!wantsAnimation() || !!v.focus !== !!view?.focus) refresh();
   } catch {}
 }, 5000);
-// Lyden fra PC-en (stolper + bølge) til Jarvis-scenen.
+// Lyden fra PC-en (stolper + bølge) til Artex-scenen.
 listen("audio-viz", (e) => {
   window.AudioViz = e.payload;
   window.AudioViz.at = performance.now();
 });
-// Vent på Jarvis-fargen før første bilde; tegn alt på nytt når fargen byttes.
+// Vent på Artex-fargen før første bilde; tegn alt på nytt når fargen byttes.
 (window.Accent?.ready || Promise.resolve()).then(refresh);
-// Ny Jarvis-farge: scenene farger seg selv om; tegn stoppede scener på nytt etterpå.
+// Ny Artex-farge: scenene farger seg selv om; tegn stoppede scener på nytt etterpå.
 window.addEventListener("accent-done", () => {
   try { cur?.scene?.drawOnce(); } catch {}
   try { frameScene?.drawOnce(); } catch {}
@@ -434,7 +434,7 @@ sampleCanvas.width = 64;
 sampleCanvas.height = 36;
 function dominantColor(L = cur) {
   if (!L || L.item.kind === "builtin") return null;
-  // Et levende bilde kan ha valgt Jarvis-farge selv («accent» i .live.json).
+  // Et levende bilde kan ha valgt Artex-farge selv («accent» i .live.json).
   if (/^#[0-9a-fA-F]{6}$/.test(L.accentHint || "")) return L.accentHint.toLowerCase();
   const src = L.video && L.video.readyState >= 2 ? L.video : L.img && L.img.complete && L.img.naturalWidth ? L.img : L.canvas;
   if (!src) return null;
@@ -495,9 +495,9 @@ if (isFirstMonitor) {
   }, 4000);
 }
 
-// ---------- Låseskjermen i Jarvis-stil ----------
-// Skjerm 1 tegner det som vises nå (bilde, video eller Jarvis-scenen) med en
-// Jarvis-ramme i din farge, og appen setter det som låseskjermbilde. Windows viser
+// ---------- Låseskjermen i Artex-stil ----------
+// Skjerm 1 tegner det som vises nå (bilde, video eller Artex-scenen) med en
+// Artex-ramme i din farge, og appen setter det som låseskjermbilde. Windows viser
 // det samme bildet (uskarpt) bak PIN-feltet når du logger inn.
 let lockT = 0;
 let lastLock = ""; // samme bilde + farge som sist: ikke lag nytt låseskjermbilde
@@ -536,7 +536,7 @@ async function makeLock(force = false) {
       const hex = window.Accent?.hex || "#ff3347";
       const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
       const u = Math.min(W, H) / 1000;
-      // Mørkere kanter, litt Jarvis-glød nederst.
+      // Mørkere kanter, litt Artex-glød nederst.
       const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) / 2);
       v.addColorStop(0, "rgba(0,0,0,0)");
       v.addColorStop(1, "rgba(0,0,0,0.6)");

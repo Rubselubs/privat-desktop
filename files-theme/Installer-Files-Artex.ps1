@@ -1,6 +1,6 @@
-﻿# Files (files.community) med Jarvis-stil (Privat Desktop)
+﻿# Files (files.community) med Artex-stil (Privat Desktop)
 # 1) Installerer Files med winget (hopper over hvis den finnes)
-# 2) Gir Files Jarvis-farger + et HUD-bakgrunnsbilde i Files sin egen innstillingsfil
+# 2) Gir Files Artex-farger + et HUD-bakgrunnsbilde i Files sin egen innstillingsfil
 #    (tar kopi av den gamle først, så Angre-Files-Jarvis kan sette alt tilbake)
 # 3) Åpner Files, så du kan slå på "standard filbehandler" med ett klikk (Files sin egen bryter)
 # Kjør:  dobbeltklikk Installer-Files-Jarvis.bat
@@ -48,7 +48,7 @@ function Stopp-Files {
     }
 }
 
-# ---- Jarvis-fargen -> Files-farger (samme tabell som Privat Desktop, borders/files.rs) ----
+# ---- Artex-fargen -> Files-farger (samme tabell som Privat Desktop, borders/files.rs) ----
 function HslTilRgb([double]$h, [double]$s, [double]$l) {
     $h = ((($h % 360) + 360) % 360) / 360
     $q = if ($l -lt 0.5) { $l * (1 + $s) } else { $l + $s - $l * $s }
@@ -97,7 +97,7 @@ function Lag-Farger([string]$hex) {
     return $ut
 }
 
-# ---- HUD-bakgrunnsbilde (gjennomsiktig PNG i Jarvis-fargen) ----
+# ---- HUD-bakgrunnsbilde (gjennomsiktig PNG i Artex-fargen) ----
 function Lag-Bilde([string]$hex, [string]$fil) {
     Add-Type -AssemblyName System.Drawing
     $r = [Convert]::ToInt32($hex.Substring(1, 2), 16)
@@ -148,7 +148,7 @@ function Lag-Bilde([string]$hex, [string]$fil) {
 }
 
 # ===========================================================================
-Skriv "`n=== Files med Jarvis-stil ===" Cyan
+Skriv "`n=== Files med Artex-stil ===" Cyan
 
 # 1) Installer Files
 $pkg = Finn-Files
@@ -174,7 +174,7 @@ if ($pkg) {
     Skriv "Files er installert." Green
 }
 
-# 2) Jarvis-stil i Files sin innstillingsfil
+# 2) Artex-stil i Files sin innstillingsfil
 $mappe = Join-Path $env:LOCALAPPDATA "PrivatDesktop\Files-Jarvis"
 Remove-Item (Join-Path $env:LOCALAPPDATA "PrivatDesktop\Files-Jarvis.av") -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $mappe | Out-Null
@@ -188,7 +188,7 @@ $kopi = Join-Path $mappe "user_settings.original.json"
 $ingen = Join-Path $mappe "user_settings.fantes-ikke"
 if (-not (Test-Path $kopi) -and -not (Test-Path $ingen)) {
     if (Test-Path $innstFil) { Copy-Item $innstFil $kopi -Force }
-    else { [IO.File]::WriteAllText($ingen, "Files hadde ingen innstillingsfil før Jarvis-stilen.", $utf8) }
+    else { [IO.File]::WriteAllText($ingen, "Files hadde ingen innstillingsfil før Artex-stilen.", $utf8) }
 }
 
 $farge = "#ff3347"
@@ -221,7 +221,7 @@ New-Item -ItemType Directory -Force $innstMappe | Out-Null
 [IO.File]::WriteAllText($innstFil, (New-Object PSObject -Property $json | ConvertTo-Json -Depth 50), $utf8)
 # Privat Desktop finner Files via denne fila og holder fargen oppdatert.
 [IO.File]::WriteAllText((Join-Path $mappe "sti.txt"), $innstFil, $utf8)
-Skriv "Jarvis-stil lagt inn (farge $farge)." Green
+Skriv "Artex-stil lagt inn (farge $farge)." Green
 
 # 3) Åpne Files og vis hvordan den blir standard
 $appId = "App"
@@ -233,6 +233,6 @@ Skriv "  Files åpnes nå. Trykk tannhjulet (Innstillinger) > Avansert >"
 Skriv "  slå på 'Angi Files som standard filbehandler' (Set Files as the default file manager)."
 Skriv "  Da åpner Win+E og mapper seg i Files."
 Skriv "`nEr teksten mørk og vanskelig å lese: Innstillinger > Utseende > Tema > Mørk." Gray
-Skriv "Bytter du Jarvis-farge i Privat Desktop, får Files den nye fargen når Files-vinduene er lukket."
+Skriv "Bytter du Artex-farge i Privat Desktop, får Files den nye fargen når Files-vinduene er lukket."
 Skriv "Angre alt: dobbeltklikk Angre-Files-Jarvis.bat." Gray
 Slutt 0

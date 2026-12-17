@@ -1,13 +1,13 @@
-﻿# Jarvis-skjermsparer: settes som Windows sin egen skjermsparer.
+﻿# Artex-skjermsparer: settes som Windows sin egen skjermsparer.
 # Når Privat Desktop kjører, holder den seg usynlig (appen viser sin animerte skjermsparer).
-# Når appen er lukket, viser den et mørkt Jarvis-bilde med klokke.
-# Kjør:  dobbeltklikk Installer-Jarvis-skjermsparer.bat   (trenger ikke administrator)
+# Når appen er lukket, viser den et mørkt Artex-bilde med klokke.
+# Kjør:  dobbeltklikk Installer-Artex-skjermsparer.bat   (trenger ikke administrator)
 
 $ErrorActionPreference = "Stop"
 $utf8 = New-Object System.Text.UTF8Encoding $false
 function Skriv($t, $farge = "Gray") { Write-Host $t -ForegroundColor $farge }
 
-Skriv "`n=== Jarvis-skjermsparer ===" Cyan
+Skriv "`n=== Artex-skjermsparer ===" Cyan
 try {
     $her = Split-Path -Parent $MyInvocation.MyCommand.Path
     $kilde = Join-Path $her "JarvisSkjermsparer.scr"
@@ -51,9 +51,9 @@ public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, 
     [void][PD.Spi]::SystemParametersInfo(15, [uint32]($minutter * 60), [IntPtr]::Zero, 3)   # SPI_SETSCREENSAVETIMEOUT
     [void][PD.Spi]::SystemParametersInfo(17, 1, [IntPtr]::Zero, 3)                          # SPI_SETSCREENSAVEACTIVE
 
-    Skriv "`nFerdig! Jarvis-skjermspareren starter etter $minutter minutter uten bruk." Green
+    Skriv "`nFerdig! Artex-skjermspareren starter etter $minutter minutter uten bruk." Green
     Skriv " - Når Privat Desktop kjører, viser appen sin egen skjermsparer som før."
-    Skriv " - Når appen er lukket, viser Windows Jarvis-bildet med klokke."
+    Skriv " - Når appen er lukket, viser Windows Artex-bildet med klokke."
     Skriv " - Privat Desktop 0.14.15 eller nyere lar den stå på. (Eldre versjoner slår den av når appen starter.)"
     Skriv " - Endre ventetid: Innstillinger > Personalisering > Låseskjerm > Skjermsparer."
 

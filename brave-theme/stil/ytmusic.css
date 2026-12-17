@@ -1,6 +1,6 @@
-/* Jarvis-laget for YouTube Music (Privat Desktop).
-   --jh = fargetone, --js = metning (settes av jarvis.js fra Jarvis-fargen i appen).
-   Grunnlaget (ytmusic-base.css) bruker --ctp-*-fargene; her blir de Jarvis-farger. */
+/* Artex-laget for YouTube Music (Privat Desktop).
+   --jh = fargetone, --js = metning (settes av jarvis.js fra Artex-fargen i appen).
+   Grunnlaget (ytmusic-base.css) bruker --ctp-*-fargene; her blir de Artex-farger. */
 
 html:not(.style-scope) {
   --jv-a: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 60%);
@@ -56,7 +56,7 @@ div#player-bar-background.style-scope.ytmusic-app-layout {
   box-shadow: 0 -2px 18px -6px var(--jv-glow) !important;
 }
 
-/* Tidslinja og volum i Jarvis-farge, med glød */
+/* Tidslinja og volum i Artex-farge, med glød */
 tp-yt-paper-slider#progress-bar.style-scope.ytmusic-player-bar,
 #volume-slider.ytmusic-player-bar,
 #expand-volume-slider.ytmusic-player-bar {

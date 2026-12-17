@@ -1,5 +1,5 @@
-//! Mikrofonen for «Jarvis»: et kort minne (ca. 12 s, bare i RAM) med lyd i 16 kHz,
-//! så kommandoen du sier rett etter «Jarvis» ikke går tapt. Ingenting lagres på disk
+//! Mikrofonen for «Artex»: et kort minne (ca. 12 s, bare i RAM) med lyd i 16 kHz,
+//! så kommandoen du sier rett etter «Artex» ikke går tapt. Ingenting lagres på disk
 //! og ingenting sendes før vekkeordet er hørt.
 //! WASAPI i delt modus: Discord og andre kan bruke den samme mikrofonen samtidig.
 
@@ -72,7 +72,7 @@ impl Mic {
         }
         while alive() {
             if let Err(e) = self.capture(&alive) {
-                crate::logfile::write(&format!("Jarvis-mikrofon: {e}"));
+                crate::logfile::write(&format!("Artex-mikrofon: {e}"));
                 std::thread::sleep(Duration::from_secs(3));
             }
         }
@@ -161,14 +161,14 @@ impl Mic {
         (s.len() >= RATE as usize / 2).then_some(s)
     }
 
-    /// Etter «Jarvis»: ta med setningen som nettopp ble sagt, og fortsett til du er stille.
-    /// None = du sa bare «Jarvis» og så ingenting.
+    /// Etter «Artex»: ta med setningen som nettopp ble sagt, og fortsett til du er stille.
+    /// None = du sa bare «Artex» og så ingenting.
     pub fn record_command(&self, phrase_secs: f32) -> Option<Vec<f32>> {
         let start = {
             let b = self.buf.lock().unwrap();
             b.total.saturating_sub(((phrase_secs.clamp(0.3, 8.0) + 1.2) * RATE as f32) as u64)
         };
-        // Var setningen lang, var kommandoen trolig med («Jarvis, åpne Steam»).
+        // Var setningen lang, var kommandoen trolig med («Artex, åpne Steam»).
         let long = phrase_secs > 1.3;
         let t0 = Instant::now();
         let mut heard = false;

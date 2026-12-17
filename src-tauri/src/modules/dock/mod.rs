@@ -698,7 +698,7 @@ pub async fn app_icon_png(path: String) -> Option<String> {
     Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(b)))
 }
 
-/// For «Jarvis»: start (eller hent fram) et program fra en snarvei/sti.
+/// For «Artex»: start (eller hent fram) et program fra en snarvei/sti.
 pub fn launch_path(path: &str) -> Result<(), String> {
     win::launch_or_focus(path)
 }

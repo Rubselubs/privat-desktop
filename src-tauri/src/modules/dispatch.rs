@@ -199,10 +199,10 @@ pub async fn dispatch_plan(text: String, st: State<'_, SettingsState>) -> Result
     })
 }
 
-/// Vanlig spørsmål (fra «Jarvis, …» eller Ask-modus). Ett svar, ingen historikk.
+/// Vanlig spørsmål (fra «Artex, …» eller Ask-modus). Ett svar, ingen historikk.
 #[tauri::command]
 pub async fn dispatch_ask(text: String, st: State<'_, SettingsState>) -> Result<String, String> {
-    let sys = "You are Jarvis, a helpful assistant on a Windows gaming PC. Answer briefly and clearly, in the language the question is in.";
+    let sys = "You are Artex, a helpful assistant on a Windows gaming PC. Answer briefly and clearly, in the language the question is in.";
     brain(&st, sys, &text, false).await
 }
 

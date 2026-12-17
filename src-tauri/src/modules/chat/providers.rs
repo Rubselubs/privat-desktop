@@ -565,13 +565,13 @@ async fn whisper_like(
     Ok(v["text"].as_str().unwrap_or("").trim().to_string())
 }
 
-/// «Jarvis»: gjør en talt kommando om til JSON (handling + mål) med en rask Groq-modell.
+/// «Artex»: gjør en talt kommando om til JSON (handling + mål) med en rask Groq-modell.
 pub async fn jarvis_intent(system: &str, command: &str) -> Result<Value, String> {
     let Some(api_key) = keys::get("groq") else {
         if let Some(g) = keys::get("gemini") {
             return gemini_intent(&g, system, command).await;
         }
-        return Err("Jarvis needs a Groq or Gemini key in the Tasks panel under ⚙.".to_string());
+        return Err("Artex needs a Groq or Gemini key in the Tasks panel under ⚙.".to_string());
     };
     let mut last = String::new();
     for model in ["openai/gpt-oss-20b", "openai/gpt-oss-120b"] {
@@ -610,7 +610,7 @@ pub async fn jarvis_intent(system: &str, command: &str) -> Result<Value, String>
                 return Ok(j);
             }
         }
-        last = "Groq gave a reply Jarvis didn't understand".into();
+        last = "Groq gave a reply Artex didn't understand".into();
     }
     Err(last)
 }
@@ -659,7 +659,7 @@ async fn gemini_transcribe(api_key: &str, audio: Vec<u8>, mime: &str, prompt: Op
     gemini_text(api_key, body).await
 }
 
-/// «Jarvis»-kommando til JSON med Gemini (når det ikke finnes noen Groq-nøkkel).
+/// «Artex»-kommando til JSON med Gemini (når det ikke finnes noen Groq-nøkkel).
 async fn gemini_intent(api_key: &str, system: &str, command: &str) -> Result<Value, String> {
     let body = json!({
         "systemInstruction": { "parts": [{ "text": system }] },
@@ -673,7 +673,7 @@ async fn gemini_intent(api_key: &str, system: &str, command: &str) -> Result<Val
             return Ok(j);
         }
     }
-    Err("Gemini gave a reply Jarvis didn't understand".into())
+    Err("Gemini gave a reply Artex didn't understand".into())
 }
 
 async fn gemini(req: Request, on: &mut (impl FnMut(Piece) + Send)) -> Result<Option<String>, String> {

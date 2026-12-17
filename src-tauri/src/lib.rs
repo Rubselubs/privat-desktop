@@ -95,7 +95,7 @@ pub fn run() {
             app.manage(modules::chat::ChatState::default());
             app.manage(modules::wallpaper::WallpaperState::default());
             app.manage(modules::dock::DockState::default());
-            // Må finnes før noe vindu lastes: chat/dokk spør Jarvis om status med en gang.
+            // Må finnes før noe vindu lastes: chat/dokk spør Artex om status med en gang.
             app.manage(modules::jarvis::JarvisState::default());
 
             // Første gang: slå på "start med Windows".
@@ -112,7 +112,7 @@ pub fn run() {
 
             let safe = SAFE.load(std::sync::atomic::Ordering::SeqCst);
             if safe {
-                logfile::write("SIKKER MODUS: en tidligere oppstart feilet. Uten skjermkort i appens vinduer, og uten boble, Jarvis, skjermsparer og lydvisualisering til neste versjon.");
+                logfile::write("SIKKER MODUS: en tidligere oppstart feilet. Uten skjermkort i appens vinduer, og uten boble, Artex, skjermsparer og lydvisualisering til neste versjon.");
             }
 
             logfile::write("oppstart: tray-ikon");
@@ -141,7 +141,7 @@ pub fn run() {
                 modules::audioviz::start(&handle);
                 logfile::write("oppstart: boble");
                 modules::bubble::start(&handle);
-                logfile::write("oppstart: Jarvis");
+                logfile::write("oppstart: Artex");
                 modules::jarvis::start(&handle);
                 logfile::write("oppstart: skjermsparer");
                 modules::screensaver::start(&handle);
@@ -361,7 +361,7 @@ fn register_hotkeys(app: &tauri::AppHandle) {
             log::warn!("Kunne ikke registrere hurtigtast {keys}: {e}");
         }
     }
-    // Hold inne = snakk til Jarvis (uten vekkeord), slipp = utfør.
+    // Hold inne = snakk til Artex (uten vekkeord), slipp = utfør.
     if !hk.voice.trim().is_empty() {
         let keys = hk.voice.clone();
         let res = gs.on_shortcut(keys.as_str(), move |app, _shortcut, event| {

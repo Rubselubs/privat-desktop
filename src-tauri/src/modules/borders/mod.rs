@@ -1,4 +1,4 @@
-//! Røde vinduskanter i Jarvis-stil på andre programmer (Brave, Discord, Utforsker …).
+//! Røde vinduskanter i Artex-stil på andre programmer (Brave, Discord, Utforsker …).
 //!
 //! Bruker Windows 11 sin egen innstilling for kantfarge (DWMWA_BORDER_COLOR),
 //! samme som Windows bruker for aksentfarge. Ingenting legges inn i programmene.
@@ -16,7 +16,7 @@ use crate::settings::SettingsState;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
-/// Jarvis-fargen som "#rrggbb" → (aktiv kant, inaktiv kant, tittellinje) som COLORREF (0x00BBGGRR).
+/// Artex-fargen som "#rrggbb" → (aktiv kant, inaktiv kant, tittellinje) som COLORREF (0x00BBGGRR).
 fn colors(hex: &str) -> (u32, u32, u32) {
     let v = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0xff3347);
     let (r, g, b) = ((v >> 16) & 255, (v >> 8) & 255, v & 255);
@@ -27,9 +27,9 @@ fn colors(hex: &str) -> (u32, u32, u32) {
     (pack(1.0), pack(0.44), pack(0.235))
 }
 
-/// Ny Jarvis-farge: kantene males på nytt av løkka under.
+/// Ny Artex-farge: kantene males på nytt av løkka under.
 pub fn set_accent(app: &AppHandle, hex: &str) {
-    // Steam (Millennium), Discord og Brave/YT Music/Docs (Jarvis-temaer) følger fargen.
+    // Steam (Millennium), Discord og Brave/YT Music/Docs (Artex-temaer) følger fargen.
     let h = hex.to_string();
     std::thread::spawn(move || {
         steam::write(&h);
@@ -220,7 +220,7 @@ mod imp {
 
     // COLORREF er 0x00BBGGRR
     use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
-    // Standard: #FF2A3E / #700A20 / mørk rød tittellinje. Byttes med Jarvis-fargen.
+    // Standard: #FF2A3E / #700A20 / mørk rød tittellinje. Byttes med Artex-fargen.
     static ACTIVE: AtomicU32 = AtomicU32::new(0x003E2AFF);
     static INACTIVE: AtomicU32 = AtomicU32::new(0x00200A70);
     static CAPTION: AtomicU32 = AtomicU32::new(0x0014063C);

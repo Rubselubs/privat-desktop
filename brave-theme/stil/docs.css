@@ -1,5 +1,5 @@
-/* Jarvis-laget for Google Docs (Privat Desktop).
-   Selve dokumentsiden røres IKKE (hvit side, vanlig tekst). Bare rammen rundt blir Jarvis:
+/* Artex-laget for Google Docs (Privat Desktop).
+   Selve dokumentsiden røres IKKE (hvit side, vanlig tekst). Bare rammen rundt blir Artex:
    mørk rød bakgrunn rundt siden, mørk topplinje/verktøylinje med rød HUD-linje.
    Topplinja gjøres mørk ved å snu fargene (invert), så alle ikoner og tekster blir lyse
    uten at vi må kjenne hver knapp. Farger INNE i den snudde delen er derfor skrevet
@@ -53,7 +53,7 @@ html:has(#docs-editor) .kix-appview-editor {
   border: 1px solid hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 40% / 0.55) !important;
   border-radius: 3px !important;
 }
-/* Del-knappen i Jarvis-farge (speilvendt: blir rød med lys tekst) */
+/* Del-knappen i Artex-farge (speilvendt: blir rød med lys tekst) */
 #docs-titlebar-share-client-button .jfk-button,
 #docs-titlebar-share-client-button .jfk-button.jfk-button-hover {
   background: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 50%) !important;

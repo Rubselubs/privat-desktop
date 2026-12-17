@@ -209,7 +209,7 @@ pub fn hide_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
         crate::shared_webview::set_low_memory(&win, true);
         // Skjulte paneler bruker minne (Claude-panelet en hel nettleser). Har det vært
         // skjult i 5 minutter, lukkes det helt; neste gang lages det på nytt.
-        // (Chatten beholdes: Jarvis sender spørsmål dit.)
+        // (Chatten beholdes: Artex sender spørsmål dit.)
         if ["music", "sysmon", "wallpapers", "claude", "bdo"].contains(&label) {
             let (a, l) = (app.clone(), label.to_string());
             std::thread::spawn(move || {

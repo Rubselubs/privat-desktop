@@ -1,5 +1,5 @@
-//! Jarvis-tema i filutforskeren «Files» (files.community): farger + HUD-bakgrunnsbilde
-//! i Files sin egen innstillingsfil, så Files følger Jarvis-fargen.
+//! Artex-tema i filutforskeren «Files» (files.community): farger + HUD-bakgrunnsbilde
+//! i Files sin egen innstillingsfil, så Files følger Artex-fargen.
 //!
 //! Gjør bare noe hvis Installer-Files-Jarvis.ps1 er kjørt: den lager
 //! %LOCALAPPDATA%\PrivatDesktop\Files-Jarvis\sti.txt med stien til Files sin user_settings.json.
@@ -251,7 +251,7 @@ fn apply(hex: &str) -> bool {
     true
 }
 
-/// Ny Jarvis-farge. Skrives med en gang, eller når Files lukkes.
+/// Ny Artex-farge. Skrives med en gang, eller når Files lukkes.
 pub fn set(hex: &str) {
     *PENDING.lock().unwrap() = Some(hex.to_string());
 }

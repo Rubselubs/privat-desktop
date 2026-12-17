@@ -1,4 +1,4 @@
-﻿# Angre Files med Jarvis-stil
+﻿# Angre Files med Artex-stil
 # 1) Vanlig Filutforsker tilbake (fjerner bare Files sine egne "åpne mappe"-oppføringer i HKCU)
 # 2) Files sine gamle innstillinger tilbake, og Privat Desktop slutter å endre Files
 # 3) Spør om Files skal avinstalleres
@@ -8,7 +8,7 @@ $ErrorActionPreference = "Continue"
 $utf8 = New-Object System.Text.UTF8Encoding $false
 function Skriv($t, $farge = "Gray") { Write-Host $t -ForegroundColor $farge }
 
-Skriv "`n=== Angre Files med Jarvis-stil ===" Cyan
+Skriv "`n=== Angre Files med Artex-stil ===" Cyan
 
 $pkg = Get-AppxPackage -ErrorAction SilentlyContinue |
     Where-Object { -not $_.IsFramework -and $_.InstallLocation -and
@@ -42,7 +42,7 @@ foreach ($k in $nokler) {
 if ($fjernet) { Skriv "Filutforsker er standard igjen." Green } else { Skriv "Files var ikke satt som standard. Filutforsker er standard." Green }
 
 # 2) Innstillingene i Files tilbake
-# Si fra til Privat Desktop at Files ikke skal få Jarvis-stil igjen (Installer-skriptet fjerner dette).
+# Si fra til Privat Desktop at Files ikke skal få Artex-stil igjen (Installer-skriptet fjerner dette).
 New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA "PrivatDesktop") | Out-Null
 [IO.File]::WriteAllText((Join-Path $env:LOCALAPPDATA "PrivatDesktop\Files-Jarvis.av"), "av", $utf8)
 $mappe = Join-Path $env:LOCALAPPDATA "PrivatDesktop\Files-Jarvis"

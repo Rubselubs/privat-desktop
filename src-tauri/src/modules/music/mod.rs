@@ -238,7 +238,7 @@ pub async fn music_command(
             let rep = music.ytm_repeat.clone();
             blocking(move || match cmd.as_str() {
                 "shuffle" | "repeat" => {
-                    // Helst via Jarvis-utvidelsen i YouTube Music (trykker knappen inne i siden).
+                    // Helst via Artex-utvidelsen i YouTube Music (trykker knappen inne i siden).
                     if bridge::alive() {
                         bridge::send(serde_json::json!({ "cmd": cmd }));
                         return Ok(());
@@ -248,7 +248,7 @@ pub async fn music_command(
                     }
                     // Nettleseren støtter det ikke via Windows: trykk knappen i YouTube Music.
                     let m = ytm::press(&cmd).map_err(|_| match bridge::ever_seen() {
-                        None => "The Jarvis extension in Brave isn't connected. Open brave://extensions and click Reload (⟳) on the Jarvis extension, then try again.".to_string(),
+                        None => "The Artex extension in Brave isn't connected. Open brave://extensions and click Reload (⟳) on the Artex extension, then try again.".to_string(),
                         Some(_) => "Lost the connection to YouTube Music in Brave. Is it still open?".to_string(),
                     })?;
                     if cmd == "repeat" {

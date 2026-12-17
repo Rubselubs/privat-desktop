@@ -442,7 +442,7 @@ async function dockMenu() {
     },
     {
       id: "borders",
-      text: "Jarvis borders on apps",
+      text: "Artex borders on apps",
       checked: borders,
       action: async () => {
         borders = !borders;
@@ -451,7 +451,7 @@ async function dockMenu() {
     },
     {
       id: "accent",
-      text: "Jarvis-farge",
+      text: "Artex-farge",
       items: [
         {
           id: "acc-auto",
@@ -469,7 +469,7 @@ async function dockMenu() {
         { item: "Separator" },
         {
           id: "acc-win",
-          text: "Windows color follows Jarvis",
+          text: "Windows color follows Artex",
           checked: !!winAcc,
           action: () => invoke("win_accent_set_enabled", { on: !winAcc }),
         },
@@ -483,13 +483,13 @@ async function dockMenu() {
     },
     {
       id: "lock",
-      text: "Jarvis-style lock screen (follows the wallpaper)",
+      text: "Artex-style lock screen (follows the wallpaper)",
       checked: !!lock,
       action: () => invoke("lockscreen_set_enabled", { on: !lock }),
     },
     {
       id: "focus",
-      text: "Focus mode in games (still image + Jarvis red)",
+      text: "Focus mode in games (still image + Artex red)",
       checked: !!focus,
       action: () => invoke("focus_set_enabled", { on: !focus }),
     },
@@ -547,7 +547,7 @@ function screensaverMenu(ss) {
     items: [
       {
         id: "ss-on",
-        text: "Jarvis screensaver",
+        text: "Artex screensaver",
         checked: !!ss.enabled,
         action: () => invoke("screensaver_set", { enabled: !ss.enabled }),
       },

@@ -1,4 +1,4 @@
-//! Lydboost: Jarvis-panel som styrer Equalizer APO (gratis lyd-driver for Windows).
+//! Lydboost: Artex-panel som styrer Equalizer APO (gratis lyd-driver for Windows).
 //! Appen skriver sin egen fil `privat-desktop.txt` i Equalizer APO sin config-mappe
 //! og legger `Include: privat-desktop.txt` nederst i config.txt. Peace og Editor
 //! kan fortsatt brukes ved siden av; vi rører bare vår egen linje og fil.

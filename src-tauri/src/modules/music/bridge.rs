@@ -1,4 +1,4 @@
-//! Bro til YouTube Music via Jarvis-utvidelsen i Brave (brave-theme/stil/spiller*.js).
+//! Bro til YouTube Music via Artex-utvidelsen i Brave (brave-theme/stil/spiller*.js).
 //!
 //! Utvidelsen spør http://127.0.0.1:47811/ytm med status (gjenta-modus, om noe spiller,
 //! spillelistene i biblioteket). Vi holder svaret i opptil 20 s til panelet har en kommando

@@ -1,12 +1,12 @@
-//! «Jarvis»-stemmekommandoer.
+//! «Artex»-stemmekommandoer.
 //!
-//! Si «Jarvis» (og gjerne kommandoen i samme slengen): «Jarvis, åpne Arena Breakout»,
-//! «Jarvis, jeg vil se på CaseOh».
+//! Si «Artex» (og gjerne kommandoen i samme slengen): «Artex, åpne Arena Breakout»,
+//! «Artex, jeg vil se på CaseOh».
 //!
 //!  1. Vekkeordet høres LOKALT av Windows sin egen talegjenkjenning (wake.rs).
-//!     Ingenting sendes noe sted før du har sagt «Jarvis».
+//!     Ingenting sendes noe sted før du har sagt «Artex».
 //!  2. Mikrofonen holdes i et kort minne (ca. 12 s, bare i RAM, mic.rs), så kommandoen
-//!     du sa rett etter «Jarvis» er med. Etter vekkeordet tas det opp til du er stille.
+//!     du sa rett etter «Artex» er med. Etter vekkeordet tas det opp til du er stille.
 //!  3. Opptaket går til Groq Whisper (tale → tekst), og en rask Groq-modell gjør
 //!     teksten om til en handling (intent.rs).
 //!  4. Handlingen utføres (actions.rs): starte spill/programmer (Steam, Start-menyen,
@@ -42,7 +42,7 @@ pub struct Status {
     /// off | idle | listening | thinking | done | error
     pub state: String,
     pub text: String,
-    /// Det Jarvis hørte (vises lite under).
+    /// Det Artex hørte (vises lite under).
     pub heard: String,
 }
 
@@ -99,13 +99,13 @@ pub(crate) fn alive(app: &AppHandle, g: u32) -> bool {
 
 /// Noe gikk galt ved oppstart (f.eks. mangler engelsk talegjenkjenning).
 pub(crate) fn report_problem(app: &AppHandle, msg: &str) {
-    crate::logfile::write(&format!("Jarvis: {msg}"));
+    crate::logfile::write(&format!("Artex: {msg}"));
     *app.state::<JarvisState>().problem.lock().unwrap() = msg.to_string();
     show_status(app, "error", &format!("Artex isn't working: {msg}"), "");
     hide_later(app, 12);
 }
 
-/// Kalles når Windows har hørt «Jarvis». `phrase_secs` = hvor lang hele setningen var.
+/// Kalles når Windows har hørt «Artex». `phrase_secs` = hvor lang hele setningen var.
 #[cfg(windows)]
 pub(crate) fn on_wake(app: &AppHandle, g: u32, phrase_secs: f32) {
     let st = app.state::<JarvisState>();
@@ -172,7 +172,7 @@ fn process(app: &AppHandle, samples: Vec<f32>) {
 }
 
 /// Hold inne hurtigtasten (Ctrl+Alt+V) og snakk, slipp = utfør. Ingen vekkeord nødvendig,
-/// så det virker selv når Windows ikke hører «Jarvis».
+/// så det virker selv når Windows ikke hører «Artex».
 pub fn push_to_talk(app: &AppHandle, pressed: bool) {
     #[cfg(windows)]
     {
@@ -220,7 +220,7 @@ pub fn push_to_talk(app: &AppHandle, pressed: bool) {
     let _ = (app, pressed);
 }
 
-/// Fjerner «Jarvis» (og «hei/hey/ok») først i teksten.
+/// Fjerner «Artex» (og «hei/hey/ok») først i teksten.
 fn strip_wake(text: &str) -> String {
     let mut t = text.trim().to_string();
     loop {
@@ -255,7 +255,7 @@ pub(crate) fn show_status(app: &AppHandle, state: &str, text: &str, heard: &str)
     *app.state::<JarvisState>().status.lock().unwrap() = s.clone();
     app.state::<JarvisState>().shown.fetch_add(1, Ordering::SeqCst);
     if let Err(e) = ensure_window(app) {
-        log::warn!("Jarvis-feltet: {e}");
+        log::warn!("Artex-feltet: {e}");
         return;
     }
     let _ = app.emit_to(LABEL, "jarvis-state", &s);
@@ -377,9 +377,9 @@ mod tests {
     use super::*;
     #[test]
     fn strips() {
-        assert_eq!(strip_wake("Jarvis, åpne Arena Breakout."), "åpne Arena Breakout");
-        assert_eq!(strip_wake("Hey Jarvis jeg vil se på CaseOh"), "jeg vil se på CaseOh");
-        assert_eq!(strip_wake("Jarvisen åpne steam"), "åpne steam");
-        assert_eq!(strip_wake("Jarvis."), "");
+        assert_eq!(strip_wake("Artex, åpne Arena Breakout."), "åpne Arena Breakout");
+        assert_eq!(strip_wake("Hey Artex jeg vil se på CaseOh"), "jeg vil se på CaseOh");
+        assert_eq!(strip_wake("Artexen åpne steam"), "åpne steam");
+        assert_eq!(strip_wake("Artex."), "");
     }
 }

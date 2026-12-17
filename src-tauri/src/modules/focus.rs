@@ -1,6 +1,6 @@
 //! Fokusmodus: når et spill har vært i fokus i 10 sekunder, bytter alle
-//! bakgrunnene til ett stillbilde (mørkt Jarvis-bilde, ingen video = mer FPS),
-//! og appen går over i Jarvis-rødt. Når du har vært ute av spillet i 4 sekunder,
+//! bakgrunnene til ett stillbilde (mørkt Artex-bilde, ingen video = mer FPS),
+//! og appen går over i Artex-rødt. Når du har vært ute av spillet i 4 sekunder,
 //! kommer alt tilbake som før. Ingenting lagres i innstillingene mens det står på
 //! (fargen, låseskjermen og «Følg bakgrunnen» røres ikke).
 

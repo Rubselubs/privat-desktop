@@ -235,7 +235,7 @@ const Panel = {
         <div class="row"><label>Open this panel by</label><select data-bsel="bubble_open"></select></div>
         ${B.show ? `<div class="row"><label>Show in the circle</label><select data-bsel="bubble_show"></select></div>` : ""}
         <p class="hint">Hover the circle to open the panel again. Shift+Alt+W turns this on or off for all panels.</p>
-        <h3>Jarvis color</h3>
+        <h3>Artex color</h3>
         <div class="accent-row" data-accent></div>
         <div class="row"><label>Follow the wallpaper (shifts color smoothly)</label><input type="checkbox" data-accent-auto></div>
         <p class="hint">Applies to the whole app: the dock, the panels, the wallpaper and the window borders.</p>

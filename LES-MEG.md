@@ -51,15 +51,15 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   tema (rød HUD som standard, mørk lilla, svart, lys), auto-skjul, fast instruks til AI-en, hvor mye Claude skal tenke.
 - Kodeblokker får en **Kopier**-knapp, og hvert svar kan kopieres.
 
-## Nytt i 0.4: Jarvis-bakgrunn og app-dokk
+## Nytt i 0.4: Artex-bakgrunn og app-dokk
 
-- **Jarvis rød** (innebygd bakgrunn): et rødt, animert HUD med reaktor-ringer, radar, klokke og dato.
+- **Artex rød** (innebygd bakgrunn): et rødt, animert HUD med reaktor-ringer, radar, klokke og dato.
   Laget fra bunnen av i appen (ingen filer trengs). Velg den i *Bakgrunner* under kategorien **Innebygd**.
   Den tegner maks 30 bilder i sekundet og fryser når et spill er i fullskjerm, akkurat som videoene.
-- **Jarvis-ramme rundt din egen bakgrunn**: velger du en video eller et bilde, vises den i en boks i
+- **Artex-ramme rundt din egen bakgrunn**: velger du en video eller et bilde, vises den i en boks i
   midten, tilpasset automatisk, med rød glød og HUD rundt. Under *Innstillinger* → **Rammestørrelse**
   bestemmer du hvor mye plass rammen tar (0 % = bakgrunnen over hele skjermen). Slå av med
-  **Jarvis-ramme rundt bakgrunnen**.
+  **Artex-ramme rundt bakgrunnen**.
 - **Dokken erstatter oppgavelinja** (0.7):
   - **Start-knapp** til venstre (åpner Start med søk; høyreklikk = søk direkte).
   - Appene som er **festet på Windows-oppgavelinja** hentes inn. Åpne programmer som ikke er festet,
@@ -80,7 +80,7 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   - Dokken skjules mens et spill er i fullskjerm.
   - Når du avslutter, kommer oppgavelinja tilbake. **Krasjer appen** og linja er borte: start appen igjen,
     eller trykk Ctrl+Shift+Esc → Kjør ny oppgave → skriv `explorer`.
-- **Røde vinduskanter** (Windows 11): andre programmer (Brave, Discord …) får rød kant i Jarvis-stil,
+- **Røde vinduskanter** (Windows 11): andre programmer (Brave, Discord …) får rød kant i Artex-stil,
   klar rød på vinduet du bruker og mørkere rød på de andre. Spill i fullskjerm/borderless og Black Desert
   røres aldri. Av/på i tray-menyen eller under ⚙ i dokken. Vanlige farger kommer tilbake når du slår det av.
 - **Ollama raskere** (0.6): qwen3 og lignende modeller hopper nå over den lange «tenke»-fasen.
@@ -160,8 +160,8 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
 
 ## Nytt i 0.13.9
 
-- **Tale og Jarvis med bare Gemini-nøkkel:** har du ingen Groq-nøkkel, bruker
-  mikrofonknappen og Jarvis Gemini i stedet. Groq brukes fortsatt når den finnes (raskere).
+- **Tale og Artex med bare Gemini-nøkkel:** har du ingen Groq-nøkkel, bruker
+  mikrofonknappen og Artex Gemini i stedet. Groq brukes fortsatt når den finnes (raskere).
 - **App-ikoner i boblen/dokken:** ikoner som er funnet én gang lagres, så de ikke
   forsvinner etter omstart. Brave-apper festet fra åpne vinduer finner nå ikonet sitt.
 
@@ -174,19 +174,19 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
 ## Nytt i 0.13.7
 
 - **Flere skjermer / stor TV:** bakgrunnen ble koblet på igjen hvert 3. sekund når
-  du har mer enn én skjerm (det så ut som glitching). Fikset. Jarvis-bakgrunnen tegnes
+  du har mer enn én skjerm (det så ut som glitching). Fikset. Artex-bakgrunnen tegnes
   maks 2560 piksler bredt på 4K, så den går jevnere.
 - **TV som går i dvale:** når en skjerm forsvinner, venter appen 20 sekunder før den
   flytter noe. Da slutter løkka der TV-en våkner igjen fordi appen flytter seg.
 
 ## Nytt i 0.13.6
 
-- **Fikset krasjet ved oppstart** (Jarvis-tilstanden ble brukt før den fantes).
+- **Fikset krasjet ved oppstart** (Artex-tilstanden ble brukt før den fantes).
 
 ## Nytt i 0.13.5
 
 - **Sikker modus:** hvis appen ikke fikk lastet vinduene sine forrige gang, starter
-  den neste gang uten GPU (og uten boble, Jarvis og skjermsparer). Hvis det heller
+  den neste gang uten GPU (og uten boble, Artex og skjermsparer). Hvis det heller
   ikke går, hoppes også bakgrunnen over. Start appen på nytt én–to ganger hvis den krasjer.
 - **Bakgrunnen kommer tilbake** av seg selv når du bytter Windows-bakgrunn
   (f.eks. til ensfarget svart) eller Explorer starter på nytt.
@@ -194,7 +194,7 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
 ## Nytt i 0.13.4
 
 - Fikset krasj ved oppstart i 0.13.2/0.13.3 (boblen delte nettleser-mappe med bakgrunnen).
-- **Sikker modus:** krasjer appen ved oppstart, starter den neste gang uten boble, Jarvis-stemme, skjermsparer og
+- **Sikker modus:** krasjer appen ved oppstart, starter den neste gang uten boble, Artex-stemme, skjermsparer og
   lydvisualisering, til neste versjon kommer. Da kan den alltid oppdatere seg selv.
 
 ## Nytt i 0.13.3
@@ -208,20 +208,20 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
   stoppet den). Snarveier som pekte til gamle stier (f.eks. etter ny Windows) finnes igjen automatisk, også i dokken.
   Apper som ikke finnes lenger vises grå med stiplet kant: høyreklikk → *Fjern fra boblen*.
 
-## Nytt i 0.13.1: Låseskjerm i Jarvis-stil og alltid autostart
+## Nytt i 0.13.1: Låseskjerm i Artex-stil og alltid autostart
 
-- **Låseskjermen** viser bakgrunnen du har nå, med Jarvis-hjørner, linjer og reaktor-ringer i din Jarvis-farge
-  (Jarvis-scenen vises som den er). Den oppdateres når bakgrunnen eller fargen bytter.
+- **Låseskjermen** viser bakgrunnen du har nå, med Artex-hjørner, linjer og reaktor-ringer i din Artex-farge
+  (Artex-scenen vises som den er). Den oppdateres når bakgrunnen eller fargen bytter.
 - **PIN-/innloggingsskjermen** bruker det samme bildet bak PIN-feltet (Windows gjør det uskarpt). Selve PIN-feltet,
   klokka og knappene kan ikke endres av apper. Står låseskjermen på *Windows Spotlight*, tar appen over med bildet.
-- Av/på: ⚙ i dokken → *Låseskjerm i Jarvis-stil*.
+- Av/på: ⚙ i dokken → *Låseskjerm i Artex-stil*.
 - **Start med Windows** slås nå alltid på når appen installeres eller oppdateres (også hvis den var slått av i
   Oppgavebehandling → Oppstartsapper).
 
 ## Nytt i 0.12.3
 
-- Har du Jarvis-temaet for **Steam** (Millennium), følger Steam nå Jarvis-fargen med en gang du bytter den
-  (også «Følg bakgrunnen»). Det samme gjelder Jarvis-temaet for **Discord** (Vencord eller BetterDiscord).
+- Har du Artex-temaet for **Steam** (Millennium), følger Steam nå Artex-fargen med en gang du bytter den
+  (også «Følg bakgrunnen»). Det samme gjelder Artex-temaet for **Discord** (Vencord eller BetterDiscord).
   Uten temaene skjer ingenting.
 
 ## Nytt i 0.12.2: Systemstatusfeltet (^) som på oppgavelinja
@@ -270,31 +270,31 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
 
 ## Nytt i 0.10.1
 
-- **«Følg bakgrunnen» i takt:** Jarvis-fargen finnes i det nye bildet idet det er lastet, rett før det tones inn,
+- **«Følg bakgrunnen» i takt:** Artex-fargen finnes i det nye bildet idet det er lastet, rett før det tones inn,
   og fargen glir over på samme tid som bildet (under 1 sekund). Før kunne det ta opptil 4 sekunder.
 
 ## Nytt i 0.10.0: «Artex»-stemmekommandoer (tidligere «Jarvis»; begge vekkeordene virker)
 
-- Si **«Jarvis»** og hva du vil, gjerne i samme slengen:
-  «Jarvis, åpne Arena Breakout», «Jarvis, jeg vil se på CaseOh», «Jarvis, neste sang»,
-  «Jarvis, søk etter patch notes for Tarkov», «Jarvis, hvor mye er klokka i Tokyo?».
-  Du kan også si «Jarvis», vente til feltet **Lytter …** dukker opp øverst på skjermen, og så si kommandoen.
-- Jarvis kan: starte **Steam-spill** (finner alle installerte spill selv), programmer i **Start-menyen** og i **dokken**,
+- Si **«Artex»** og hva du vil, gjerne i samme slengen:
+  «Artex, åpne Arena Breakout», «Artex, jeg vil se på CaseOh», «Artex, neste sang»,
+  «Artex, søk etter patch notes for Tarkov», «Artex, hvor mye er klokka i Tokyo?».
+  Du kan også si «Artex», vente til feltet **Lytter …** dukker opp øverst på skjermen, og så si kommandoen.
+- Artex kan: starte **Steam-spill** (finner alle installerte spill selv), programmer i **Start-menyen** og i **dokken**,
   åpne en **YouTube-kanal** eller et YouTube-søk, åpne **nettsider**, **Google-søk**, styre **musikken**
   (spill/pause, neste, forrige) og sende spørsmål til **AI-chatten**.
-- **Personvern:** ordet «Jarvis» høres **lokalt** av Windows sin egen talegjenkjenning. Ingenting sendes
-  før du har sagt «Jarvis». Da sendes bare den korte kommandoen til Groq (samme gratis nøkkel som chatten).
-  Mikrofonen holdes i et kort minne på ca. 12 sekunder i RAM, aldri på disk, så kommandoen etter «Jarvis» kommer med.
-  Windows viser mikrofon-ikonet ved klokka så lenge Jarvis er på.
-- **Discord** virker som før: Windows deler mikrofonen. Bruker du headset, hører ikke Jarvis det vennene dine sier.
-- **Av/på:** ⚙ i dokken → *«Jarvis»-stemmekommandoer*, eller ⚙ i AI-chatten.
+- **Personvern:** ordet «Artex» høres **lokalt** av Windows sin egen talegjenkjenning. Ingenting sendes
+  før du har sagt «Artex». Da sendes bare den korte kommandoen til Groq (samme gratis nøkkel som chatten).
+  Mikrofonen holdes i et kort minne på ca. 12 sekunder i RAM, aldri på disk, så kommandoen etter «Artex» kommer med.
+  Windows viser mikrofon-ikonet ved klokka så lenge Artex er på.
+- **Discord** virker som før: Windows deler mikrofonen. Bruker du headset, hører ikke Artex det vennene dine sier.
+- **Av/på:** ⚙ i dokken → *«Artex»-stemmekommandoer*, eller ⚙ i AI-chatten.
 - **Krever** engelsk talegjenkjenning i Windows (følger med de fleste PC-er). Mangler den, sier feltet fra:
   Innstillinger → Tid og språk → Språk og område → legg til *English (United States)* med *Talegjenkjenning*.
 
-## Nytt i 0.9.5: Jarvis-farge som følger bakgrunnen
+## Nytt i 0.9.5: Artex-farge som følger bakgrunnen
 
-- **⚙ i dokken → Jarvis-farge → Følg bakgrunnen** (eller avkrysningen i panelenes ⚙).
-- Appen finner fargen som dekker mest av bakgrunnen din (bilde eller video), og hele Jarvis
+- **⚙ i dokken → Artex-farge → Følg bakgrunnen** (eller avkrysningen i panelenes ⚙).
+- Appen finner fargen som dekker mest av bakgrunnen din (bilde eller video), og hele Artex
   glir mykt over til den. Når bakgrunnen byttes, følger fargen etter.
 - Grå/svart-hvite bakgrunner beholder fargen du hadde. Velger du en fast farge, slås «Følg bakgrunnen» av.
 - Fargebytter skjer nå med en myk overgang, uten at bakgrunnen lastes på nytt.
@@ -307,7 +307,7 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
 
 ## Nytt i 0.9.3: Bakgrunnen danser til musikken
 
-- Bølgelinja og stolpene nederst i Jarvis-bakgrunnen følger nå lyden fra PC-en din
+- Bølgelinja og stolpene nederst i Artex-bakgrunnen følger nå lyden fra PC-en din
   (det som spilles i høyttalerne/headsettet: musikk, YouTube, spill …).
 - Når det er stille, blir de rolige og lave igjen.
 - Appen hører bare på lyden som går ut. Den bruker aldri mikrofonen og lagrer ingenting.
@@ -331,17 +331,17 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
 - Oppdateringene er signert, så appen godtar bare versjoner laget for dette prosjektet.
 - Loggen (`%APPDATA%\com.privatdesktop.app\privat-desktop.log`) viser «Oppdatering: …» hvis noe går galt.
 
-## Nytt i 0.9: Velg Jarvis-farge
+## Nytt i 0.9: Velg Artex-farge
 
-- Bytt fargen på hele Jarvis-utseendet: dokken, alle panelene, chatten, systemmåleren,
+- Bytt fargen på hele Artex-utseendet: dokken, alle panelene, chatten, systemmåleren,
   den animerte bakgrunnen og kantene på vinduene.
-- **⚙ i dokken → Jarvis-farge**: Rød, Oransje, Gull, Grønn, Cyan, Blå, Lilla, Rosa eller Sølv.
-- Eller **⚙ i et panel** (musikk, chat, system) → *Jarvis-farge*: samme farger, pluss en fargevelger for helt egen farge.
+- **⚙ i dokken → Artex-farge**: Rød, Oransje, Gull, Grønn, Cyan, Blå, Lilla, Rosa eller Sølv.
+- Eller **⚙ i et panel** (musikk, chat, system) → *Artex-farge*: samme farger, pluss en fargevelger for helt egen farge.
 - Fargen huskes og gjelder alt med en gang.
 
 ## Nytt i 0.8: Systemmåler
 
-- Lite panel i rød Jarvis-stil med **CPU**, **GPU** (bruk, temperatur og watt), **VRAM** og **RAM**,
+- Lite panel i rød Artex-stil med **CPU**, **GPU** (bruk, temperatur og watt), **VRAM** og **RAM**,
   med en liten graf for det siste minuttet. Oppdateres hvert sekund.
 - Åpne med **Ctrl + Alt + S**, knappen med pulslinje i dokken, eller tray-menyen.
 - Samme innstillinger som de andre panelene (⚙): synlighet, alltid øverst, auto-skjul. Hold **Ctrl** for å klikke gjennom.
@@ -515,11 +515,11 @@ Nøkkelen sendes aldri inn i chatvinduet, bare direkte fra appen til Groq/Gemini
 f.eks. **pexels.com/videos** og **pixabay.com/videos** (søk "loop" eller "background").
 Bruk filer i samme oppløsning som skjermen din (f.eks. 2560×1440) for best kvalitet uten å bruke ekstra grafikkort.
 
-## 8. Jarvis-skjermsparer
+## 8. Artex-skjermsparer
 
 Går du fra PC-en, starter skjermspareren etter 2 minutter (standard) og blar gjennom
-bildene, de levende bildene og videoene i bakgrunnsbiblioteket, med klokke og Jarvis-HUD
-i Jarvis-fargen. Rør musa, trykk en tast eller bruk håndkontrollen, så forsvinner den.
+bildene, de levende bildene og videoene i bakgrunnsbiblioteket, med klokke og Artex-HUD
+i Artex-fargen. Rør musa, trykk en tast eller bruk håndkontrollen, så forsvinner den.
 
 * Innstillinger: dokkens ⚙ → **Skjermsparer** (på/av, «Starter etter», «Slå av skjermen etter», «Vis nå»).
 * Den starter ikke når et spill/program er i fullskjerm, når en video spilles (noe holder skjermen på), eller når PC-en er låst.
@@ -572,7 +572,7 @@ privat-desktop/
 │  ├─ dock/                  ← app-dokken nederst (med musikk/AI-knapper)
 │  └─ wallpaper/
 │     ├─ wallpaper.html/js   ← selve bakgrunnen (ett vindu per skjerm, bak ikonene)
-│     ├─ builtin/jarvis.js   ← den innebygde Jarvis-bakgrunnen og rammen (canvas)
+│     ├─ builtin/jarvis.js   ← den innebygde Artex-bakgrunnen og rammen (canvas)
 │     └─ library.html/js     ← Bakgrunner-vinduet (bibliotek og innstillinger)
 └─ src-tauri/                ← Rust-backend
    ├─ tauri.conf.json        ← app-navn, ikon, installer

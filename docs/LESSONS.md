@@ -8,7 +8,7 @@ auto-publish). Lessons marked "manual" can't be checked cheaply; reviewers must 
 | Mistake that happened | Rule | Check |
 |---|---|---|
 | Sync Tauri command that built a window froze the whole app (0.4.1, 0.14.41 BDO test alert) | Commands that create/show windows are `async fn` | guard: `sync-window-command` |
-| Panels forced always-on-top covering games | Only dock, Jarvis voice overlay, BDO alert, screensaver may force it | guard: `always-on-top` |
+| Panels forced always-on-top covering games | Only dock, Artex voice overlay, BDO alert, screensaver may force it | guard: `always-on-top` |
 | BDO widget had no "Always on top" option after forced always-on-top was removed (it has its own settings, not the shared panel one) | Panels with custom settings must offer the checkbox themselves | guard: `bdo-on-top-option` |
 | Tasks #69/#70 never reached GitHub and nothing said why: setup errors (no Git/token/folder) and Codex exit errors were swallowed (`.catch(() => false)`, `Ok(false)`, log-only) | Every failure in the Codex task flow is stored per task and shown as Failed with the reason in Tasks | guard: `task-failures-visible` |
 | Version bumped in 2 of 3 files / parallel PRs colliding on version number | PRs never bump versions; publishing does, and all three files must match | CI rules guard (PR) + guard: `version-sync` |

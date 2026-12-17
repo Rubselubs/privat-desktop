@@ -1,10 +1,10 @@
-﻿# Angre Jarvis-skjermsparer: får tilbake Windows-skjermsparer-innstillingene du hadde før.
-# Kjør:  dobbeltklikk Angre-Jarvis-skjermsparer.bat   (trenger ikke administrator)
+﻿# Angre Artex-skjermsparer: får tilbake Windows-skjermsparer-innstillingene du hadde før.
+# Kjør:  dobbeltklikk Angre-Artex-skjermsparer.bat   (trenger ikke administrator)
 
 $ErrorActionPreference = "Continue"
 function Skriv($t, $farge = "Gray") { Write-Host $t -ForegroundColor $farge }
 
-Skriv "`n=== Angre Jarvis-skjermsparer ===" Cyan
+Skriv "`n=== Angre Artex-skjermsparer ===" Cyan
 $mappe = Join-Path $env:LOCALAPPDATA "PrivatDesktop\Skjermsparer"
 $backup = Join-Path $mappe "for-jarvis.json"
 $reg = "HKCU:\Control Panel\Desktop"
@@ -37,5 +37,5 @@ $aktiv = [int]((Get-ItemProperty $reg).ScreenSaveActive -eq "1" -and (Get-ItemPr
 
 Start-Sleep -Milliseconds 300
 Remove-Item $mappe -Recurse -Force -ErrorAction SilentlyContinue
-Skriv "Jarvis-skjermspareren er fjernet. Privat Desktop sin egen skjermsparer virker som før." Green
+Skriv "Artex-skjermspareren er fjernet. Privat Desktop sin egen skjermsparer virker som før." Green
 Read-Host "`nTrykk Enter for å lukke"

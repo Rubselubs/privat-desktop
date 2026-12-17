@@ -1,6 +1,6 @@
 /**
- * @name Jarvis
- * @description Rød Jarvis-HUD for Discord, samme stil som Privat Desktop. Følger Jarvis-fargen i appen. Bygget på midnight av refact0r (MIT).
+ * @name Artex
+ * @description Rød Artex-HUD for Discord, samme stil som Privat Desktop. Følger Artex-fargen i appen. Bygget på midnight av refact0r (MIT).
  * @author Privat Desktop + refact0r
  * @version 1.0.0
  * @website https://github.com/Rubselubs/privat-desktop
@@ -11,9 +11,9 @@
 @import url('https://refact0r.github.io/midnight-discord/build/midnight.css');
 
 /* ------------------------------------------------------------------------
-   JARVIS-FARGEN. Privat Desktop skriver over disse to linjene når du bytter
+   ARTEX-FARGEN. Privat Desktop skriver over disse to linjene når du bytter
    farge, og Vencord/BetterDiscord laster temaet på nytt av seg selv.
-   --jh = fargetone (354deg = Jarvis-rød), --js = metning (1 = full).
+   --jh = fargetone (354deg = Artex-rød), --js = metning (1 = full).
    ------------------------------------------------------------------------ */
 :root {
   --jh: 354deg;
@@ -44,7 +44,7 @@ body {
   --text-4: hsl(var(--jh) calc(28% * var(--js)) 54%);
   --text-5: hsl(var(--jh) calc(22% * var(--js)) 34%);
 
-  /* bakgrunner: nesten svart med et snev av Jarvis-fargen */
+  /* bakgrunner: nesten svart med et snev av Artex-fargen */
   --bg-1: hsl(var(--jh) calc(40% * var(--js)) 14%);
   --bg-2: hsl(var(--jh) calc(38% * var(--js)) 10%);
   --bg-3: hsl(var(--jh) calc(45% * var(--js)) 5.5%);
@@ -68,11 +68,11 @@ body {
   --border-hover: hsl(var(--jh) calc(100% * var(--js)) 62% / 0.62);
   --button-border: hsl(var(--jh) calc(100% * var(--js)) 60% / 0.30);
 
-  /* status: grønn/gul beholdes så du ser forskjell; "Ikke forstyrr" følger Jarvis */
+  /* status: grønn/gul beholdes så du ser forskjell; "Ikke forstyrr" følger Artex */
   --dnd: hsl(var(--jh) calc(100% * var(--js)) 58%);
   --streaming: hsl(calc(var(--jh) - 60deg) calc(90% * var(--js)) 62%);
 
-  /* Jarvis-hjelpere */
+  /* Artex-hjelpere */
   --jarvis-c: hsl(var(--jh) calc(100% * var(--js)) 62%);
   --jarvis-glow: hsl(calc(var(--jh) + 1deg) calc(100% * var(--js)) 56% / 0.45);
   --jarvis-soft: hsl(var(--jh) calc(100% * var(--js)) 50% / 0.10);

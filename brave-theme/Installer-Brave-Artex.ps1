@@ -1,9 +1,9 @@
-﻿# Jarvis-tema for Brave, YouTube Music og Google Docs (Privat Desktop)
+﻿# Artex-tema for Brave, YouTube Music og Google Docs (Privat Desktop)
 # 1) "Tema": farger på faner, adressefelt og verktøylinje i Brave (et vanlig nettlesertema).
-# 2) "Stil": en liten utvidelse som gir YouTube Music og rammen rundt Google Docs Jarvis-utseende
+# 2) "Stil": en liten utvidelse som gir YouTube Music og rammen rundt Google Docs Artex-utseende
 #    (gjelder også app-vinduene for YT Music og Docs). Dokumentsiden i Docs er som før.
-# Begge følger Jarvis-fargen fra Privat Desktop. Bare utseende, ingen automatisering.
-# Kjør:  powershell -ExecutionPolicy Bypass -File Installer-Brave-Jarvis.ps1
+# Begge følger Artex-fargen fra Privat Desktop. Bare utseende, ingen automatisering.
+# Kjør:  powershell -ExecutionPolicy Bypass -File Installer-Brave-Artex.ps1
 param(
     [switch]$IkkeSporr   # brukes av installasjonsskriptet: ikke vent på Enter til slutt
 )
@@ -28,8 +28,8 @@ $braveExe = @($env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | 
     Where-Object { Test-Path $_ } | Select-Object -First 1
 $braveData = Join-Path $env:LOCALAPPDATA "BraveSoftware\Brave-Browser\User Data"
 
-# Jarvis-fargen (#rrggbb) -> fargetone h og metning js, samme regel som Privat Desktop
-function Jarvis-Farge {
+# Artex-fargen (#rrggbb) -> fargetone h og metning js, samme regel som Privat Desktop
+function Artex-Farge {
     $hex = "#ff3347"
     $innst = Join-Path $env:APPDATA "com.privatdesktop.app\settings.json"
     if (Test-Path $innst) {
@@ -84,9 +84,9 @@ function Lag-TemaManifest($f) {
     return @"
 {
   "manifest_version": 3,
-  "name": "Jarvis (Privat Desktop)",
+  "name": "Artex (Privat Desktop)",
   "version": "1.0.0",
-  "description": "Jarvis-farger fra Privat Desktop. Farge: $($f.hex)",
+  "description": "Artex-farger fra Privat Desktop. Farge: $($f.hex)",
   "theme": {
     "images": { "theme_ntp_background": "images/ntp.jpg" },
     "properties": { "ntp_background_alignment": "center", "ntp_background_repeat": "no-repeat" },
@@ -106,7 +106,7 @@ trap {
 }
 
 # ---------------------------------------------------------------------------
-Skriv "`n=== Jarvis-tema for Brave, YouTube Music og Google Docs ===" Cyan
+Skriv "`n=== Artex-tema for Brave, YouTube Music og Google Docs ===" Cyan
 if (-not $braveExe) {
     Skriv "Fant ikke Brave. Installer Brave først, og kjør dette på nytt." Red
     Slutt 1
@@ -131,12 +131,12 @@ New-Item -ItemType Directory -Force (Join-Path $temaMappe "images") | Out-Null
 if ($bilde -and (Test-Path $bilde)) { Copy-Item $bilde (Join-Path $temaMappe "images\ntp.jpg") -Force }
 else { Invoke-WebRequest "https://raw.githubusercontent.com/Rubselubs/privat-desktop/main/brave-theme/ntp.jpg" -OutFile (Join-Path $temaMappe "images\ntp.jpg") -UseBasicParsing }
 
-$f = Jarvis-Farge
-Skriv "Jarvis-farge: $($f.hex)"
+$f = Artex-Farge
+Skriv "Artex-farge: $($f.hex)"
 $accent = '{"hex": "' + $f.hex + '", "jh": ' + $f.h.ToString("0.0", $ci) + ', "js": ' + $f.js.ToString("0.00", $ci) + '}'
 [IO.File]::WriteAllText((Join-Path $stilMappe "accent.json"), $accent, $utf8)
 
-# Fanene i Brave er alltid Jarvis-røde; bare YT Music/Docs følger fargen
+# Fanene i Brave er alltid Artex-røde; bare YT Music/Docs følger fargen
 $manifest = Lag-TemaManifest @{ hex = "#ff3347"; h = 354.1; js = 1.0 }
 $temaFil = Join-Path $temaMappe "manifest.json"
 $gammel = if (Test-Path $temaFil) { [IO.File]::ReadAllText($temaFil) } else { "" }
@@ -178,7 +178,7 @@ Skriv "  1. Skru på 'Utviklermodus' / 'Developer mode' oppe til høyre."
 Skriv "  2. Klikk 'Last inn upakket' / 'Load unpacked'."
 Skriv "     Lim inn stien med Ctrl+V i adressefeltet øverst i vinduet (den er kopiert), trykk Enter."
 $steg = 3
-if (-not $harTema) { Skriv "  $steg. Velg mappa 'Tema' og klikk 'Velg mappe'. Fanene blir Jarvis-farget med en gang."; $steg++ }
+if (-not $harTema) { Skriv "  $steg. Velg mappa 'Tema' og klikk 'Velg mappe'. Fanene blir Artex-farget med en gang."; $steg++ }
 if (-not $harStil) {
     if (-not $harTema) { Skriv "  $steg. Klikk 'Last inn upakket' en gang til, og velg mappa 'Stil'." } else { Skriv "  $steg. Velg mappa 'Stil' og klikk 'Velg mappe'." }
     $steg++
@@ -186,6 +186,6 @@ if (-not $harStil) {
 }
 Skriv "`nMappa ligger her: $mal"
 Skriv "Ikke flytt eller slett den: Brave leser temaet derfra hver gang."
-Skriv "Bytter du Jarvis-farge i Privat Desktop, følger YT Music og Docs etter av seg selv."
-Skriv "Tilbake til vanlig: brave://extensions -> fjern 'Jarvis', og Innstillinger -> Utseende -> Tilbakestill tema."
+Skriv "Bytter du Artex-farge i Privat Desktop, følger YT Music og Docs etter av seg selv."
+Skriv "Tilbake til vanlig: brave://extensions -> fjern 'Artex', og Innstillinger -> Utseende -> Tilbakestill tema."
 Slutt 0

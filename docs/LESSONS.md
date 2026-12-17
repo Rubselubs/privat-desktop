@@ -32,3 +32,4 @@ When you fix a bug that could happen again:
 2. If it can be detected by reading code, add a `check(...)` in `scripts/guard.js`.
 3. Run `node scripts/guard.js` and make sure it fails without your fix and passes with it.
 Put all three in the same PR as the fix.
+| Brave music bridge lost after Artex rename: installed extension manifest still named "Jarvis for YouTube Music", so the app no longer found/updated it | When renaming anything matched by name on disk, accept old and new names | guard: `brave-ext-old-name` |

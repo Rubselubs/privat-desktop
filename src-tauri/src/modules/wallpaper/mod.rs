@@ -304,7 +304,7 @@ fn create_window(app: &AppHandle, i: usize, m: &Monitor) -> tauri::Result<()> {
     // Eget WebView2-oppsett for bakgrunnen, så vi kan slå av at Edge/WebView2
     // stopper videoen fordi den tror vinduet er skjult bak noe.
     let win = WebviewWindowBuilder::new(app, label(i), WebviewUrl::App("wallpaper/wallpaper.html".into()))
-        .title("Privat Desktop – wallpaper")
+        .title("Artex – wallpaper")
         .decorations(false)
         .resizable(false)
         .skip_taskbar(true)

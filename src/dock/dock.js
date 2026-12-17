@@ -495,7 +495,7 @@ async function dockMenu() {
     },
     {
       id: "jarvis",
-      text: "«Jarvis»-stemmekommandoer",
+      text: "«Artex» voice commands",
       checked: !!jarvis.enabled,
       action: () => invoke("jarvis_set_enabled", { on: !jarvis.enabled }),
     },
@@ -516,7 +516,7 @@ async function dockMenu() {
     },
     { item: "Separator" },
     { id: "off", text: "Hide the dock (turn it back on from the icon by the clock)", action: () => invoke("dock_hide") },
-    { id: "quit", text: "Quit Privat Desktop", action: () => invoke("dock_quit") },
+    { id: "quit", text: "Quit Artex", action: () => invoke("dock_quit") },
   ]);
 }
 

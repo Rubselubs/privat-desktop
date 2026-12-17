@@ -35,7 +35,7 @@ const W: f64 = 520.0;
 const H: f64 = 110.0;
 
 /// Hint til Whisper om ord og navn som ofte dukker opp.
-const WHISPER_HINT: &str = "Jarvis, åpne Steam. Jarvis, jeg vil se på CaseOh. Jarvis, start Arena Breakout Infinite.";
+const WHISPER_HINT: &str = "Artex, åpne Steam. Artex, jeg vil se på CaseOh. Artex, start Arena Breakout Infinite.";
 
 #[derive(Serialize, Clone, Default)]
 pub struct Status {
@@ -101,7 +101,7 @@ pub(crate) fn alive(app: &AppHandle, g: u32) -> bool {
 pub(crate) fn report_problem(app: &AppHandle, msg: &str) {
     crate::logfile::write(&format!("Jarvis: {msg}"));
     *app.state::<JarvisState>().problem.lock().unwrap() = msg.to_string();
-    show_status(app, "error", &format!("Jarvis isn't working: {msg}"), "");
+    show_status(app, "error", &format!("Artex isn't working: {msg}"), "");
     hide_later(app, 12);
 }
 
@@ -179,7 +179,7 @@ pub fn push_to_talk(app: &AppHandle, pressed: bool) {
         let st = app.state::<JarvisState>();
         let Some(m) = st.mic.lock().unwrap().clone() else {
             if pressed {
-                show_status(app, "error", "Turn on Jarvis voice commands first (dock ⚙)", "");
+                show_status(app, "error", "Turn on Artex voice commands first (dock ⚙)", "");
                 hide_later(app, 4);
             }
             return;
@@ -226,7 +226,7 @@ fn strip_wake(text: &str) -> String {
     loop {
         let low = t.to_lowercase();
         let mut cut = None;
-        for w in ["hey", "hei", "ok", "okay", "jarvis", "jarvisen", "javis", "jervis", "jarvi"] {
+        for w in ["hey", "hei", "ok", "okay", "artex", "arctex", "artecs", "jarvis", "jarvisen", "javis", "jervis", "jarvi"] {
             if low.starts_with(w) && !low[w.len()..].starts_with(|c: char| c.is_alphanumeric()) {
                 cut = Some(w.len());
                 break;
@@ -300,7 +300,7 @@ fn ensure_window(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     }
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("voice/voice.html".into()))
-        .title("Jarvis")
+        .title("Artex")
         .data_directory(crate::shared_webview::dir(app))
         .additional_browser_args(crate::shared_webview::ARGS)
         .decorations(false)
@@ -357,7 +357,7 @@ pub async fn jarvis_set_enabled(app: AppHandle, on: bool) -> Result<(), String> 
     app.state::<SettingsState>().update(|s| s.jarvis_off = !on);
     if on {
         enable(&app);
-        show_status(&app, "done", "Jarvis is on. Say “Jarvis” and what you want.", "");
+        show_status(&app, "done", "Artex is on. Say “Artex” and what you want.", "");
         hide_later(&app, 3);
     } else {
         disable(&app);

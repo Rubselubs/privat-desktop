@@ -3,7 +3,7 @@
 
 use tauri::{AppHandle, Emitter, Manager};
 
-const SYSTEM: &str = r#"You turn a spoken voice command for a Windows gaming PC assistant called Jarvis into JSON. The command is usually Norwegian, sometimes English, and may have speech-to-text errors: guess what the user meant.
+const SYSTEM: &str = r#"You turn a spoken voice command for a Windows gaming PC assistant called Artex into JSON. The command is usually Norwegian, sometimes English, and may have speech-to-text errors: guess what the user meant.
 Return ONLY a JSON object: {"action": "...", "target": "...", "reply": "..."}
 Actions:
 - "launch": open/start/play a program or game on the PC. target = its official name with correct spelling (e.g. "Arena Breakout Infinite", "Black Desert", "Discord", "Steam", "Spotify", "File Explorer").
@@ -13,7 +13,7 @@ Actions:
 - "web_search": search the web / Google for something. target = search query.
 - "media": control the music. target = "play_pause", "next" or "previous".
 - "ask": a question or request that needs an answer from an AI (facts, help, advice). target = the question, as said.
-- "task": the user wants a change, fix or new feature made to the Privat Desktop app itself ("make a task", "lag en oppgave", "fix the dock so ...", "add a button that ..."). target = the request, as said.
+- "task": the user wants a change, fix or new feature made to the Artex app itself ("make a task", "lag en oppgave", "fix the dock so ...", "add a button that ..."). target = the request, as said.
 - "none": not a command or makes no sense. target = "".
 reply = a very short Norwegian confirmation, e.g. "Starter Arena Breakout Infinite", "Åpner CaseOh på YouTube", "Spør AI-chatten", "Lager oppgave".
 Examples:

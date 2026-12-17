@@ -73,7 +73,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     }
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("bubble/bubble.html".into()))
-        .title("Privat Desktop – bubble")
+        .title("Artex – bubble")
         .decorations(false)
         .transparent(true)
         .shadow(false)

@@ -133,5 +133,8 @@ check('product-rename', () => {
   return out;
 });
 
+// 12. Already-installed Brave extension still carries the old manifest name until the app rewrites it.
+check('brave-ext-old-name', () => /Jarvis for YouTube Music/.test(read(path.join(root, 'src-tauri/src/modules/borders/brave.rs'))) ? [] : ['borders/brave.rs must still match the old "Jarvis for YouTube Music" extension name, else installed extensions never get updated after the rename']);
+
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

@@ -24,6 +24,7 @@ auto-publish). Lessons marked "manual" can't be checked cheaply; reviewers must 
 | Desktop apps bubble sat under all windows, unreachable after alt-tab; then plain topmost floated over the game (0.15.x PR 74) | Bubble copies the dock/taskbar rule: topmost but hidden while a game is fullscreen (`fullscreen_app_on_primary`), visible on alt-tab/Windows key | guard: `bubble-fullscreen` |
 | Dock/bubble stayed visible over borderless-fullscreen games (BDO) | Fullscreen check also asks Windows (`SHQueryUserNotificationState`), not only window-size heuristics | guard: `fullscreen-borderless` |
 | Renaming productName could leave two installs / break updates | Keep identifier + updater URL; hooks.nsh PREINSTALL removes old "Privat Desktop" install and Run entry; publish.yml file name follows productName | guard: `product-rename` |
+| Renaming the app (Privat Desktop -> Artex) left the old name/icon on Ruben's PC: updates only reinstall under the new productName, so old shortcuts, uninstall entry and icon cache can linger | Any productName change needs both the installer hook migration and the app's own startup cleanup (`legacy_autostart.rs`) | guard: `rename-cleanup` |
 
 ## Habit: every bug fix adds a guard
 

@@ -54,6 +54,14 @@ check('task-failures-visible', () => {
   return out;
 });
 
+// 11. Product rename must keep the installer migration and the in-app cleanup.
+check('rename-cleanup', () => {
+  const f = [];
+  if (!/Uninstall\\Privat Desktop/.test(read(path.join(root, 'src-tauri/windows/hooks.nsh')))) f.push('hooks.nsh lost the old-install migration.');
+  if (!fs.existsSync(path.join(root, 'src-tauri/src/legacy_autostart.rs')) || !/legacy_autostart::start/.test(read(path.join(root, 'src-tauri/src/lib.rs')))) f.push('legacy_autostart cleanup is not started in lib.rs.');
+  return f;
+});
+
 // 3. Version numbers must agree across the three files.
 check('version-sync', () => {
   const a = JSON.parse(read(path.join(root, 'package.json'))).version;

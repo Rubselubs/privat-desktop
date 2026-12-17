@@ -155,6 +155,7 @@ const STAGE = {
   working: ["wait", "Working"],
   pr_open: ["wait", "PR open"],
   failed: ["bad", "Failed"],
+  stalled: ["", "Stalled"],
   merged: ["wait", "Merged, publish pending"],
   publishing: ["wait", "Publishing …"],
   published: ["ok", "Published"],

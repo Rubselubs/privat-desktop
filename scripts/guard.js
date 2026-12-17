@@ -54,6 +54,16 @@ check('task-failures-visible', () => {
   return out;
 });
 
+// 2d. Tasks must not show "Working" forever: finished/closed/stale work has to clear.
+check('task-stale-working', () => {
+  const dp = read(path.join(root, 'src-tauri/src/modules/dispatch.rs'));
+  const out = [];
+  if (!/task_done\(/.test(dp)) out.push('dispatch.rs: open issues whose PR is merged must be hidden (task_done).');
+  if (!/"stalled"/.test(dp)) out.push('dispatch.rs: old issues with no activity must become "stalled", not "working".');
+  if (!/closed_prs\.iter\(\)\.any/.test(dp)) out.push('dispatch.rs: codex/ branches that belong to a closed PR must not show as Working.');
+  return out;
+});
+
 // 3. Version numbers must agree across the three files.
 check('version-sync', () => {
   const a = JSON.parse(read(path.join(root, 'package.json'))).version;

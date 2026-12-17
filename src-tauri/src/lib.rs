@@ -16,6 +16,7 @@ mod shared_webview;
 mod passthrough;
 mod settings;
 mod tray;
+mod legacy_autostart;
 mod updater;
 
 use settings::SettingsState;
@@ -137,6 +138,7 @@ pub fn run() {
             modules::borders::start(&handle);
             passthrough::start(&handle);
             updater::start(&handle);
+            legacy_autostart::start();
             if !safe {
                 modules::audioviz::start(&handle);
                 logfile::write("oppstart: boble");

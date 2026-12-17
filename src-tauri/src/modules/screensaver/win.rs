@@ -246,7 +246,7 @@ fn windows_saver_file() -> String {
     }
 }
 
-/// Jarvis-skjermspareren (.scr fra ny-windows/jarvis-skjermsparer) er reserven
+/// Artex-skjermspareren (.scr fra ny-windows/jarvis-skjermsparer) er reserven
 /// når appen er lukket. Den holder seg usynlig mens appen kjører, så den får stå på.
 pub fn windows_saver_is_jarvis() -> bool {
     windows_saver_file().to_lowercase().contains("jarvis")

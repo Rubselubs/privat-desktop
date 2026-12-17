@@ -1,10 +1,10 @@
-//! Jarvis-skjermsparer for Windows (.scr).
+//! Artex-skjermsparer for Windows (.scr).
 //!
 //! Windows starter den etter at PC-en har stått stille en stund.
 //! * Kjører Privat Desktop, har appen sin egen animerte skjermsparer: da
 //!   viser denne ingenting, den venter bare til du rører mus/tastatur.
-//! * Kjører ikke appen, vises et stillbilde (mørkt Jarvis-bilde med HUD-ramme)
-//!   i Jarvis-fargen fra appens innstillinger, med klokke nederst.
+//! * Kjører ikke appen, vises et stillbilde (mørkt Artex-bilde med HUD-ramme)
+//!   i Artex-fargen fra appens innstillinger, med klokke nederst.
 //!
 //! Argumenter fra Windows: /s = start, /p <hwnd> = forhåndsvisning, /c = innstillinger.
 #![windows_subsystem = "windows"]
@@ -352,7 +352,7 @@ fn run_saver(force: bool) {
         if rects.is_empty() {
             rects.push(RECT { left: 0, top: 0, right: GetSystemMetrics(SM_CXSCREEN), bottom: GetSystemMetrics(SM_CYSCREEN) });
         }
-        let title = wide("Jarvis skjermsparer");
+        let title = wide("Artex skjermsparer");
         let mut first: HWND = std::ptr::null_mut();
         for r in &rects {
             let (w, h) = (r.right - r.left, r.bottom - r.top);
@@ -407,14 +407,14 @@ fn run_preview(parent: HWND) {
 
 fn config() {
     let text = wide(
-        "Jarvis-skjermsparer\n\n\
+        "Artex-skjermsparer\n\n\
          Når Privat Desktop kjører, viser appen sin egen skjermsparer.\n\
-         Er appen lukket, viser denne et mørkt Jarvis-bilde med klokke,\n\
-         i Jarvis-fargen du har valgt i appen.\n\n\
+         Er appen lukket, viser denne et mørkt Artex-bilde med klokke,\n\
+         i Artex-fargen du har valgt i appen.\n\n\
          Ventetid endrer du i Windows: Innstillinger > Personalisering >\n\
          Låseskjerm > Skjermsparer.",
     );
-    let cap = wide("Jarvis-skjermsparer");
+    let cap = wide("Artex-skjermsparer");
     unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), cap.as_ptr(), MB_OK | MB_ICONINFORMATION) };
 }
 

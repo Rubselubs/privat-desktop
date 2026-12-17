@@ -1,6 +1,6 @@
 //! Windows-delen av app-dokken.
 
-/// Steam sine vinduer kjører fra steamwebhelper.exe (særlig med Jarvis-temaet via
+/// Steam sine vinduer kjører fra steamwebhelper.exe (særlig med Artex-temaet via
 /// Millennium). Ble den lagret som snarvei (fra et åpent vindu, eller ved reparasjon),
 /// skjer ingenting når den startes. Bytt den ut med steam.exe i Steam-mappa.
 pub fn steam_fix(path: &str) -> String {

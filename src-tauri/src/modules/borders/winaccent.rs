@@ -1,4 +1,4 @@
-//! Windows-aksentfargen (Start, innstillinger, markering i apper som Files) følger Jarvis-fargen.
+//! Windows-aksentfargen (Start, innstillinger, markering i apper som Files) følger Artex-fargen.
 //!
 //! Skriver bare brukerens egne fargeverdier i HKCU (samme verdier som Innstillinger →
 //! Tilpassing → Farger skriver) og sier fra til åpne programmer. Ingen systemfiler.
@@ -47,7 +47,7 @@ pub fn palette(hex: &str) -> [u8; 32] {
     out
 }
 
-/// Ny Jarvis-farge: skrives litt senere av løkka i start().
+/// Ny Artex-farge: skrives litt senere av løkka i start().
 pub fn set(hex: &str) {
     *PENDING.lock().unwrap() = Some((hex.to_string(), Instant::now()));
 }

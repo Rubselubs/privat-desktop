@@ -1,4 +1,4 @@
-// Leser accent.json fra utvidelsesmappa (Privat Desktop skriver den når Jarvis-fargen endres)
+// Leser accent.json fra utvidelsesmappa (Privat Desktop skriver den når Artex-fargen endres)
 // og lagrer fargen i chrome.storage, så alle YT Music-/Docs-faner bytter farge med en gang.
 async function hent() {
   try {

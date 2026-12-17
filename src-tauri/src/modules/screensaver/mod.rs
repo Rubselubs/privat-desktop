@@ -1,10 +1,10 @@
-//! Jarvis-skjermsparer.
+//! Artex-skjermsparer.
 //!
 //! Appen ser selv etter hvor lenge du har vært borte (mus, tastatur og
 //! håndkontroll). Etter `delay_min` minutter dekkes alle skjermene av et
 //! fullskjermvindu (`screensaver-N`, src/screensaver/) som blar gjennom bildene,
-//! de levende bildene og videoene i bakgrunnsbiblioteket med Jarvis-HUD i
-//! Jarvis-fargen. Første bevegelse eller tastetrykk lukker den.
+//! de levende bildene og videoene i bakgrunnsbiblioteket med Artex-HUD i
+//! Artex-fargen. Første bevegelse eller tastetrykk lukker den.
 //!
 //! Den starter IKKE når:
 //!   * et spill/program er i fullskjerm (Windows sier «opptatt»/D3D-fullskjerm,
@@ -87,7 +87,7 @@ fn apply_windows_settings(app: &AppHandle, first: bool) {
     #[cfg(windows)]
     {
         if win::windows_saver_active() && win::windows_saver_is_jarvis() {
-            log("Windows-skjermsparer er Jarvis-reserven: lar den stå på");
+            log("Windows-skjermsparer er Artex-reserven: lar den stå på");
         } else if win::windows_saver_active() {
             log("slår av Windows sin egen skjermsparer");
             win::set_windows_saver(false);

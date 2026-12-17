@@ -1,4 +1,4 @@
-// Jarvis-skjermsparer (ett vindu per skjerm). Blar gjennom bildene, de levende
+// Artex-skjermsparer (ett vindu per skjerm). Blar gjennom bildene, de levende
 // bildene og videoene i bakgrunnsbiblioteket. All bevegelse/tast lukker den.
 
 const T = window.__TAURI__;
@@ -143,7 +143,7 @@ async function next(tries = 0) {
   timer = setTimeout(() => next(), dur * 1000);
 }
 
-// Tomt bibliotek: vis den innebygde Jarvis-scenen.
+// Tomt bibliotek: vis den innebygde Artex-scenen.
 function fallback() {
   stage.innerHTML = "";
   const el = document.createElement("div");

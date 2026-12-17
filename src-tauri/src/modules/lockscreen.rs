@@ -1,6 +1,6 @@
 //! Låseskjermen (og PIN-/innloggingsskjermen, som viser samme bilde uskarpt bak
-//! PIN-feltet) i Jarvis-stil: bakgrunnsvinduet tegner det som vises nå med en
-//! Jarvis-ramme i din farge og sender bildet hit. Vi setter det som låseskjermbilde
+//! PIN-feltet) i Artex-stil: bakgrunnsvinduet tegner det som vises nå med en
+//! Artex-ramme i din farge og sender bildet hit. Vi setter det som låseskjermbilde
 //! med Windows sitt eget API (samme som Innstillinger → Tilpassing → Låseskjerm → Bilde).
 //! PIN-feltet, klokka og knappene der kan ikke endres av apper.
 

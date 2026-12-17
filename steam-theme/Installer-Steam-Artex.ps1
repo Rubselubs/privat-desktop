@@ -1,8 +1,8 @@
-﻿# Jarvis-tema for Steam (Privat Desktop)
+﻿# Artex-tema for Steam (Privat Desktop)
 # 1) Installerer Millennium (gratis tillegg som lar Steam bruke temaer), hvis det mangler
-# 2) Henter SpaceTheme (grunnlaget) og legger Jarvis-laget oppå
-# 3) Setter Jarvis som aktivt tema
-# Kjør:  powershell -ExecutionPolicy Bypass -File Installer-Steam-Jarvis.ps1
+# 2) Henter SpaceTheme (grunnlaget) og legger Artex-laget oppå
+# 3) Setter Artex som aktivt tema
+# Kjør:  powershell -ExecutionPolicy Bypass -File Installer-Steam-Artex.ps1
 # Uoffisielt: en Steam-oppdatering kan av og til ødelegge utseendet til Millennium er oppdatert.
 # Rører ikke spill, så ingen fare for VAC-ban.
 param(
@@ -38,7 +38,7 @@ function Stopp-Steam($steam) {
     Start-Sleep -Seconds 1
 }
 
-# Jarvis-fargen -> CSS-variabler (samme regel som Privat Desktop bruker)
+# Artex-fargen -> CSS-variabler (samme regel som Privat Desktop bruker)
 function HslTilRgb([double]$h, [double]$s, [double]$l) {
     $h = ((($h % 360) + 360) % 360) / 360
     if ($s -le 0) { $v = [math]::Round($l * 255); return "$v, $v, $v" }
@@ -87,7 +87,7 @@ function Lag-AccentCss([string]$hex) {
     )
     $linjer = foreach ($t in $tabell) { "  $($t[0]): $(HslTilRgb $h ($t[1] * $js) $t[2]) !important;" }
     return @"
-/* Skrevet av Privat Desktop. Jarvis-farge: $($hex.ToLower()) */
+/* Skrevet av Privat Desktop. Artex-farge: $($hex.ToLower()) */
 :root {
   --jh: $($h.ToString("0.0", $ci))deg !important;
   --js: $($js.ToString("0.00", $ci)) !important;
@@ -101,7 +101,7 @@ function Hent-Fil($url, $maal) {
 }
 
 # ---------------------------------------------------------------------------
-Skriv "`n=== Jarvis-tema for Steam ===" Cyan
+Skriv "`n=== Artex-tema for Steam ===" Cyan
 $steam = Finn-Steam
 if (-not $steam) {
     Skriv "Fant ikke Steam. Installer Steam først, og kjør dette på nytt." Red
@@ -128,11 +128,11 @@ if ($harMillennium) {
 
 # 2) Temaet
 Stopp-Steam $steam
-$tema = Join-Path $mill "themes\Jarvis"
+$tema = Join-Path $mill "themes\Artex"
 $tmp = Join-Path $env:TEMP ("jarvis-steam-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force $tmp | Out-Null
 try {
-    Skriv "Henter SpaceTheme (grunnlaget for Jarvis-temaet)..."
+    Skriv "Henter SpaceTheme (grunnlaget for Artex-temaet)..."
     $zip = Join-Path $tmp "spacetheme.zip"
     Hent-Fil "https://codeload.github.com/SpaceTheme/Steam/zip/refs/heads/main" $zip
     Expand-Archive $zip -DestinationPath (Join-Path $tmp "x") -Force
@@ -143,7 +143,7 @@ try {
     New-Item -ItemType Directory -Force $tema | Out-Null
     Copy-Item (Join-Path $kilde.FullName "*") $tema -Recurse -Force
 
-    # Jarvis-laget: fra mappen ved siden av skriptet, ellers fra GitHub
+    # Artex-laget: fra mappen ved siden av skriptet, ellers fra GitHub
     $jarvis = Join-Path $tema "jarvis"
     New-Item -ItemType Directory -Force $jarvis | Out-Null
     $lokal = if ($PSScriptRoot) { Join-Path $PSScriptRoot "jarvis" } else { "" }
@@ -155,7 +155,7 @@ try {
         }
     }
 
-    # Jarvis-fargen fra Privat Desktop (rød hvis appen ikke er satt opp ennå)
+    # Artex-fargen fra Privat Desktop (rød hvis appen ikke er satt opp ennå)
     $farge = "#ff3347"
     $innst = Join-Path $env:APPDATA "com.privatdesktop.app\settings.json"
     if (Test-Path $innst) {
@@ -163,11 +163,11 @@ try {
     }
     [IO.File]::WriteAllText((Join-Path $jarvis "accent.css"), (Lag-AccentCss $farge), $utf8)
 
-    # skin.json: nytt navn + Jarvis-filene
+    # skin.json: nytt navn + Artex-filene
     $skinFil = Join-Path $tema "skin.json"
     $skin = Get-Content $skinFil -Raw -Encoding UTF8 | ConvertFrom-Json
-    $skin.name = "Jarvis (Privat Desktop)"
-    $skin.description = "Rød Jarvis-HUD for Steam som følger Jarvis-fargen i Privat Desktop. Bygget på SpaceTheme av SpaceEnergy (MIT)."
+    $skin.name = "Artex (Privat Desktop)"
+    $skin.description = "Rød Artex-HUD for Steam som følger Artex-fargen i Privat Desktop. Bygget på SpaceTheme av SpaceEnergy (MIT)."
     $skin.author = "Privat Desktop + SpaceEnergy"
     $skin.github = [pscustomobject]@{ owner = "Rubselubs"; repo_name = "privat-desktop" }
     $skin.'Steam-WebKit' = "./jarvis/webkit.css"
@@ -177,13 +177,13 @@ try {
         [pscustomobject]@{ MatchRegexString = "^Steam$"; TargetCss = "jarvis/hud.css" }
     )
     [IO.File]::WriteAllText($skinFil, ($skin | ConvertTo-Json -Depth 100), $utf8)
-    Skriv "Jarvis-temaet er lagt inn i $tema" Green
+    Skriv "Artex-temaet er lagt inn i $tema" Green
 }
 finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# 3) Velg Jarvis i Millennium
+# 3) Velg Artex i Millennium
 $cfgMappe = Join-Path $mill "config"
 $cfgFil = Join-Path $cfgMappe "config.json"
 New-Item -ItemType Directory -Force $cfgMappe | Out-Null
@@ -191,17 +191,17 @@ $cfg = $null
 if (Test-Path $cfgFil) { try { $cfg = Get-Content $cfgFil -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
 if (-not $cfg) { $cfg = [pscustomobject]@{} }
 if (-not $cfg.PSObject.Properties["themes"]) { $cfg | Add-Member themes ([pscustomobject]@{}) }
-if ($cfg.themes.PSObject.Properties["activeTheme"]) { $cfg.themes.activeTheme = "Jarvis" }
-else { $cfg.themes | Add-Member activeTheme "Jarvis" }
+if ($cfg.themes.PSObject.Properties["activeTheme"]) { $cfg.themes.activeTheme = "Artex" }
+else { $cfg.themes | Add-Member activeTheme "Artex" }
 [IO.File]::WriteAllText($cfgFil, ($cfg | ConvertTo-Json -Depth 100), $utf8)
 
 if ($steamVarApen) {
     Skriv "Starter Steam igjen (nedlastinger fortsetter)..."
     Start-Process (Join-Path $steam "steam.exe")
-    Skriv "`nFerdig! Steam er nå i Jarvis-stil." Green
+    Skriv "`nFerdig! Steam er nå i Artex-stil." Green
 } else {
-    Skriv "`nFerdig! Start Steam, så er den i Jarvis-stil." Green
+    Skriv "`nFerdig! Start Steam, så er den i Artex-stil." Green
 }
-Skriv "Bytter du Jarvis-farge i Privat Desktop, følger Steam etter av seg selv."
+Skriv "Bytter du Artex-farge i Privat Desktop, følger Steam etter av seg selv."
 Skriv "Vil du tilbake til vanlig Steam: Steam -> Millennium -> Themes -> velg Default."
 if (-not $IkkeSporr) { Read-Host "`nTrykk Enter for å lukke" }

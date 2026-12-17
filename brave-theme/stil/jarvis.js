@@ -1,5 +1,5 @@
-// Jarvis-farge i YouTube Music og Google Docs: setter --jh/--js (fargetone/metning, som i
-// Privat Desktop) og gir PWA-vinduets tittellinje en mørk Jarvis-farge (meta theme-color).
+// Artex-farge i YouTube Music og Google Docs: setter --jh/--js (fargetone/metning, som i
+// Privat Desktop) og gir PWA-vinduets tittellinje en mørk Artex-farge (meta theme-color).
 (() => {
   const html = document.documentElement;
   let a = { jh: 354, js: 1 };

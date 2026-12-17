@@ -26,7 +26,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let dock_on = crate::modules::dock::is_enabled(app);
     let dock = CheckMenuItem::with_id(app, "dock", "App-dokk nederst", true, dock_on, None::<&str>)?;
     let borders_on = crate::modules::borders::is_enabled(app);
-    let borders = CheckMenuItem::with_id(app, "borders", "Red window borders (Jarvis)", true, borders_on, None::<&str>)?;
+    let borders = CheckMenuItem::with_id(app, "borders", "Red window borders (Artex)", true, borders_on, None::<&str>)?;
     let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
     let autostart = CheckMenuItem::with_id(
         app,

@@ -1,5 +1,5 @@
 //! Lyden fra PC-en (det høyttalerne/headsettet spiller) → stolper og bølgelinje
-//! i Jarvis-bakgrunnen. Bruker Windows sin "loopback" (WASAPI): vi hører bare på
+//! i Artex-bakgrunnen. Bruker Windows sin "loopback" (WASAPI): vi hører bare på
 //! utgangen, tar aldri opp mikrofonen og lagrer ingenting.
 //! Sendes ~30 ganger i sekundet til bakgrunnsvinduene som hendelsen "audio-viz".
 

@@ -1,12 +1,12 @@
-//! Jarvis-tema i Brave (brave-theme/ i repoet, lagt inn av Installer-Brave-Jarvis.ps1 i
-//! %LOCALAPPDATA%\PrivatDesktop\Brave-Jarvis). Når Jarvis-fargen endres:
+//! Artex-tema i Brave (brave-theme/ i repoet, lagt inn av Installer-Brave-Artex.ps1 i
+//! %LOCALAPPDATA%\PrivatDesktop\Brave-Jarvis). Når Artex-fargen endres:
 //!   * Stil\accent.json: YT Music/Docs-utvidelsen leser den hvert 3. s og bytter farge med en gang.
-//!   * Tema (fanefargene) er fast Jarvis-rød og røres ikke.
+//!   * Tema (fanefargene) er fast Artex-rød og røres ikke.
 //! Gjør ingenting hvis temaet ikke er installert.
 
 use super::steam::{hsl_rgb, hue_js};
 
-/// Samme tabell som $temaFarger i brave-theme/Installer-Brave-Jarvis.ps1: navn, metning (x js), lyshet.
+/// Samme tabell som $temaFarger i brave-theme/Installer-Brave-Artex.ps1: navn, metning (x js), lyshet.
 const THEME: [(&str, f64, f64); 18] = [
     ("frame", 0.45, 0.06),
     ("frame_inactive", 0.30, 0.045),
@@ -43,7 +43,7 @@ pub fn theme_manifest(hex: &str) -> String {
     let (hex, h, js) = hj(hex);
     let lines: Vec<String> = THEME.iter().map(|(n, sm, l)| format!("      \"{n}\": [{}]", hsl_rgb(h, sm * js, *l))).collect();
     format!(
-        "{{\n  \"manifest_version\": 3,\n  \"name\": \"Jarvis (Artex)\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Jarvis-farger fra Artex. Farge: {hex}\",\n  \"theme\": {{\n    \"images\": {{ \"theme_ntp_background\": \"images/ntp.jpg\" }},\n    \"properties\": {{ \"ntp_background_alignment\": \"center\", \"ntp_background_repeat\": \"no-repeat\" }},\n    \"colors\": {{\n{}\n    }}\n  }}\n}}",
+        "{{\n  \"manifest_version\": 3,\n  \"name\": \"Artex (Artex)\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Artex-farger fra Artex. Farge: {hex}\",\n  \"theme\": {{\n    \"images\": {{ \"theme_ntp_background\": \"images/ntp.jpg\" }},\n    \"properties\": {{ \"ntp_background_alignment\": \"center\", \"ntp_background_repeat\": \"no-repeat\" }},\n    \"colors\": {{\n{}\n    }}\n  }}\n}}",
         lines.join(",\n")
     )
 }
@@ -59,7 +59,7 @@ fn same_dir(a: &std::path::Path, b: &std::path::Path) -> bool {
     a.to_string_lossy().trim_end_matches('\\').eq_ignore_ascii_case(b.to_string_lossy().trim_end_matches('\\'))
 }
 
-/// Mapper Brave har lastet Jarvis-utvidelsen fra (upakket), fra profilenes innstillingsfiler.
+/// Mapper Brave har lastet Artex-utvidelsen fra (upakket), fra profilenes innstillingsfiler.
 fn loaded_extension_dirs() -> Vec<std::path::PathBuf> {
     let mut out: Vec<std::path::PathBuf> = Vec::new();
     let Ok(la) = std::env::var("LOCALAPPDATA") else { return out };
@@ -81,7 +81,7 @@ fn loaded_extension_dirs() -> Vec<std::path::PathBuf> {
                     .and_then(|m| serde_json::from_str::<serde_json::Value>(m.trim_start_matches('\u{feff}')).ok())
                     .and_then(|m| m["name"].as_str().map(String::from))
                     .unwrap_or_default();
-                if name.starts_with("Jarvis for YouTube Music") && !out.iter().any(|x| same_dir(x, &d)) {
+                if name.starts_with("Artex for YouTube Music") && !out.iter().any(|x| same_dir(x, &d)) {
                     out.push(d);
                 }
             }
@@ -121,11 +121,11 @@ pub fn write(hex: &str) {
             changed |= write_if_changed(&d.join(name), text);
         }
         if changed {
-            crate::logfile::write(&format!("brave: oppdaterte Jarvis-utvidelsen i {}", d.display()));
+            crate::logfile::write(&format!("brave: oppdaterte Artex-utvidelsen i {}", d.display()));
         }
         write_if_changed(&d.join("accent.json"), &accent_json(hex));
     }
-    // Fanefargene (Tema) står fast i Jarvis-rødt (Ruben valgte det): bare sidene følger fargen.
+    // Fanefargene (Tema) står fast i Artex-rødt (Ruben valgte det): bare sidene følger fargen.
 }
 
 #[cfg(test)]

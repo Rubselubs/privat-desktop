@@ -550,14 +550,14 @@ async function main() {
   // (refresh planlegges i schedule(): raskere mens noe pågår)
 }
 
-// «Jarvis, <spørsmål>» → svar i Ask-modus.
+// «Artex, <spørsmål>» → svar i Ask-modus.
 window.__TAURI__.event.listen("chat-ask", (e) => {
   if (!e.payload) return;
   setMode("ask");
   ask(String(e.payload));
 });
 
-// «Jarvis, make a task …» → utkast (du sender selv).
+// «Artex, make a task …» → utkast (du sender selv).
 window.__TAURI__.event.listen("dispatch-draft", (e) => {
   if (!e.payload) return;
   setMode("task");

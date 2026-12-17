@@ -1,4 +1,4 @@
-// «Jarvis»-feltet øverst på skjermen: viser lytting, tenking og resultat.
+// «Artex»-feltet øverst på skjermen: viser lytting, tenking og resultat.
 const { invoke } = window.__TAURI__.core;
 const hud = document.getElementById("hud");
 const main = document.getElementById("main");

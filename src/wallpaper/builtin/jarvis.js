@@ -1,4 +1,4 @@
-// Innebygd bakgrunn: "Jarvis rød" – et rødt, animert HUD tegnet med <canvas>.
+// Innebygd bakgrunn: "Artex rød" – et rødt, animert HUD tegnet med <canvas>.
 // Laget fra bunnen av (ingen bilder eller filer fra noen film/merkevare).
 //
 // Lett for grafikkortet:
@@ -14,7 +14,7 @@
   const TAU = Math.PI * 2;
   const RED = "255, 42, 62";
   const HOT = "255, 120, 120";
-  // Jarvis-farge (se shared/accent.js): de røde fargene vris til valgt farge.
+  // Artex-farge (se shared/accent.js): de røde fargene vris til valgt farge.
   const cache = new Map();
   const S = (c) => {
     const A = window.Accent;
@@ -596,7 +596,7 @@
 
     let colorVer = -1, colorAt = 0;
     function frame(now, dt) {
-      // Jarvis-fargen endret seg (f.eks. myk overgang): tegn det faste laget på nytt av og til.
+      // Artex-fargen endret seg (f.eks. myk overgang): tegn det faste laget på nytt av og til.
       const A = window.Accent;
       if (A && A.ver !== colorVer && (performance.now() - colorAt > 120 || !dt)) {
         colorVer = A.ver;

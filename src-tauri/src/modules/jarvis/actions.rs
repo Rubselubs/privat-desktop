@@ -28,7 +28,7 @@ pub fn run(app: &AppHandle, cmd: &str) -> Result<String, String> {
     let action = v["action"].as_str().unwrap_or("none").to_string();
     let target = v["target"].as_str().unwrap_or("").trim().to_string();
     let reply = v["reply"].as_str().unwrap_or("").trim().to_string();
-    log::info!("Jarvis: «{cmd}» → {action} «{target}»");
+    log::info!("Artex: «{cmd}» → {action} «{target}»");
     let or = |d: String| if reply.is_empty() { d } else { reply.clone() };
     match action.as_str() {
         "launch" => {

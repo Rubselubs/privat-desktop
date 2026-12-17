@@ -1,6 +1,6 @@
 /* YouTube Music-grunnlag: Catppuccin for YouTube Music (mocha), MIT-lisens,
    (c) 2021 Catppuccin, https://github.com/catppuccin/youtubemusic (se LICENSE-catppuccin.txt).
-   Fargene (--ctp-*) byttes til Jarvis-farger i ytmusic.css. Ikonbildene til Catppuccin er fjernet. */
+   Fargene (--ctp-*) byttes til Artex-farger i ytmusic.css. Ikonbildene til Catppuccin er fjernet. */
 html:not(.style-scope)
 {
   --ctp-rosewater: #f5e0dc;

@@ -196,7 +196,7 @@ pub struct WallpaperSettings {
     pub rotate_category: String,
     /// "same" (samme på alle skjermer), "each" (hver skjerm sin) eller "primary".
     pub monitor_mode: String,
-    /// Jarvis-ramme: egen bakgrunn vises i en boks i midten med rød HUD rundt.
+    /// Artex-ramme: egen bakgrunn vises i en boks i midten med rød HUD rundt.
     pub frame: bool,
     /// Hvor mye av skjermen rammen tar på hver side, i prosent (0–40).
     pub frame_size: u8,
@@ -250,7 +250,7 @@ pub struct DockApp {
     pub name: String,
 }
 
-/// Jarvis-skjermsparer (bildene i bakgrunnsbiblioteket).
+/// Artex-skjermsparer (bildene i bakgrunnsbiblioteket).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ScreensaverSettings {
@@ -353,7 +353,7 @@ pub struct HotkeySettings {
     pub toggle_claude: String,
     /// Vis/skjul systemmåleren (CPU, GPU, RAM).
     pub toggle_sysmon: String,
-    /// Hold inne for å snakke til Jarvis uten vekkeord (slipp = utfør).
+    /// Hold inne for å snakke til Artex uten vekkeord (slipp = utfør).
     pub voice: String,
     /// Slå av/på at paneler krymper til en sirkel når de ikke brukes.
     pub toggle_panel_bubbles: String,
@@ -391,21 +391,21 @@ pub struct Settings {
     pub panels_on_top_migrated: bool,
     /// Versjonen som sist slo på autostart (ny versjon = slå på igjen).
     pub autostart_version: String,
-    /// Jarvis-fargen, f.eks. "#ff3347" (tom = standard rød).
+    /// Artex-fargen, f.eks. "#ff3347" (tom = standard rød).
     pub accent: String,
-    /// Jarvis-fargen følger hovedfargen i bakgrunnen.
+    /// Artex-fargen følger hovedfargen i bakgrunnen.
     pub accent_auto: bool,
-    /// «Jarvis»-stemmekommandoer slått av (standard: på).
+    /// «Artex»-stemmekommandoer slått av (standard: på).
     pub jarvis_off: bool,
     /// Paneler krymper til en sirkel etter en stund uten mus over (Shift+Alt+W).
     pub panel_bubbles: bool,
     /// Sirkelen åpner seg ikke innover mot skjermens midte slått av (standard: på).
     pub panel_inward_off: bool,
-    /// Låseskjerm/innlogging følger bakgrunnen i Jarvis-stil slått av (standard: på).
+    /// Låseskjerm/innlogging følger bakgrunnen i Artex-stil slått av (standard: på).
     pub lockscreen_off: bool,
-    /// Fokusmodus i spill (stillbilde + Jarvis-rødt) slått av (standard: på).
+    /// Fokusmodus i spill (stillbilde + Artex-rødt) slått av (standard: på).
     pub focus_off: bool,
-    /// Windows-aksentfargen følger Jarvis-fargen slått av (standard: på).
+    /// Windows-aksentfargen følger Artex-fargen slått av (standard: på).
     pub win_accent_off: bool,
     /// Windows sine egne farger fra før appen tok over (JSON), settes tilbake når det skrus av.
     pub win_accent_backup: String,

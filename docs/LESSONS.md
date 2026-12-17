@@ -25,6 +25,7 @@ auto-publish). Lessons marked "manual" can't be checked cheaply; reviewers must 
 | Dock/bubble stayed visible over borderless-fullscreen games (BDO) | Fullscreen check also asks Windows (`SHQueryUserNotificationState`), not only window-size heuristics | guard: `fullscreen-borderless` |
 | Renaming productName could leave two installs / break updates | Keep identifier + updater URL; hooks.nsh PREINSTALL removes old "Privat Desktop" install and Run entry; publish.yml file name follows productName | guard: `product-rename` |
 | Renaming the app (Privat Desktop -> Artex) left the old name/icon on Ruben's PC: updates only reinstall under the new productName, so old shortcuts, uninstall entry and icon cache can linger | Any productName change needs both the installer hook migration and the app's own startup cleanup (`legacy_autostart.rs`) | guard: `rename-cleanup` |
+| Tasks showed "Working" forever for issues whose PR was merged without closing them, closed-PR branches, and dead tasks | dispatch_list hides issues done via merged PR (codex/task-N or "closes #N"), skips branches of closed PRs, marks 48h-idle issues "Stalled" | guard: `task-stale-working` |
 
 ## Habit: every bug fix adds a guard
 
@@ -33,3 +34,4 @@ When you fix a bug that could happen again:
 2. If it can be detected by reading code, add a `check(...)` in `scripts/guard.js`.
 3. Run `node scripts/guard.js` and make sure it fails without your fix and passes with it.
 Put all three in the same PR as the fix.
+| Brave music bridge lost after Artex rename: installed extension manifest still named "Jarvis for YouTube Music", so the app no longer found/updated it | When renaming anything matched by name on disk, accept old and new names | guard: `brave-ext-old-name` |

@@ -60,6 +60,14 @@ check('rename-cleanup', () => {
   if (!/Uninstall\\Privat Desktop/.test(read(path.join(root, 'src-tauri/windows/hooks.nsh')))) f.push('hooks.nsh lost the old-install migration.');
   if (!fs.existsSync(path.join(root, 'src-tauri/src/legacy_autostart.rs')) || !/legacy_autostart::start/.test(read(path.join(root, 'src-tauri/src/lib.rs')))) f.push('legacy_autostart cleanup is not started in lib.rs.');
   return f;
+// 2d. Tasks must not show "Working" forever: finished/closed/stale work has to clear.
+check('task-stale-working', () => {
+  const dp = read(path.join(root, 'src-tauri/src/modules/dispatch.rs'));
+  const out = [];
+  if (!/task_done\(/.test(dp)) out.push('dispatch.rs: open issues whose PR is merged must be hidden (task_done).');
+  if (!/"stalled"/.test(dp)) out.push('dispatch.rs: old issues with no activity must become "stalled", not "working".');
+  if (!/closed_prs\.iter\(\)\.any/.test(dp)) out.push('dispatch.rs: codex/ branches that belong to a closed PR must not show as Working.');
+  return out;
 });
 
 // 3. Version numbers must agree across the three files.
@@ -130,6 +138,9 @@ check('product-rename', () => {
   if (name && !pw.includes(`$B/${name}_`)) out.push(`publish.yml must copy "$B/${name}_<ver>_x64-setup.exe" (productName is "${name}")`);
   return out;
 });
+
+// 12. Already-installed Brave extension still carries the old manifest name until the app rewrites it.
+check('brave-ext-old-name', () => /Jarvis for YouTube Music/.test(read(path.join(root, 'src-tauri/src/modules/borders/brave.rs'))) ? [] : ['borders/brave.rs must still match the old "Jarvis for YouTube Music" extension name, else installed extensions never get updated after the rename']);
 
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

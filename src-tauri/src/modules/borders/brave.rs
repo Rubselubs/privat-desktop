@@ -81,7 +81,7 @@ fn loaded_extension_dirs() -> Vec<std::path::PathBuf> {
                     .and_then(|m| serde_json::from_str::<serde_json::Value>(m.trim_start_matches('\u{feff}')).ok())
                     .and_then(|m| m["name"].as_str().map(String::from))
                     .unwrap_or_default();
-                if name.starts_with("Artex for YouTube Music") && !out.iter().any(|x| same_dir(x, &d)) {
+                if (name.starts_with("Artex for YouTube Music") || name.starts_with("Jarvis for YouTube Music")) && !out.iter().any(|x| same_dir(x, &d)) {
                     out.push(d);
                 }
             }

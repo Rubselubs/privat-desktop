@@ -350,10 +350,36 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
             reason: String::new(),
         });
     }
+    // Lukkede PR-er hentes én gang: brukes til å fjerne ferdige oppgaver/grener og til "Nylig ferdige".
+    let closed_prs = gh(reqwest::Method::GET, &format!("/repos/{r}/pulls?state=closed&per_page=30&sort=updated&direction=desc"), None)
+        .await
+        .ok()
+        .and_then(|v| v.as_array().cloned())
+        .unwrap_or_default();
+    // Oppgave #N er ferdig hvis en merget PR lå på codex/task-N eller sier "closes/fixes/resolves #N".
+    let task_done = |n: u64| -> bool {
+        let tag = format!("#{n}");
+        closed_prs.iter().any(|p| {
+            if p["merged_at"].is_null() {
+                return false;
+            }
+            if p["head"]["ref"].as_str() == Some(format!("codex/task-{n}").as_str()) {
+                return true;
+            }
+            let body = p["body"].as_str().unwrap_or("").to_lowercase();
+            ["closes", "fixes", "resolves"].iter().any(|k| {
+                let needle = format!("{k} {tag}");
+                body.match_indices(&needle).any(|(i, _)| !body[i + needle.len()..].starts_with(|c: char| c.is_ascii_digit()))
+            })
+        })
+    };
     let issues = gh(reqwest::Method::GET, &format!("/repos/{r}/issues?state=open&labels={LABEL}&per_page=15&sort=updated"), None).await?;
     for i in issues.as_array().into_iter().flatten() {
         if i.get("pull_request").is_some() {
             continue;
+        }
+        if task_done(i["number"].as_u64().unwrap_or(0)) {
+            continue; // PR-en er merget, oppgaven er ferdig (issue ble ikke lukket automatisk)
         }
         let who: Vec<&str> = i["assignees"].as_array().into_iter().flatten().filter_map(|a| a["login"].as_str()).collect();
         let st = crate::modules::autogit::task_state(i["number"].as_u64().unwrap_or(0));
@@ -369,7 +395,13 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
             updated: i["updated_at"].as_str().unwrap_or("").into(),
             body: i["body"].as_str().unwrap_or("").chars().take(4000).collect(),
             reverted: i["labels"].as_array().into_iter().flatten().any(|l| l["name"].as_str() == Some("reverted")),
-            stage: if st.starts_with("failed:") { "failed".into() } else { "working".into() },
+            stage: if st.starts_with("failed:") {
+                "failed".into()
+            } else if age_hours(i["updated_at"].as_str().unwrap_or("")) > 48.0 {
+                "stalled".into() // ingen aktivitet på 2 døgn: ikke vis "Working" for alltid
+            } else {
+                "working".into()
+            },
             version: String::new(),
             reason: st.strip_prefix("failed:").unwrap_or("").to_string(),
         });
@@ -385,6 +417,11 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
         for b in br.as_array().into_iter().flatten() {
             let name = b["name"].as_str().unwrap_or("");
             if !name.starts_with("codex/") || open_heads.iter().any(|h| h == name) {
+                continue;
+            }
+            let sha = b["commit"]["sha"].as_str().unwrap_or("");
+            // Grenen hører til en lukket/merget PR (f.eks. avvist): ikke "Working, no PR yet".
+            if closed_prs.iter().any(|p| p["head"]["ref"].as_str() == Some(name) && p["head"]["sha"].as_str() == Some(sha)) {
                 continue;
             }
             let Ok(cmp) = gh(reqwest::Method::GET, &format!("/repos/{r}/compare/main...{name}"), None).await else { continue };
@@ -418,9 +455,9 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
         .unwrap_or_default();
     let live = live_version(&r).await;
     let newest_ok = runs.iter().find(|x| x["conclusion"].as_str() == Some("success")).map(|x| x["id"].as_u64());
-    if let Ok(closed) = gh(reqwest::Method::GET, &format!("/repos/{r}/pulls?state=closed&per_page=12&sort=updated&direction=desc"), None).await {
+    {
         let mut shown = 0;
-        for p in closed.as_array().into_iter().flatten() {
+        for p in closed_prs.iter() {
             let Some(merged) = p["merged_at"].as_str() else { continue };
             let title = p["title"].as_str().unwrap_or("");
             if title.starts_with("Revert") || title.chars().next().map_or(false, |c| c.is_ascii_digit()) {

@@ -24,6 +24,7 @@ auto-publish). Lessons marked "manual" can't be checked cheaply; reviewers must 
 | Desktop apps bubble sat under all windows, unreachable after alt-tab; then plain topmost floated over the game (0.15.x PR 74) | Bubble copies the dock/taskbar rule: topmost but hidden while a game is fullscreen (`fullscreen_app_on_primary`), visible on alt-tab/Windows key | guard: `bubble-fullscreen` |
 | Dock/bubble stayed visible over borderless-fullscreen games (BDO) | Fullscreen check also asks Windows (`SHQueryUserNotificationState`), not only window-size heuristics | guard: `fullscreen-borderless` |
 | Renaming productName could leave two installs / break updates | Keep identifier + updater URL; hooks.nsh PREINSTALL removes old "Privat Desktop" install and Run entry; publish.yml file name follows productName | guard: `product-rename` |
+| Tasks showed "Working" forever for issues whose PR was merged without closing them, closed-PR branches, and dead tasks | dispatch_list hides issues done via merged PR (codex/task-N or "closes #N"), skips branches of closed PRs, marks 48h-idle issues "Stalled" | guard: `task-stale-working` |
 
 ## Habit: every bug fix adds a guard
 

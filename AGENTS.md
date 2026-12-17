@@ -1,6 +1,6 @@
 # Rules for AI coding agents (Copilot, Codex, Claude, …)
 
-Artex (formerly Privat Desktop; repo, bundle identifier, productName and updater URL keep the old name on purpose so auto-update keeps working) is a Windows 11 desktop overlay app (Tauri 2). One person uses it
+Artex (formerly Privat Desktop; repo, bundle identifier and updater URL keep the old name on purpose so auto-update keeps working; productName is Artex, with hooks.nsh migrating the old install) is a Windows 11 desktop overlay app (Tauri 2). One person uses it
 every day, so a broken build or a frozen app is a real problem. Read this before
 you change anything.
 

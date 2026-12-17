@@ -302,7 +302,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         *g
     };
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("dock/dock.html".into()))
-        .title("Privat Desktop – apps")
+        .title("Artex – apps")
         .data_directory(crate::shared_webview::dir(app))
         .additional_browser_args(crate::shared_webview::ARGS)
         .decorations(false)

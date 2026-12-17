@@ -76,7 +76,7 @@ fn grammar_file(app: &AppHandle, tag: &str) -> Result<std::path::PathBuf, String
 <grammar version="1.0" xml:lang="{tag}" root="wake" tag-format="semantics/1.0" xmlns="http://www.w3.org/2001/06/grammar">
   <rule id="wake" scope="public">
     <item repeat="0-1"><one-of><item>hey</item><item>okay</item></one-of></item>
-    <item>Jarvis</item>
+    <item><one-of><item>Artex</item><item>Jarvis</item></one-of></item>
     <item repeat="0-1"><ruleref special="GARBAGE"/></item>
   </rule>
 </grammar>"#
@@ -108,7 +108,7 @@ fn session(app: &AppHandle, g: u32) -> Result<(), String> {
     if !ok {
         let v = rec.Constraints().map_err(|e| hint(&e))?;
         let _ = v.Clear();
-        let words: Vec<HSTRING> = vec!["Jarvis".into(), "hey Jarvis".into()];
+        let words: Vec<HSTRING> = vec!["Artex".into(), "hey Artex".into(), "Jarvis".into(), "hey Jarvis".into()];
         let list = windows_collections::IIterable::<HSTRING>::from(words);
         let c = SpeechRecognitionListConstraint::Create(&list).map_err(|e| hint(&e))?;
         v.Append(&c.cast::<ISpeechRecognitionConstraint>().map_err(|e| hint(&e))?).map_err(|e| hint(&e))?;
@@ -139,7 +139,8 @@ fn session(app: &AppHandle, g: u32) -> Result<(), String> {
                 log::debug!("Jarvis: for usikker ({text})");
                 return Ok(());
             }
-            if !text.to_lowercase().contains("jarvis") {
+            let low_text = text.to_lowercase();
+            if !low_text.contains("artex") && !low_text.contains("jarvis") {
                 return Ok(());
             }
             let secs = r.PhraseDuration().map(|d| d.Duration as f32 / 1e7).unwrap_or(1.0);

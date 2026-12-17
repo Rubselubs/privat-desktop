@@ -1,4 +1,4 @@
-# Privat Desktop
+# Artex (tidligere Privat Desktop)
 
 En liten app som starter med Windows og legger paneler oppå skjermen, også over
 spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
@@ -273,7 +273,7 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
 - **«Følg bakgrunnen» i takt:** Jarvis-fargen finnes i det nye bildet idet det er lastet, rett før det tones inn,
   og fargen glir over på samme tid som bildet (under 1 sekund). Før kunne det ta opptil 4 sekunder.
 
-## Nytt i 0.10.0: «Jarvis»-stemmekommandoer
+## Nytt i 0.10.0: «Artex»-stemmekommandoer (tidligere «Jarvis»; begge vekkeordene virker)
 
 - Si **«Jarvis»** og hva du vil, gjerne i samme slengen:
   «Jarvis, åpne Arena Breakout», «Jarvis, jeg vil se på CaseOh», «Jarvis, neste sang»,

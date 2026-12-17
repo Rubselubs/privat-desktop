@@ -65,7 +65,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     }
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().unwrap().clone())
-        .tooltip("Privat Desktop")
+        .tooltip("Artex")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id.as_ref() {

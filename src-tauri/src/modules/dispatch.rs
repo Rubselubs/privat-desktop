@@ -159,7 +159,7 @@ fn json_in(text: &str) -> Option<Value> {
     serde_json::from_str(&text[a..=b]).ok()
 }
 
-const PLAN: &str = r#"You turn a short request from the owner of "Privat Desktop" (a Tauri 2 Windows overlay app: Rust in src-tauri/, plain HTML/CSS/JS in src/) into a GitHub issue that an AI coding agent (GitHub Copilot or Codex) will implement.
+const PLAN: &str = r#"You turn a short request from the owner of "Artex" (a Tauri 2 Windows overlay app: Rust in src-tauri/, plain HTML/CSS/JS in src/) into a GitHub issue that an AI coding agent (GitHub Copilot or Codex) will implement.
 The request may be Norwegian or English and may come from speech-to-text. Write the issue in English.
 Return ONLY JSON: {"title": "...", "body": "..."}
 title: short, imperative, under 70 characters.
@@ -174,7 +174,7 @@ A short checklist the owner can test on Windows.
 "Follow AGENTS.md. Don't bump the version or publish. Window-creating Tauri commands must be async. UI text in English."
 Keep the body under 250 words."#;
 
-const REVIEW: &str = r#"You review a pull request for "Privat Desktop" (Tauri 2 Windows app; Rust in src-tauri/, plain JS in src/). The owner is a beginner and will decide whether to merge.
+const REVIEW: &str = r#"You review a pull request for "Artex" (Tauri 2 Windows app; Rust in src-tauri/, plain JS in src/). The owner is a beginner and will decide whether to merge.
 Check: does it do what the PR says; obvious bugs; sync #[tauri::command] functions that create/show windows (these deadlock the app; must be async); version bumps or updater changes (not allowed); secrets; new autostart; Norwegian user-facing text (UI must be English); risky tight loops.
 Reply in short plain English:
 Verdict: MERGE, FIX FIRST, or DON'T MERGE
@@ -478,7 +478,7 @@ pub(crate) async fn open_pr(r: &str, branch: &str) -> Result<u64, String> {
     let cmp = gh(reqwest::Method::GET, &format!("/repos/{r}/compare/main...{branch}"), None).await?;
     let last = cmp["commits"].as_array().and_then(|c| c.last()).cloned().unwrap_or(Value::Null);
     let title = last["commit"]["message"].as_str().unwrap_or(branch).lines().next().unwrap_or(branch).to_string();
-    let mut body = String::from("Written by Codex (ChatGPT). PR opened automatically by Privat Desktop; it merges by itself when CI passes.\n\nUntested on Windows.");
+    let mut body = String::from("Written by Codex (ChatGPT). PR opened automatically by Artex; it merges by itself when CI passes.\n\nUntested on Windows.");
     if let Some(n) = branch.strip_prefix("codex/task-").and_then(|x| x.split(|c: char| !c.is_ascii_digit()).next()).filter(|x| !x.is_empty()) {
         body = format!("Closes #{n}\n\n{body}");
     }

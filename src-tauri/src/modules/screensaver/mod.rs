@@ -219,7 +219,7 @@ fn create_window(
     }
     // Samme WebView2-oppsett (mappe + flagg) som bakgrunnen, så de deler nettleserprosess.
     let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("screensaver/screensaver.html".into()))
-        .title("Privat Desktop – screensaver")
+        .title("Artex – screensaver")
         .decorations(false)
         .resizable(false)
         .skip_taskbar(true)

@@ -135,7 +135,7 @@ ${body}
 
 How to deliver:
 - Follow AGENTS.md in the repo. Work in this folder on the current branch.
-- Only edit files. Do NOT run git commands that change anything (no branch, commit, push or pull) and don't ask for permission to: Privat Desktop saves your changes as branch codex/task-${n}, pushes them and opens the pull request by itself a few minutes after you stop.
+- Only edit files. Do NOT run git commands that change anything (no branch, commit, push or pull) and don't ask for permission to: Artex saves your changes as branch codex/task-${n}, pushes them and opens the pull request by itself a few minutes after you stop.
 - If you can, run node --check on JavaScript files you changed. Skip cargo check if it needs permission; GitHub runs it.
 - Don't bump the version and don't publish.
 - When you finish, say in one line what you changed.`;
@@ -315,7 +315,7 @@ $("list").addEventListener("click", async (e) => {
       // Codex: kopier beskjeden og åpne appen (Codex Free har ingen GitHub-kommentarer).
       const url = item.querySelector("[data-url]").dataset.url;
       const sw = await invoke("dispatch_auto_checkout", { number: n }).catch((e) => String(e));
-      const text = `Fix this in pull request #${n} (${url}). The folder is already on its branch. Only edit files; don't run git commands that change anything. Privat Desktop commits and pushes your changes by itself:\n\n${ta.value.trim()}`;
+      const text = `Fix this in pull request #${n} (${url}). The folder is already on its branch. Only edit files; don't run git commands that change anything. Artex commits and pushes your changes by itself:\n\n${ta.value.trim()}`;
       ta.value = "";
       item.querySelector(".fixbox").classList.add("hidden");
       let started;

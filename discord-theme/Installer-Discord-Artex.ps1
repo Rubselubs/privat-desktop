@@ -1,4 +1,4 @@
-﻿# Artex-tema for Discord (Privat Desktop)
+﻿# Artex-tema for Discord (Artex)
 # 1) Installerer Vencord (gratis tillegg som lar Discord bruke temaer), hvis det mangler.
 #    Har du BetterDiscord fra før, brukes det i stedet (du kan bare ha ett av dem).
 # 2) Legger inn Artex-temaet (midnight som grunnlag + rød HUD) og skrur det på.
@@ -33,7 +33,7 @@ function Stopp-Discord {
 }
 function Start-Discord { Start-Process $discordExe -ArgumentList "--processStart", "Discord.exe" }
 
-# Artex-fargen (#rrggbb) -> --jh (fargetone) og --js (metning), samme regel som Privat Desktop
+# Artex-fargen (#rrggbb) -> --jh (fargetone) og --js (metning), samme regel som Artex
 function Artex-Farge {
     $hex = "#ff3347"
     $innst = Join-Path $env:APPDATA "com.privatdesktop.app\settings.json"
@@ -151,7 +151,7 @@ Skriv "Artex-temaet er lagt inn i $temaer" Green
 Skriv "Starter Discord..."
 Start-Discord
 Skriv "`nFerdig! Discord er nå i Artex-stil." Green
-Skriv "Bytter du Artex-farge i Privat Desktop, følger Discord etter av seg selv."
+Skriv "Bytter du Artex-farge i Artex, følger Discord etter av seg selv."
 Skriv "Forsvinner temaet etter en Discord-oppdatering: kjør dette skriptet på nytt."
 Skriv "Vil du tilbake til vanlig Discord: $tilbake"
 Slutt 0

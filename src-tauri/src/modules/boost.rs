@@ -87,7 +87,7 @@ fn read(dir: &PathBuf) -> Boost {
 
 fn render(b: &Boost) -> String {
     format!(
-        "# Skrevet av Privat Desktop (lydboost i dokken). Endres fra appen.\r\n\
+        "# Skrevet av Artex (lydboost i dokken). Endres fra appen.\r\n\
          Preamp: {:.1} dB\r\n\
          Filter: ON LS Fc 105 Hz Gain {:.1} dB\r\n\
          Filter: ON PK Fc 1000 Hz Gain {:.1} dB Q 0.7\r\n\

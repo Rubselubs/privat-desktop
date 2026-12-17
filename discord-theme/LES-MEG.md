@@ -1,6 +1,6 @@
 # Artex-tema for Discord
 
-Gir Discord samme røde Artex-HUD som Privat Desktop: HUD-hjørner på panelene og rundt vinduet, myke røde gradienter, røde knapper og lenker. Følger Artex-fargen du velger i appen.
+Gir Discord samme røde Artex-HUD som Artex: HUD-hjørner på panelene og rundt vinduet, myke røde gradienter, røde knapper og lenker. Følger Artex-fargen du velger i appen.
 
 - Bruker **Vencord** (gratis tillegg for Discord) for å laste temaet. Har du **BetterDiscord** fra før, legger skriptet temaet der i stedet. Du kan bare ha ett av dem.
 - Grunnlaget er **midnight** (MIT-lisens, av refact0r). Det hentes på nytt hver gang Discord starter, så det holder seg oppdatert når Discord endrer seg.
@@ -12,7 +12,7 @@ Høyreklikk `Installer-Discord-Artex.ps1` → *Kjør med PowerShell*. Discord lu
 Vil du heller bruke BetterDiscord: installer det fra betterdiscord.app, og kjør skriptet etterpå (eller med `-BetterDiscord`).
 
 ## Filer
-- `Jarvis.theme.css` – temaet (samme fil virker i både Vencord og BetterDiscord). Linjene `--jh` og `--js` øverst er Artex-fargen; Privat Desktop skriver over dem når du bytter farge, og Discord laster temaet på nytt av seg selv.
+- `Jarvis.theme.css` – temaet (samme fil virker i både Vencord og BetterDiscord). Linjene `--jh` og `--js` øverst er Artex-fargen; Artex skriver over dem når du bytter farge, og Discord laster temaet på nytt av seg selv.
 
 Temaet ligger i `%APPDATA%\Vencord\themes` (eller `%APPDATA%\BetterDiscord\themes`).
 Forsvinner det etter en Discord-oppdatering: kjør skriptet på nytt.

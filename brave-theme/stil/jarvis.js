@@ -1,5 +1,5 @@
 // Artex-farge i YouTube Music og Google Docs: setter --jh/--js (fargetone/metning, som i
-// Privat Desktop) og gir PWA-vinduets tittellinje en mørk Artex-farge (meta theme-color).
+// Artex) og gir PWA-vinduets tittellinje en mørk Artex-farge (meta theme-color).
 (() => {
   const html = document.documentElement;
   let a = { jh: 354, js: 1 };
@@ -48,7 +48,7 @@
   chrome.storage.local.get("accent").then((r) => sett(r.accent)).catch(() => {});
   chrome.storage.onChanged.addListener((c) => c.accent && sett(c.accent.newValue));
 
-  // Spør etter fila hvert 3. sekund mens fanen vises (fanger fargebytte fra Privat Desktop).
+  // Spør etter fila hvert 3. sekund mens fanen vises (fanger fargebytte fra Artex).
   const sjekk = () => {
     if (document.visibilityState !== "visible") return;
     try {

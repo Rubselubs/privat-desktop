@@ -1,4 +1,4 @@
-//! Privat Desktop – hovedfil.
+//! Artex – hovedfil.
 //!
 //! Struktur:
 //!   settings.rs        – lagring av innstillinger (JSON)
@@ -314,7 +314,7 @@ pub fn run() {
             modules::screensaver::screensaver_playlist,
         ])
         .build(tauri::generate_context!())
-        .expect("Klarte ikke å starte Privat Desktop")
+        .expect("Klarte ikke å starte Artex")
         .run(|_app, event| match event {
             // Appen skal leve i tray selv om ingen vinduer er åpne (f.eks. når
             // bakgrunnen slås av eller Utforsker starter på nytt). Bare "Avslutt"

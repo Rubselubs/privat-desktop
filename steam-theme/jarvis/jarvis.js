@@ -1,5 +1,5 @@
 // Artex-tema for Steam: henter accent.css på nytt med jevne mellomrom, så Steam
-// bytter farge med en gang du velger ny Artex-farge i Privat Desktop
+// bytter farge med en gang du velger ny Artex-farge i Artex
 // (uten å starte Steam på nytt). Gjør ingenting annet.
 const ACCENT_URL = new URL("./accent.css", import.meta.url).href;
 const STYLE_ID = "jarvis-accent-live";

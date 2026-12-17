@@ -1,4 +1,4 @@
-// Bro mellom YouTube Music og musikkpanelet i Privat Desktop.
+// Bro mellom YouTube Music og musikkpanelet i Artex.
 // spiller-side.js (i sidens egen verden) leser spilleren og trykker knappene;
 // denne fila snakker med utvidelsen, som snakker med appen på 127.0.0.1.
 // Long-poll: appen holder svaret til den har en kommando (maks 20 s). Det virker også når

@@ -1,7 +1,7 @@
 /**
  * @name Artex
- * @description Rød Artex-HUD for Discord, samme stil som Privat Desktop. Følger Artex-fargen i appen. Bygget på midnight av refact0r (MIT).
- * @author Privat Desktop + refact0r
+ * @description Rød Artex-HUD for Discord, samme stil som Artex. Følger Artex-fargen i appen. Bygget på midnight av refact0r (MIT).
+ * @author Artex + refact0r
  * @version 1.0.0
  * @website https://github.com/Rubselubs/privat-desktop
  * @source https://github.com/Rubselubs/privat-desktop/blob/main/discord-theme/Jarvis.theme.css
@@ -11,7 +11,7 @@
 @import url('https://refact0r.github.io/midnight-discord/build/midnight.css');
 
 /* ------------------------------------------------------------------------
-   ARTEX-FARGEN. Privat Desktop skriver over disse to linjene når du bytter
+   ARTEX-FARGEN. Artex skriver over disse to linjene når du bytter
    farge, og Vencord/BetterDiscord laster temaet på nytt av seg selv.
    --jh = fargetone (354deg = Artex-rød), --js = metning (1 = full).
    ------------------------------------------------------------------------ */
@@ -21,7 +21,7 @@
 }
 
 body {
-  --font: 'Bahnschrift';     /* samme skrift som Privat Desktop ('' = Discord sin) */
+  --font: 'Bahnschrift';     /* samme skrift som Artex ('' = Discord sin) */
   --gap: 10px;
   --border-thickness: 1px;
   --top-bar-height: var(--gap);

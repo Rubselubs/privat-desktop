@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 const APP_ID: &str = "privatdesktop";
-const APP_NAME: &str = "Privat Desktop";
+const APP_NAME: &str = "Artex";
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub struct Ytmd {

@@ -1,6 +1,6 @@
 # Artex-tema for Brave, YouTube Music og Google Docs
 
-Gir Brave, YouTube Music og Google Docs samme røde Artex-HUD som Privat Desktop, og følger Artex-fargen du velger i appen.
+Gir Brave, YouTube Music og Google Docs samme røde Artex-HUD som Artex, og følger Artex-fargen du velger i appen.
 
 - **Tema**: farger på faner, adressefelt og verktøylinje i Brave (vanlig nettlesertema).
 - **Stil**: en liten utvidelse som gir YouTube Music og rammen rundt Google Docs Artex-utseende. Gjelder også app-vinduene (PWA) for YT Music og Docs, og tittellinja deres blir mørk rød.
@@ -16,7 +16,7 @@ Brave lar ikke skript legge inn utvidelser selv, så du gjør to klikk i `brave:
 2. *Last inn upakket* → velg mappa `Tema`. Gjenta for mappa `Stil`.
 
 ## Farger
-- Privat Desktop skriver `Stil\accent.json` når Artex-fargen endres. YT Music og Docs bytter farge innen 3 sekunder.
+- Artex skriver `Stil\accent.json` når Artex-fargen endres. YT Music og Docs bytter farge innen 3 sekunder.
 - Fanene i Brave (`Tema`) er alltid Artex-røde.
 
 ## Tilbake til vanlig

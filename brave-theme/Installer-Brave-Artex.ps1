@@ -1,8 +1,8 @@
-﻿# Artex-tema for Brave, YouTube Music og Google Docs (Privat Desktop)
+﻿# Artex-tema for Brave, YouTube Music og Google Docs (Artex)
 # 1) "Tema": farger på faner, adressefelt og verktøylinje i Brave (et vanlig nettlesertema).
 # 2) "Stil": en liten utvidelse som gir YouTube Music og rammen rundt Google Docs Artex-utseende
 #    (gjelder også app-vinduene for YT Music og Docs). Dokumentsiden i Docs er som før.
-# Begge følger Artex-fargen fra Privat Desktop. Bare utseende, ingen automatisering.
+# Begge følger Artex-fargen fra Artex. Bare utseende, ingen automatisering.
 # Kjør:  powershell -ExecutionPolicy Bypass -File Installer-Brave-Artex.ps1
 param(
     [switch]$IkkeSporr   # brukes av installasjonsskriptet: ikke vent på Enter til slutt
@@ -28,7 +28,7 @@ $braveExe = @($env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | 
     Where-Object { Test-Path $_ } | Select-Object -First 1
 $braveData = Join-Path $env:LOCALAPPDATA "BraveSoftware\Brave-Browser\User Data"
 
-# Artex-fargen (#rrggbb) -> fargetone h og metning js, samme regel som Privat Desktop
+# Artex-fargen (#rrggbb) -> fargetone h og metning js, samme regel som Artex
 function Artex-Farge {
     $hex = "#ff3347"
     $innst = Join-Path $env:APPDATA "com.privatdesktop.app\settings.json"
@@ -69,7 +69,7 @@ function Hsl-Rgb($h, $s, $l) {
     return "[$(& $c (& $f ($h + 1/3))), $(& $c (& $f $h)), $(& $c (& $f ($h - 1/3)))]"
 }
 
-# Samme tabell som Privat Desktop (borders/brave.rs): navn, metning (x js), lyshet
+# Samme tabell som Artex (borders/brave.rs): navn, metning (x js), lyshet
 $temaFarger = @(
     @("frame", 0.45, 0.06), @("frame_inactive", 0.30, 0.045),
     @("frame_incognito", 0.20, 0.05), @("frame_incognito_inactive", 0.15, 0.04),
@@ -84,9 +84,9 @@ function Lag-TemaManifest($f) {
     return @"
 {
   "manifest_version": 3,
-  "name": "Artex (Privat Desktop)",
+  "name": "Artex (Artex)",
   "version": "1.0.0",
-  "description": "Artex-farger fra Privat Desktop. Farge: $($f.hex)",
+  "description": "Artex-farger fra Artex. Farge: $($f.hex)",
   "theme": {
     "images": { "theme_ntp_background": "images/ntp.jpg" },
     "properties": { "ntp_background_alignment": "center", "ntp_background_repeat": "no-repeat" },
@@ -125,7 +125,7 @@ foreach ($fil in $stilFiler) {
     }
 }
 
-# Bakgrunnsbildet på ny fane (fokus-bildet fra Privat Desktop)
+# Bakgrunnsbildet på ny fane (fokus-bildet fra Artex)
 $bilde = if ($PSScriptRoot) { Join-Path $PSScriptRoot "ntp.jpg" } else { "" }
 New-Item -ItemType Directory -Force (Join-Path $temaMappe "images") | Out-Null
 if ($bilde -and (Test-Path $bilde)) { Copy-Item $bilde (Join-Path $temaMappe "images\ntp.jpg") -Force }
@@ -186,6 +186,6 @@ if (-not $harStil) {
 }
 Skriv "`nMappa ligger her: $mal"
 Skriv "Ikke flytt eller slett den: Brave leser temaet derfra hver gang."
-Skriv "Bytter du Artex-farge i Privat Desktop, følger YT Music og Docs etter av seg selv."
+Skriv "Bytter du Artex-farge i Artex, følger YT Music og Docs etter av seg selv."
 Skriv "Tilbake til vanlig: brave://extensions -> fjern 'Artex', og Innstillinger -> Utseende -> Tilbakestill tema."
 Slutt 0

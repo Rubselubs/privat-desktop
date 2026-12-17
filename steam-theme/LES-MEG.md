@@ -1,6 +1,6 @@
 # Artex-tema for Steam
 
-Gir Steam-appen samme røde Artex-HUD som Privat Desktop, og følger Artex-fargen du velger i appen.
+Gir Steam-appen samme røde Artex-HUD som Artex, og følger Artex-fargen du velger i appen.
 
 - Bruker **Millennium** (gratis, uoffisielt tillegg for Steam) for å laste temaet.
 - Grunnlaget er **SpaceTheme** (MIT-lisens, av SpaceEnergy). Skriptet henter siste versjon, og legger Artex-laget oppå.
@@ -10,7 +10,7 @@ Gir Steam-appen samme røde Artex-HUD som Privat Desktop, og følger Artex-farge
 Høyreklikk `Installer-Steam-Artex.ps1` → *Kjør med PowerShell*.
 
 ## Filer
-- `jarvis/accent.css` – fargene. Skrives av skriptet og av Privat Desktop når Artex-fargen endres. `jarvis.js` henter den hvert 3. sekund, så Steam bytter farge uten omstart.
+- `jarvis/accent.css` – fargene. Skrives av skriptet og av Artex når Artex-fargen endres. `jarvis.js` henter den hvert 3. sekund, så Steam bytter farge uten omstart.
 - `jarvis/jarvis.css` – rullefelt, fokus, knappekanter (alle Steam-vinduer).
 - `jarvis/hud.css` – HUD-ramme, hjørner og myke røde gradienter (hovedvinduet).
 - `jarvis/webkit.css` – butikk/fellesskap: SpaceTheme + Artex-fargene.

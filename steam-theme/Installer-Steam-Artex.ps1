@@ -1,4 +1,4 @@
-﻿# Artex-tema for Steam (Privat Desktop)
+﻿# Artex-tema for Steam (Artex)
 # 1) Installerer Millennium (gratis tillegg som lar Steam bruke temaer), hvis det mangler
 # 2) Henter SpaceTheme (grunnlaget) og legger Artex-laget oppå
 # 3) Setter Artex som aktivt tema
@@ -38,7 +38,7 @@ function Stopp-Steam($steam) {
     Start-Sleep -Seconds 1
 }
 
-# Artex-fargen -> CSS-variabler (samme regel som Privat Desktop bruker)
+# Artex-fargen -> CSS-variabler (samme regel som Artex bruker)
 function HslTilRgb([double]$h, [double]$s, [double]$l) {
     $h = ((($h % 360) + 360) % 360) / 360
     if ($s -le 0) { $v = [math]::Round($l * 255); return "$v, $v, $v" }
@@ -87,7 +87,7 @@ function Lag-AccentCss([string]$hex) {
     )
     $linjer = foreach ($t in $tabell) { "  $($t[0]): $(HslTilRgb $h ($t[1] * $js) $t[2]) !important;" }
     return @"
-/* Skrevet av Privat Desktop. Artex-farge: $($hex.ToLower()) */
+/* Skrevet av Artex. Artex-farge: $($hex.ToLower()) */
 :root {
   --jh: $($h.ToString("0.0", $ci))deg !important;
   --js: $($js.ToString("0.00", $ci)) !important;
@@ -155,7 +155,7 @@ try {
         }
     }
 
-    # Artex-fargen fra Privat Desktop (rød hvis appen ikke er satt opp ennå)
+    # Artex-fargen fra Artex (rød hvis appen ikke er satt opp ennå)
     $farge = "#ff3347"
     $innst = Join-Path $env:APPDATA "com.privatdesktop.app\settings.json"
     if (Test-Path $innst) {
@@ -166,9 +166,9 @@ try {
     # skin.json: nytt navn + Artex-filene
     $skinFil = Join-Path $tema "skin.json"
     $skin = Get-Content $skinFil -Raw -Encoding UTF8 | ConvertFrom-Json
-    $skin.name = "Artex (Privat Desktop)"
-    $skin.description = "Rød Artex-HUD for Steam som følger Artex-fargen i Privat Desktop. Bygget på SpaceTheme av SpaceEnergy (MIT)."
-    $skin.author = "Privat Desktop + SpaceEnergy"
+    $skin.name = "Artex (Artex)"
+    $skin.description = "Rød Artex-HUD for Steam som følger Artex-fargen i Artex. Bygget på SpaceTheme av SpaceEnergy (MIT)."
+    $skin.author = "Artex + SpaceEnergy"
     $skin.github = [pscustomobject]@{ owner = "Rubselubs"; repo_name = "privat-desktop" }
     $skin.'Steam-WebKit' = "./jarvis/webkit.css"
     $skin.Patches = @($skin.Patches) + @(
@@ -202,6 +202,6 @@ if ($steamVarApen) {
 } else {
     Skriv "`nFerdig! Start Steam, så er den i Artex-stil." Green
 }
-Skriv "Bytter du Artex-farge i Privat Desktop, følger Steam etter av seg selv."
+Skriv "Bytter du Artex-farge i Artex, følger Steam etter av seg selv."
 Skriv "Vil du tilbake til vanlig Steam: Steam -> Millennium -> Themes -> velg Default."
 if (-not $IkkeSporr) { Read-Host "`nTrykk Enter for å lukke" }

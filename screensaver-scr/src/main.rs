@@ -1,7 +1,7 @@
 //! Artex-skjermsparer for Windows (.scr).
 //!
 //! Windows starter den etter at PC-en har stått stille en stund.
-//! * Kjører Privat Desktop, har appen sin egen animerte skjermsparer: da
+//! * Kjører Artex, har appen sin egen animerte skjermsparer: da
 //!   viser denne ingenting, den venter bare til du rører mus/tastatur.
 //! * Kjører ikke appen, vises et stillbilde (mørkt Artex-bilde med HUD-ramme)
 //!   i Artex-fargen fra appens innstillinger, med klokke nederst.
@@ -111,7 +111,7 @@ fn rgb(c: [u8; 3]) -> COLORREF {
     c[0] as u32 | (c[1] as u32) << 8 | (c[2] as u32) << 16
 }
 
-// ---------- Privat Desktop ----------
+// ---------- Artex ----------
 
 fn app_running() -> bool {
     unsafe {
@@ -126,7 +126,7 @@ fn app_running() -> bool {
             loop {
                 let n = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
                 let name = String::from_utf16_lossy(&e.szExeFile[..n]).to_lowercase();
-                if name == "privat-desktop.exe" || name == "privat desktop.exe" {
+                if name == "privat-desktop.exe" || name == "artex.exe" || name == "privat desktop.exe" {
                     found = true;
                     break;
                 }
@@ -408,7 +408,7 @@ fn run_preview(parent: HWND) {
 fn config() {
     let text = wide(
         "Artex-skjermsparer\n\n\
-         Når Privat Desktop kjører, viser appen sin egen skjermsparer.\n\
+         Når Artex kjører, viser appen sin egen skjermsparer.\n\
          Er appen lukket, viser denne et mørkt Artex-bilde med klokke,\n\
          i Artex-fargen du har valgt i appen.\n\n\
          Ventetid endrer du i Windows: Innstillinger > Personalisering >\n\

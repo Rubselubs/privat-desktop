@@ -576,7 +576,7 @@ fn commit_dirty(g: &Git, wt: &Path, repo: &str) -> Result<Option<String>, String
     g.ok(
         wt,
         &[
-            "-c", "user.name=Codex via Privat Desktop",
+            "-c", "user.name=Codex via Artex",
             "-c", "user.email=Rubselubs@users.noreply.github.com",
             "commit", "--quiet", "--no-verify", "-m", &msg,
         ],

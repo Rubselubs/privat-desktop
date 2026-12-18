@@ -93,6 +93,8 @@ windows = { version = "0.61", features = [
   "Win32_System_StationsAndDesktops",
   # Låseskjermen i Artex-stil
   "System_UserProfile",
+  # Artex Start: navnet på Windows-kontoen
+  "Win32_NetworkManagement_NetManagement",
 ] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]

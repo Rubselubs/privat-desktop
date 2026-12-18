@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Start</title>
+  <link rel="stylesheet" href="../shared/panel.css" />
+  <link rel="stylesheet" href="start.css" />
+  <script src="../shared/accent.js"></script>
+</head>
+<body>
+  <!-- Artex Start: header, musikklinje, festede apper, konto og av/på. -->
+  <div class="menu" id="menu">
+    <header class="head">
+      <div class="rail left"><i class="line"></i><i class="teeth"></i></div>
+      <div class="brand"><span>ARTEX</span></div>
+      <div class="rail right"><i class="teeth"></i><i class="line"></i></div>
+    </header>
+
+    <!-- Musikk: samme kilde som musikkpanelet -->
+    <div class="music" id="music">
+      <div class="art"><img id="mArt" class="hidden" alt="" /><span id="mArtEmpty">♪</span></div>
+      <div class="meta">
+        <div class="t" id="mTitle">Nothing playing</div>
+        <div class="a" id="mArtist">Press play to open YouTube Music</div>
+      </div>
+      <div class="ctl">
+        <button id="mPrev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button id="mPlay" class="play" title="Play / pause"><svg viewBox="0 0 24 24"><path id="mPlayIcon" d="M8 5v14l11-7z"/></svg></button>
+        <button id="mNext" title="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+      <div class="bar"><i id="mProg"></i></div>
+    </div>
+
+    <!-- Festede apper: tomme bokser til du fyller dem -->
+    <main class="pins" id="pins"></main>
+
+    <!-- Legg til app -->
+    <section class="picker hidden" id="picker">
+      <div class="pk-head">
+        <input id="pkSearch" type="text" placeholder="Search apps" spellcheck="false" />
+        <button class="pk-btn" id="pkBrowse" title="Choose a program or shortcut file">Browse …</button>
+        <button class="pk-btn" id="pkClose" title="Back">✕</button>
+      </div>
+      <div class="pk-list" id="pkList"></div>
+    </section>
+
+    <footer class="foot">
+      <button class="user" id="user" title="Account">
+        <img class="avatar" src="ko.svg" alt="" />
+        <span id="userName">…</span>
+      </button>
+      <button class="power" id="power" title="Power">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.2a8 8 0 1 0 11.4 0"/></svg>
+      </button>
+    </footer>
+
+    <div class="cmenu hidden" id="cmenu"></div>
+  </div>
+  <script src="start.js"></script>
+</body>
+</html>

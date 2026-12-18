@@ -295,6 +295,8 @@ pub struct DockSettings {
     pub smart_popup_positioning: bool,
     /// Preferred side for dock popups: "up", "down", "left", or "right".
     pub popup_direction: String,
+    /// Win-tasten åpner Artex Start i stedet for Windows sin Start.
+    pub start_win_key: bool,
 }
 
 impl Default for DockSettings {
@@ -308,6 +310,7 @@ impl Default for DockSettings {
             source_version: 0,
             smart_popup_positioning: true,
             popup_direction: "up".into(),
+            start_win_key: true,
         }
     }
 }

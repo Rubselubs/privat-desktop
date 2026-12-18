@@ -1,8 +1,16 @@
 // Kjører i YouTube Music sin egen verden (trenger ytcfg). Leser gjenta-modus, om noe spiller,
 // og spillelistene i biblioteket ditt, og utfører kommandoer fra musikkpanelet.
 // Bruker klassenavn, ikke knappetekst, så det virker uansett språk i YouTube Music.
+// 1.3.0: sender også hva som spilles (tittel, artist, bilde, tid, volum), så panelet finner
+// YouTube Music selv om Windows-medier har mistet økta etter en lang pause.
 (() => {
-  const TAG = "privat-desktop";
+  // Ny merkelapp i 1.3.0, så en gammel kopi av skriptet som fortsatt kjører i fanen
+  // (etter at utvidelsen ble lastet på nytt) ikke også reagerer på kommandoene.
+  const TAG = "artex";
+  // Hvis utvidelsen legger skriptet inn på nytt i samme fane, er det bare den nyeste som teller.
+  const meg = {};
+  window.__artexSpiller = meg;
+  const aktiv = () => window.__artexSpiller === meg;
 
   // YouTube Music spør "Vil du forlate siden?" når den lastes på nytt mens noe spiller.
   // Vi noterer sidens beforeunload-lyttere så vi kan fjerne dem når panelet bytter spilleliste.
@@ -127,9 +135,60 @@
     } catch (e) {}
   }
 
-  function status() {
-    const v = document.querySelector("video");
-    const s = { [TAG]: "status", repeat: repeatMode(), playing: !!(v && !v.paused) };
+  // ---- Hva som spilles ----
+  const video = () => document.querySelector("video");
+  const spiller = () => document.getElementById("movie_player");
+
+  function naa() {
+    const v = video();
+    const md = navigator.mediaSession && navigator.mediaSession.metadata;
+    const b = bar();
+    let title = (md && md.title) || "";
+    let artist = (md && md.artist) || "";
+    let album = (md && md.album) || "";
+    let art = "";
+    if (md && md.artwork && md.artwork.length) {
+      const best = [...md.artwork].sort((a, c) => (parseInt(c.sizes) || 0) - (parseInt(a.sizes) || 0))[0];
+      art = best.src || "";
+    }
+    if (!title && b) {
+      title = (b.querySelector(".title") || {}).textContent || "";
+      const by = b.querySelector(".byline");
+      if (by) artist = by.textContent.split("•")[0].trim();
+      const img = b.querySelector("img.image, .thumbnail img");
+      if (img && img.src && !img.src.startsWith("data:")) art = img.src;
+    }
+    let vol = null;
+    try {
+      const p = spiller();
+      if (p && typeof p.getVolume === "function") vol = Math.round(p.getVolume());
+    } catch (e) {}
+    if (vol == null && v) vol = Math.round(v.volume * 100);
+    const dur = v && isFinite(v.duration) ? v.duration : 0;
+    return {
+      title: title.trim(),
+      artist: artist.trim(),
+      album: album.trim(),
+      art,
+      pos: v ? v.currentTime || 0 : 0,
+      dur,
+      playing: !!(v && !v.paused && !v.ended),
+      vol,
+      next: !!knapp("next-button"),
+      prev: !!knapp("previous-button"),
+    };
+  }
+
+  let sist = "";
+  function status(haster) {
+    if (!aktiv()) return;
+    const n = naa();
+    const s = { [TAG]: "status", repeat: repeatMode(), playing: n.playing, now: n };
+    // "haster" = noe du merker endret seg (ny sang, play/pause, volum): send med en gang,
+    // ikke vent på neste runde. Resten går med den vanlige runden.
+    const nokkel = [n.title, n.artist, n.playing, n.vol, n.art].join("|");
+    s.urgent = !!haster || nokkel !== sist;
+    sist = nokkel;
     if (lister) {
       s.playlists = lister;
       lister = null; // sendes én gang; neste henting sender på nytt
@@ -137,19 +196,64 @@
     window.postMessage(s, location.origin);
     if (Date.now() - sistHentet > 10 * 60 * 1000) oppdaterLister();
   }
-  setInterval(status, 700);
+  setInterval(() => status(false), 700);
+  // Mediehendelser kommer også når fanen ligger i bakgrunnen (der tidtakere bremses til én gang i minuttet).
+  for (const ev of ["play", "playing", "pause", "ended", "loadedmetadata", "seeked", "volumechange", "emptied"]) {
+    document.addEventListener(ev, () => status(true), true);
+  }
+
+  function trykk(k) {
+    const el = knapp(k);
+    if (el) el.click();
+    return !!el;
+  }
+
+  function settVolum(v) {
+    v = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    const p = spiller();
+    try {
+      if (p && typeof p.setVolume === "function") {
+        p.setVolume(v);
+        if (v > 0 && typeof p.unMute === "function") p.unMute();
+      } else if (video()) video().volume = v / 100;
+    } catch (e) {}
+    // Hold YouTube Music sin egen volumslider i takt, ellers hopper den tilbake.
+    const sl = document.querySelector("ytmusic-player-bar #volume-slider");
+    if (sl) {
+      try {
+        sl.value = v;
+        sl.dispatchEvent(new CustomEvent("change", { bubbles: true, composed: true }));
+      } catch (e) {}
+    }
+  }
 
   window.addEventListener("message", (e) => {
-    if (e.source !== window || !e.data || e.data[TAG] !== "cmd") return;
+    if (!aktiv() || e.source !== window || !e.data || e.data[TAG] !== "cmd") return;
     const c = e.data.cmd;
+    const v = video();
     if (c === "shuffle" || c === "repeat") {
-      const k = knapp(c);
-      if (k) k.click();
-      setTimeout(status, 250);
+      trykk(c);
+    } else if (c === "playPause" || c === "play" || c === "pause") {
+      const paused = !v || v.paused;
+      if ((c === "play" && !paused) || (c === "pause" && paused)) return status(true);
+      if (!trykk("play-pause-button") && v) paused ? v.play() : v.pause();
+    } else if (c === "next") {
+      trykk("next-button");
+    } else if (c === "previous") {
+      trykk("previous-button");
+    } else if (c === "seek" && v) {
+      const t = Math.max(0, Number(e.data.value) || 0);
+      const p = spiller();
+      if (p && typeof p.seekTo === "function") p.seekTo(t, true);
+      else v.currentTime = t;
+    } else if (c === "volume") {
+      settVolum(e.data.value);
     } else if (c === "open" && e.data.id) {
       apne(String(e.data.id));
     } else if (c === "refresh") {
       oppdaterLister();
     }
+    setTimeout(() => status(true), 250);
   });
+  status(true);
 })();

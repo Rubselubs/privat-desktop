@@ -7,8 +7,6 @@ const el = {
   progress: $("progress"), play: $("play"), prev: $("prev"), next: $("next"),
   volume: $("volume"), volIcon: $("volIcon"), volTarget: $("volTarget"), volBox: document.querySelector(".volume"),
   error: $("error"), source: $("source"), refreshSources: $("refreshSources"),
-  ytmdStatus: $("ytmdStatus"), ytmdConnect: $("ytmdConnect"), ytmdDisconnect: $("ytmdDisconnect"),
-  ytmdCodeBox: $("ytmdCodeBox"), ytmdCode: $("ytmdCode"),
   shuffle: $("shuffle"), repeat: $("repeat"),
 };
 
@@ -18,9 +16,9 @@ let lastPoll = 0;           // når vi sist fikk status
 let volumeBusyUntil = 0;    // ikke overskriv volum-slideren mens du drar i den
 let lastVolumeBeforeMute = 50;
 
-const VOLUME_LABEL = { ytmd: "YTMD", app: "App", system: "PC" };
+const VOLUME_LABEL = { ytm: "YTM", app: "App", system: "PC" };
 const VOLUME_HINT = {
-  ytmd: "The volume in YouTube Music Desktop",
+  ytm: "The volume inside YouTube Music",
   app: "The volume of just this app (like in the Windows volume mixer). The game isn't affected.",
   system: "The master volume of the whole PC (couldn't find the app in the volume mixer)",
 };
@@ -50,7 +48,7 @@ function render() {
     el.artist.textContent = [s.artist, s.album].filter(Boolean).join(" · ") || " ";
   } else {
     el.title.textContent = "Nothing playing";
-    el.artist.textContent = "Start music in YouTube Music or the browser";
+    el.artist.textContent = s.canLaunch ? "Press play to open YouTube Music" : "Start music in YouTube Music or the browser";
   }
 
   if (s.thumbnail) {
@@ -65,7 +63,7 @@ function render() {
 
   panel?.setBubbleClass("paused", !s.playing);
   document.getElementById("playIcon").setAttribute("d", s.playing ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z");
-  el.play.disabled = !s.hasMedia;
+  el.play.disabled = !s.hasMedia && !s.canLaunch;
   el.prev.disabled = !s.hasMedia || !s.canPrev;
   el.next.disabled = !s.hasMedia || !s.canNext;
 
@@ -155,19 +153,19 @@ el.volIcon.addEventListener("click", () => {
   el.volume.dispatchEvent(new Event("input"));
 });
 
-// ---------- Innstillinger: kilde og YTMD ----------
+// ---------- Innstillinger: kilde ----------
 
 async function loadSources() {
   const settings = await invoke("get_settings");
   const sources = await invoke("music_list_sources");
-  const current = settings.music.source;
+  // "ytmd" (YouTube Music Desktop) er fjernet; den betyr nå Automatisk.
+  const current = settings.music.source === "ytmd" ? "auto" : settings.music.source;
   const opts = [
-    { id: "auto", name: "Automatic (like the media keys)" },
-    { id: "ytmd", name: "YouTube Music Desktop (API)" },
+    { id: "auto", name: "Automatic (YouTube Music first)" },
     ...sources.map((s) => ({ id: s.id, name: s.name + (s.playing ? " ▶" : "") })),
   ];
   if (!opts.some((o) => o.id === current)) {
-    opts.push({ id: current, name: "(not open now)" });
+    opts.push({ id: current, name: current === "ytm" ? "YouTube Music (Brave, not open now)" : "(not open now)" });
   }
   el.source.innerHTML = "";
   for (const o of opts) {
@@ -177,7 +175,6 @@ async function loadSources() {
     opt.selected = o.id === current;
     el.source.appendChild(opt);
   }
-  renderYtmd(!!settings.music.ytmd_token);
 }
 
 el.source.addEventListener("change", async () => {
@@ -185,37 +182,6 @@ el.source.addEventListener("change", async () => {
   poll();
 });
 el.refreshSources.addEventListener("click", loadSources);
-
-function renderYtmd(connected, msg, isError) {
-  el.ytmdStatus.textContent = msg || (connected ? "Connected ✓" : "Not connected");
-  el.ytmdStatus.className = isError ? "status-err" : connected ? "status-ok" : "";
-  el.ytmdConnect.classList.toggle("hidden", connected);
-  el.ytmdDisconnect.classList.toggle("hidden", !connected);
-}
-
-el.ytmdConnect.addEventListener("click", async () => {
-  el.ytmdConnect.disabled = true;
-  renderYtmd(false, "Connecting …");
-  try {
-    const code = await invoke("ytmd_request_code");
-    el.ytmdCode.textContent = code;
-    el.ytmdCodeBox.classList.remove("hidden");
-    renderYtmd(false, "Waiting for you to click Allow …");
-    await invoke("ytmd_request_token", { code });
-    renderYtmd(true);
-    poll();
-  } catch (e) {
-    renderYtmd(false, String(e), true);
-  } finally {
-    el.ytmdConnect.disabled = false;
-    el.ytmdCodeBox.classList.add("hidden");
-  }
-});
-
-el.ytmdDisconnect.addEventListener("click", async () => {
-  await invoke("ytmd_disconnect");
-  renderYtmd(false);
-});
 
 // ---------- Spillelister ----------
 

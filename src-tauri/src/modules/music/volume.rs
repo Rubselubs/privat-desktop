@@ -18,7 +18,6 @@ fn exe_candidates(app_id: &str) -> Vec<String> {
         ("brave", "brave.exe"),
         ("vivaldi", "vivaldi.exe"),
         ("spotify", "spotify.exe"),
-        ("ytmd", "youtube music desktop app.exe"),
         ("youtube", "youtube music desktop app.exe"),
     ];
     let mut out: Vec<String> = map

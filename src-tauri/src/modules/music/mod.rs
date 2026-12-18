@@ -1,19 +1,19 @@
 //! Musikkpanelets backend.
 //!
 //! To kilder:
-//!  * Windows-medier (`smtc.rs`): alt som medietastene kan styre, f.eks.
-//!    YouTube i nettleseren. Volum styres per app (`volume.rs`).
-//!  * YouTube Music Desktop (`ytmd.rs`): eget API med volum direkte i appen.
+//!  * YouTube Music i Brave (`bridge.rs`), via Artex-utvidelsen: leser spilleren direkte i siden,
+//!    så den finnes også når Windows-medier har mistet økta (etter en lang pause).
+//!  * Windows-medier (`smtc.rs`): alt som medietastene kan styre, f.eks. YouTube i nettleseren
+//!    eller Spotify. Volum styres per app (`volume.rs`).
 //!
-//! "Automatisk" følger den økta som spiller, og holder seg til den mens den er pauset,
-//! og bytter til YTMD-API-et når det er YTMD som spiller og du har koblet til.
+//! "Automatisk" følger det som spiller. Står alt stille, holder den seg til det som spilte sist,
+//! og YouTube Music vinner hvis den er åpen (det er der musikken nesten alltid kommer fra).
 
 pub(crate) mod bridge;
 pub(crate) mod playlists;
 mod smtc;
 pub(crate) mod volume;
 mod ytm;
-mod ytmd;
 
 use crate::settings::SettingsState;
 use serde::Serialize;
@@ -21,10 +21,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::State;
 
+/// Kilde-ID for YouTube Music via utvidelsen.
+const YTM: &str = "ytm";
+
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaState {
-    /// "ytmd", "smtc:<app-id>" eller "none"
+    /// "ytm", "smtc:<app-id>" eller "none"
     pub source: String,
     pub source_name: String,
     pub title: String,
@@ -38,17 +41,18 @@ pub struct MediaState {
     pub duration: f64,
     /// 0–100. `None` hvis ukjent.
     pub volume: Option<u8>,
-    /// "ytmd", "app" (bare den appen) eller "system" (hele PC-en)
+    /// "ytm" (volumet inne i YouTube Music), "app" (bare den appen) eller "system" (hele PC-en)
     pub volume_target: String,
     pub can_prev: bool,
     pub can_next: bool,
     pub has_media: bool,
-    pub ytmd_connected: bool,
     pub error: Option<String>,
     /// Tilfeldig rekkefølge på/av, hvis spilleren forteller det.
     pub shuffle: Option<bool>,
     /// "off", "all" eller "one", hvis kjent.
     pub repeat: Option<String>,
+    /// Ingenting funnet, men YouTube Music-appen finnes: play-knappen åpner den.
+    pub can_launch: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -62,42 +66,17 @@ pub struct SourceInfo {
 pub struct MusicState {
     /// (nøkkel, albumbilde) for siste sang fra Windows-medier.
     thumb_cache: Arc<Mutex<(String, Option<String>)>>,
-    /// Siste svar fra YTMD, så vi ikke spør oftere enn nødvendig.
-    ytmd_cache: Mutex<Option<(Instant, Result<MediaState, String>)>>,
     /// Gjenta-modus lest fra YouTube Music-vinduet (nettleser), og når.
     ytm_repeat: Arc<Mutex<(Option<Instant>, Option<String>)>>,
+    /// Når noe annet enn YouTube Music sist spilte via Windows-medier.
+    other_played: Mutex<Option<Instant>>,
+    /// Kilden panelet viste sist, så knappene styrer det samme som du ser.
+    shown: Mutex<String>,
 }
 
 enum Target {
-    Ytmd,
+    Ytm,
     Smtc(Option<String>),
-}
-
-fn ytmd_client(settings: &SettingsState) -> ytmd::Ytmd {
-    let m = settings.get().music;
-    ytmd::Ytmd::new(&m.ytmd_host, m.ytmd_port, m.ytmd_token)
-}
-
-/// Finn ut hvilken kilde som skal styres akkurat nå.
-async fn resolve(settings: &SettingsState) -> (Target, bool) {
-    let m = settings.get().music;
-    let has_token = m.ytmd_token.is_some();
-    let target = if m.source == "ytmd" {
-        Target::Ytmd
-    } else if let Some(id) = m.source.strip_prefix("smtc:") {
-        let id = id.to_string();
-        let found = blocking(move || smtc::resolve_id(Some(&id))).await;
-        Target::Smtc(found)
-    } else {
-        // Automatisk
-        let id = blocking(|| smtc::resolve_id(None)).await;
-        match id {
-            Some(ref i) if has_token && smtc::is_ytmd(i) => Target::Ytmd,
-            None if has_token => Target::Ytmd,
-            other => Target::Smtc(other),
-        }
-    };
-    (target, m.source != "ytmd" && !m.source.starts_with("smtc:"))
 }
 
 /// Kjør Windows-kall på en egen tråd så appen ikke henger.
@@ -105,26 +84,6 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
     tauri::async_runtime::spawn_blocking(f)
         .await
         .expect("bakgrunnstråd krasjet")
-}
-
-async fn ytmd_state(settings: &SettingsState, music: &MusicState) -> Result<MediaState, String> {
-    {
-        let cache = music.ytmd_cache.lock().unwrap();
-        if let Some((t, res)) = cache.as_ref() {
-            // YTMD har en grense på hvor ofte man kan spørre.
-            let max_age = if matches!(res, Err(e) if e.contains("For mange")) {
-                Duration::from_secs(5)
-            } else {
-                Duration::from_millis(900)
-            };
-            if t.elapsed() < max_age {
-                return res.clone();
-            }
-        }
-    }
-    let res = ytmd_client(settings).state().await;
-    *music.ytmd_cache.lock().unwrap() = Some((Instant::now(), res.clone()));
-    res
 }
 
 fn empty_state() -> MediaState {
@@ -137,6 +96,112 @@ fn empty_state() -> MediaState {
     }
 }
 
+fn ytm_state(n: &bridge::Now) -> MediaState {
+    MediaState {
+        source: YTM.into(),
+        source_name: "YouTube Music".into(),
+        title: n.title.clone(),
+        artist: n.artist.clone(),
+        album: n.album.clone(),
+        playing: n.playing,
+        thumbnail: Some(n.art.clone()).filter(|a| !a.is_empty()),
+        position: n.position(),
+        duration: n.duration,
+        volume: n.volume,
+        volume_target: if n.volume.is_some() { YTM.into() } else { String::new() },
+        can_prev: n.can_prev,
+        can_next: n.can_next,
+        has_media: true,
+        repeat: bridge::repeat(),
+        ..Default::default()
+    }
+}
+
+/// Er denne Windows-medieøkta egentlig YouTube Music-fanen (samme sang)?
+fn same_song(st: &MediaState, n: &bridge::Now) -> bool {
+    let norm = |s: &str| s.trim().to_lowercase();
+    !st.title.is_empty() && norm(&st.title) == norm(&n.title)
+}
+
+/// Velg i automatisk modus mellom YouTube Music (utvidelsen) og Windows-medier.
+/// `smtc` er det Windows-medier ville vist.
+fn pick_auto(music: &MusicState, ytm: Option<&bridge::Now>, smtc: Option<&MediaState>) -> bool {
+    let Some(n) = ytm else { return false };
+    if n.playing {
+        return true;
+    }
+    if let Some(st) = smtc.filter(|st| st.has_media && !same_song(st, n)) {
+        if st.playing {
+            *music.other_played.lock().unwrap() = Some(Instant::now());
+            return false;
+        }
+        // Begge står stille: det som spilte sist vinner. Ukjent = YouTube Music.
+        let other = *music.other_played.lock().unwrap();
+        if let (Some(o), Some(y)) = (other, bridge::playing_seen()) {
+            return y >= o;
+        }
+        return other.is_none();
+    }
+    true
+}
+
+async fn smtc_state(music: &MusicState, id: String) -> MediaState {
+    let cache = music.thumb_cache.clone();
+    let id2 = id.clone();
+    let res = blocking(move || {
+        let cached_key = cache.lock().unwrap().clone();
+        let want = |key: &str| key != cached_key.0 || cached_key.1.is_none();
+        let r = smtc::state(Some(&id2), &want);
+        r.map(|(mut s, thumb)| {
+            let key = format!("{}|{}|{}", id2, s.title, s.artist);
+            let mut c = cache.lock().unwrap();
+            if want(&key) {
+                *c = (key, thumb);
+            }
+            s.thumbnail = c.1.clone();
+            if let Some((v, kind)) = volume::get(&id2) {
+                s.volume = Some(v);
+                s.volume_target = kind.into();
+            }
+            s
+        })
+    })
+    .await;
+    let mut st = res.unwrap_or_else(empty_state);
+    if st.has_media && st.repeat.is_none() && bridge::alive() {
+        st.repeat = bridge::repeat();
+    } else if st.has_media && st.repeat.is_none() {
+        // Nettleseren sier ikke noe om gjenta; les knappen i YouTube Music av og til.
+        let c = music.ytm_repeat.clone();
+        let stale = c.lock().unwrap().0.map_or(true, |t| t.elapsed() > Duration::from_secs(60));
+        if stale {
+            c.lock().unwrap().0 = Some(Instant::now());
+            std::thread::spawn(move || {
+                let m = ytm::repeat_mode();
+                c.lock().unwrap().1 = m;
+            });
+        }
+        st.repeat = music.ytm_repeat.lock().unwrap().1.clone();
+    }
+    st
+}
+
+/// Finn kilden for en knapp: helst den panelet viser akkurat nå.
+async fn resolve(settings: &SettingsState, music: &MusicState) -> Target {
+    let src = settings.get().music.source;
+    if src == YTM || (!src.starts_with("smtc:") && *music.shown.lock().unwrap() == YTM) {
+        if bridge::alive() {
+            return Target::Ytm;
+        }
+    }
+    let want = src.strip_prefix("smtc:").map(String::from);
+    let found = blocking(move || smtc::resolve_id(want.as_deref())).await;
+    if found.is_none() && bridge::now().is_some() {
+        return Target::Ytm;
+    }
+    Target::Smtc(found)
+}
+
 // ---------- Kommandoer for frontend ----------
 
 #[tauri::command]
@@ -144,65 +209,54 @@ pub async fn music_get_state(
     settings: State<'_, SettingsState>,
     music: State<'_, MusicState>,
 ) -> Result<MediaState, String> {
-    let ytmd_connected = settings.get().music.ytmd_token.is_some();
-    let (target, auto) = resolve(&settings).await;
-    let mut st = match target {
-        Target::Ytmd => match ytmd_state(&settings, &music).await {
-            Ok(s) => s,
-            // I automatisk modus: vis bare "ingenting spilles" hvis YTMD er av.
-            Err(_) if auto => empty_state(),
-            Err(e) => MediaState {
-                error: Some(e),
-                ..empty_state()
-            },
-        },
-        Target::Smtc(None) => empty_state(),
-        Target::Smtc(Some(id)) => {
-            let cache = music.thumb_cache.clone();
-            let id2 = id.clone();
-            let res = blocking(move || {
-                let cached_key = cache.lock().unwrap().clone();
-                let want = |key: &str| key != cached_key.0 || cached_key.1.is_none();
-                let r = smtc::state(Some(&id2), &want);
-                r.map(|(mut s, thumb)| {
-                    let key = format!("{}|{}|{}", id2, s.title, s.artist);
-                    let mut c = cache.lock().unwrap();
-                    if want(&key) {
-                        *c = (key, thumb);
-                    }
-                    s.thumbnail = c.1.clone();
-                    if let Some((v, kind)) = volume::get(&id2) {
-                        s.volume = Some(v);
-                        s.volume_target = kind.into();
-                    }
-                    s
-                })
-            })
-            .await;
-            let mut st = res.unwrap_or_else(empty_state);
-            if st.has_media && st.repeat.is_none() && bridge::alive() {
-                st.repeat = bridge::repeat();
-            } else if st.has_media && st.repeat.is_none() {
-                // Nettleseren sier ikke noe om gjenta; les knappen i YouTube Music av og til.
-                let c = music.ytm_repeat.clone();
-                let stale = c.lock().unwrap().0.map_or(true, |t| t.elapsed() > Duration::from_secs(60));
-                if stale {
-                    c.lock().unwrap().0 = Some(Instant::now());
-                    std::thread::spawn(move || {
-                        let m = ytm::repeat_mode();
-                        c.lock().unwrap().1 = m;
-                    });
-                }
-                st.repeat = music.ytm_repeat.lock().unwrap().1.clone();
-            }
+    let src = settings.get().music.source;
+    let ytm = bridge::now();
+    let st = if src == YTM {
+        match ytm.as_ref() {
+            Some(n) => ytm_state(n),
+            None => MediaState { error: ytm_hint(), ..empty_state() },
+        }
+    } else {
+        let want = src.strip_prefix("smtc:").map(String::from);
+        let id = blocking(move || smtc::resolve_id(want.as_deref())).await;
+        let smtc = match id {
+            Some(id) => Some(smtc_state(&music, id).await),
+            None => None,
+        };
+        let manual = src.starts_with("smtc:");
+        if !manual && pick_auto(&music, ytm.as_ref(), smtc.as_ref()) {
+            ytm_state(ytm.as_ref().unwrap())
+        } else if let Some(st) = smtc.filter(|s| s.has_media) {
             st
+        } else {
+            empty_state()
         }
     };
-    st.ytmd_connected = ytmd_connected;
+    let mut st = st;
+    if !st.has_media {
+        st.can_launch = blocking(playlists::has_app).await;
+    }
+    *music.shown.lock().unwrap() = st.source.clone();
     Ok(st)
 }
 
-/// cmd: "playPause", "next", "previous", "volume" (value 0–100), "seek" (value = sekunder)
+fn at_least(v: &str, min: [u32; 3]) -> bool {
+    let mut p = v.split('.').map(|x| x.parse::<u32>().unwrap_or(0));
+    let have = [p.next().unwrap_or(0), p.next().unwrap_or(0), p.next().unwrap_or(0)];
+    have >= min
+}
+
+/// Hvorfor YouTube Music ikke er funnet (når du har valgt den som kilde).
+fn ytm_hint() -> Option<String> {
+    match bridge::ever_seen() {
+        None => Some("Open YouTube Music in Brave. If it's already open, click Reload (⟳) on the Artex extension in brave://extensions.".into()),
+        Some(v) if !at_least(&v, [1, 3, 0]) => Some("Restart Brave once so the Artex extension updates to the new music bridge.".into()),
+        Some(_) => None,
+    }
+}
+
+/// cmd: "playPause", "next", "previous", "volume" (value 0–100), "seek" (value = sekunder),
+/// "shuffle", "repeat"
 #[tauri::command]
 pub async fn music_command(
     cmd: String,
@@ -210,30 +264,22 @@ pub async fn music_command(
     settings: State<'_, SettingsState>,
     music: State<'_, MusicState>,
 ) -> Result<(), String> {
-    let (target, _) = resolve(&settings).await;
-    let res = match target {
-        Target::Ytmd => {
-            let client = ytmd_client(&settings);
-            match cmd.as_str() {
-                "volume" => {
-                    let v = value.unwrap_or(50.0).round().clamp(0.0, 100.0) as i64;
-                    client.command("setVolume", Some(serde_json::json!(v))).await
-                }
-                "seek" => client.command("seekTo", Some(serde_json::json!(value.unwrap_or(0.0).max(0.0)))).await,
-                "shuffle" => client.command("shuffle", None).await,
-                "repeat" => {
-                    let cur = ytmd_state(&settings, &music).await.ok().and_then(|s| s.repeat);
-                    let next = match cur.as_deref() {
-                        Some("all") => 2,
-                        Some("one") => 0,
-                        _ => 1,
-                    };
-                    client.command("repeatMode", Some(serde_json::json!(next))).await
-                }
-                other => client.command(other, None).await,
+    match resolve(&settings, &music).await {
+        Target::Ytm => {
+            let mut c = serde_json::json!({ "cmd": cmd });
+            if let Some(v) = value {
+                c["value"] = serde_json::json!(v);
             }
+            bridge::send(c);
+            Ok(())
         }
-        Target::Smtc(None) => Err("Nothing is playing right now".into()),
+        Target::Smtc(None) => {
+            // Ingenting å styre: play åpner YouTube Music-appen, så du slipper å lete den fram.
+            if cmd == "playPause" || cmd == "play" {
+                return blocking(playlists::open_app).await;
+            }
+            Err("Nothing is playing right now".into())
+        }
         Target::Smtc(Some(id)) => {
             let rep = music.ytm_repeat.clone();
             blocking(move || match cmd.as_str() {
@@ -262,10 +308,7 @@ pub async fn music_command(
             })
             .await
         }
-    };
-    // Tving ny henting av status etter en kommando.
-    *music.ytmd_cache.lock().unwrap() = None;
-    res
+    }
 }
 
 // ---------- Spillelister ----------
@@ -333,35 +376,15 @@ pub fn music_playlist_remove(id: String, settings: State<'_, SettingsState>) {
 /// Alle kilder som kan velges i innstillingene.
 #[tauri::command]
 pub async fn music_list_sources() -> Result<Vec<SourceInfo>, String> {
-    Ok(blocking(smtc::list).await)
+    let mut out = Vec::new();
+    if let Some(n) = bridge::now() {
+        out.push(SourceInfo { id: YTM.into(), name: "YouTube Music (Brave)".into(), playing: n.playing });
+    }
+    out.extend(blocking(smtc::list).await);
+    Ok(out)
 }
 
 #[tauri::command]
 pub fn music_set_source(source: String, settings: State<'_, SettingsState>) {
     settings.update(|s| s.music.source = source);
-}
-
-/// Steg 1: be YTMD om en kode. Koden vises i panelet og i YTMD.
-#[tauri::command]
-pub async fn ytmd_request_code(settings: State<'_, SettingsState>) -> Result<String, String> {
-    ytmd_client(&settings).request_code().await
-}
-
-/// Steg 2: vent på at du trykker "Allow" i YTMD, og lagre token.
-#[tauri::command]
-pub async fn ytmd_request_token(
-    code: String,
-    settings: State<'_, SettingsState>,
-    music: State<'_, MusicState>,
-) -> Result<(), String> {
-    let token = ytmd_client(&settings).request_token(&code).await?;
-    settings.update(|s| s.music.ytmd_token = Some(token));
-    *music.ytmd_cache.lock().unwrap() = None;
-    Ok(())
-}
-
-#[tauri::command]
-pub fn ytmd_disconnect(settings: State<'_, SettingsState>, music: State<'_, MusicState>) {
-    settings.update(|s| s.music.ytmd_token = None);
-    *music.ytmd_cache.lock().unwrap() = None;
 }

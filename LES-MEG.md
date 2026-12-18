@@ -15,12 +15,14 @@ Bahnschrift-skrift). I chatten kan du bytte til mørk lilla, svart eller lys und
 ## Hva musikkpanelet kan
 
 - Spill/pause, forrige, neste, volum, tittel, artist og albumbilde.
-- **Automatisk**: styrer det samme som medietastene på tastaturet. Det betyr
-  YouTube i Chrome/Edge/Firefox, YouTube Music Desktop, Spotify osv.
-- **YouTube Music Desktop (YTMD)**: kan kobles direkte til appens API.
+- **Automatisk**: følger det som spiller (YouTube Music i Brave, YouTube i
+  nettleseren, Spotify osv.). Står alt stille, holder den seg til det som spilte
+  sist, og YouTube Music i Brave vinner. YouTube Music leses rett fra siden av
+  Artex-utvidelsen, så den finnes også etter en lang pause. Finnes ingenting,
+  åpner play-knappen YouTube Music-appen.
 - Volum: for nettleseren endres bare volumet til nettleseren (som i Windows sin
   volummikser), så spillet ditt blir ikke påvirket. Etiketten ved siden av
-  volumet viser hva som styres: `App`, `YTMD` eller `PC` (hele PC-en).
+  volumet viser hva som styres: `YTM` (volumet inne i YouTube Music), `App` eller `PC` (hele PC-en).
 - Scroll med musehjulet over panelet for å endre volum.
 - Innstillinger (⚙): synlighet 10–100 %, alltid øverst, størrelse, auto-skjul,
   start med Windows. Alt lagres automatisk.
@@ -462,18 +464,11 @@ src-tauri\target\release\bundle\nsis\Artex_0.3.3_x64-setup.exe
 Dobbeltklikk den for å installere. Appen slår på **Start når Windows starter**
 selv første gang. Du kan slå det av i ⚙ eller i menyen på tray-ikonet.
 
-## 5. Koble til YouTube Music Desktop (valgfritt)
+## 5. YouTube Music i Brave
 
-Uten dette virker YTMD likevel via **Automatisk** (som medietastene). Med
-tilkobling får du volumkontroll rett i YTMD.
-
-1. Åpne YouTube Music Desktop → **Settings → Integrations**.
-2. Slå på **Companion server** og **Enable companion authorization**.
-3. I musikkpanelet: trykk ⚙ → **Koble til** under YouTube Music Desktop.
-4. Et vindu dukker opp i YTMD med en kode. Sjekk at den er lik koden i panelet
-   og trykk **Allow** innen 30 sekunder.
-5. Det står **Tilkoblet ✓**. Ferdig. "Enable companion authorization" kan slås av
-   igjen etterpå om du vil.
+Artex-utvidelsen i Brave (se Brave-Jarvis) gir musikkpanelet sang, bilde, tid og
+volum rett fra YouTube Music. Etter at Artex har oppdatert utvidelsen holder den
+seg oppdatert selv; første gang etter 1.3.0 må du starte Brave på nytt én gang.
 
 ## 6. Sett opp AI-chatten
 
@@ -540,7 +535,7 @@ for å finne den, og send fila hvis noe er galt.
 | "Ingenting spilles" selv om YouTube spiller | Trykk ⚙ og velg nettleseren i **Musikkilde** i stedet for Automatisk. |
 | Panelet vises ikke over spillet | Sett spillet til **Borderless / Windowed fullscreen**. |
 | Ctrl+Alt+M virker ikke | Et annet program bruker kanskje samme hurtigtast. |
-| YTMD: "tillater ikke nye tilkoblinger" | Slå på *Enable companion authorization* i YTMD. |
+| YouTube Music finnes ikke etter en pause | Start Brave på nytt én gang (oppdaterer Artex-utvidelsen til 1.3.0). |
 | Chat: "API-nøkkelen ble ikke godtatt" | Lag en ny nøkkel og lim den inn under ⚙ → API-nøkler. |
 | Chat: "tom for kreditt" / 429 | Legg inn kreditt under Billing på platform.claude.com eller platform.openai.com. |
 | Chat: "Fant ikke modellen" | Trykk ↻ ved modell-lista og velg en annen modell. |
@@ -586,7 +581,6 @@ privat-desktop/
          ├─ music/
          │  ├─ smtc.rs       ← Windows medie-kontroller (som medietastene)
          │  ├─ volume.rs     ← volum per app via Windows sin volummikser
-         │  └─ ytmd.rs       ← YouTube Music Desktop sitt API
          └─ chat/
             ├─ providers.rs  ← snakker med Groq og Gemini (streaming)
             ├─ keys.rs       ← API-nøkler i Windows Legitimasjonsbehandling

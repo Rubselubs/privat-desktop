@@ -214,12 +214,21 @@ pub async fn dispatch_codex_run(prompt: String, task: Option<u64>, app: AppHandl
 }
 
 fn run_codex(bin: &Path, dir: &Path, prompt: &str) -> Result<(), String> {
-    match run_codex_with(bin, dir, prompt, &["--full-auto"]) {
-        // Eldre/nyere CLI uten --full-auto: samme ting sagt på en annen måte.
-        Err(e) if e.contains("unexpected argument") => run_codex_with(bin, dir, prompt, &["--sandbox", "workspace-write"]),
-        r => r,
+    // Codex CLI changes flags between versions (--full-auto was deprecated): try several spellings
+    // when the CLI rejects the arguments (clap usage error), and show the real error if all fail.
+    let modes: [&[&str]; 3] = [&["--full-auto"], &["--sandbox", "workspace-write"], &[]];
+    let mut last = Err("Codex didn't start".to_string());
+    for m in modes {
+        last = run_codex_with(bin, dir, prompt, m);
+        match &last {
+            Err(e) if e.contains(CLI_USAGE_ERR) => continue,
+            _ => break,
+        }
     }
+    last
 }
+
+const CLI_USAGE_ERR: &str = "unexpected argument";
 
 fn run_codex_with(bin: &Path, dir: &Path, prompt: &str, mode: &[&str]) -> Result<(), String> {
     use std::io::Write;
@@ -267,7 +276,16 @@ fn run_codex_with(bin: &Path, dir: &Path, prompt: &str, mode: &[&str]) -> Result
     if status.success() {
         Ok(())
     } else {
-        let last: String = errtxt.lines().rev().take(3).collect::<Vec<_>>().join(" | ").chars().take(300).collect();
+        // Keep the error line itself ("unexpected argument ...") instead of only the trailing usage/help lines.
+        let lines: Vec<&str> = errtxt.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+        let first = lines.iter().find(|l| l.contains(CLI_USAGE_ERR) || l.to_lowercase().starts_with("error"));
+        let last: String = match first {
+            Some(f) => f.to_string(),
+            None => lines.iter().rev().take(3).rev().cloned().collect::<Vec<_>>().join(" | "),
+        }
+        .chars()
+        .take(300)
+        .collect();
         Err(if last.contains("login") || last.contains("auth") { format!("Codex isn't signed in ({last})") } else { last })
     }
 }

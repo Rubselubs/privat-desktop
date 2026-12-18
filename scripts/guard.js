@@ -42,6 +42,15 @@ check('bdo-on-top-option', () => {
   return /id="onTop"/.test(html) ? [] : ['src/bdo/bdo.html lost the "Always on top" checkbox (BDO has no shared settings).'];
 });
 
+// 2b. Codex CLI flag fallback must see the real error line.
+check('codex-flag-fallback', () => {
+  const ag = read(path.join(root, 'src-tauri/src/modules/autogit.rs'));
+  const out = [];
+  if (!/CLI_USAGE_ERR/.test(ag) || !/"--sandbox", "workspace-write"\], &\[\]/.test(ag)) out.push('autogit.rs run_codex must fall back through --full-auto, --sandbox workspace-write, and no flag.');
+  if (/errtxt\.lines\(\)\.rev\(\)\.take\(3\)\.collect::<Vec<_>>\(\)\.join\(" \| "\)/.test(ag)) out.push('autogit.rs trims codex errors to the last 3 lines, hiding the "unexpected argument" line.');
+  return out;
+});
+
 // 2c. Codex task failures must be visible: no swallowed invoke errors, no silent fallback, state shown in the list.
 check('task-failures-visible', () => {
   const js = read(path.join(root, 'src/chat/tasks.js'));

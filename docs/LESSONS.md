@@ -35,3 +35,4 @@ When you fix a bug that could happen again:
 3. Run `node scripts/guard.js` and make sure it fails without your fix and passes with it.
 Put all three in the same PR as the fix.
 | Brave music bridge lost after Artex rename: installed extension manifest still named "Jarvis for YouTube Music", so the app no longer found/updated it | When renaming anything matched by name on disk, accept old and new names | guard: `brave-ext-old-name` |
+| Codex task failed with only "For more information, try --help" (EU Christmas boss task): CLI error was cut to the last 3 stderr lines, so the "unexpected argument" fallback never ran and the real error was hidden | Keep the error line of CLI failures, detect flag errors on it, and fall back through several flag spellings | guard: `codex-flag-fallback` |

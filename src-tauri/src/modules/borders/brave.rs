@@ -61,7 +61,17 @@ fn same_dir(a: &std::path::Path, b: &std::path::Path) -> bool {
 
 /// Mapper Brave har lastet Artex-utvidelsen fra (upakket), fra profilenes innstillingsfiler.
 fn loaded_extension_dirs() -> Vec<std::path::PathBuf> {
-    let mut out: Vec<std::path::PathBuf> = Vec::new();
+    loaded_extensions().into_iter().map(|(_, d)| d).fold(Vec::new(), |mut v, d| {
+        if !v.iter().any(|x| same_dir(x, &d)) {
+            v.push(d);
+        }
+        v
+    })
+}
+
+/// (utvidelses-ID, mappe) for hver profil der Artex-utvidelsen er lastet.
+fn loaded_extensions() -> Vec<(String, std::path::PathBuf)> {
+    let mut out: Vec<(String, std::path::PathBuf)> = Vec::new();
     let Ok(la) = std::env::var("LOCALAPPDATA") else { return out };
     let ud = std::path::Path::new(&la).join("BraveSoftware\\Brave-Browser\\User Data");
     let Ok(rd) = std::fs::read_dir(&ud) else { return out };
@@ -70,7 +80,7 @@ fn loaded_extension_dirs() -> Vec<std::path::PathBuf> {
             let Ok(t) = std::fs::read_to_string(prof.join(f)) else { continue };
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) else { continue };
             let Some(map) = v["extensions"]["settings"].as_object() else { continue };
-            for e in map.values() {
+            for (id, e) in map {
                 let Some(path) = e["path"].as_str() else { continue };
                 let d = std::path::PathBuf::from(path);
                 if !d.is_absolute() {
@@ -81,8 +91,8 @@ fn loaded_extension_dirs() -> Vec<std::path::PathBuf> {
                     .and_then(|m| serde_json::from_str::<serde_json::Value>(m.trim_start_matches('\u{feff}')).ok())
                     .and_then(|m| m["name"].as_str().map(String::from))
                     .unwrap_or_default();
-                if (name.starts_with("Artex for YouTube Music") || name.starts_with("Jarvis for YouTube Music")) && !out.iter().any(|x| same_dir(x, &d)) {
-                    out.push(d);
+                if (name.starts_with("Artex for YouTube Music") || name.starts_with("Jarvis for YouTube Music")) && !out.iter().any(|x| x.0 == *id) {
+                    out.push((id.clone(), d));
                 }
             }
         }
@@ -111,6 +121,8 @@ pub fn write(hex: &str) {
         write_if_changed(&stil.join("accent.json"), &accent_json(hex));
     }
     // Hold utvidelsen oppdatert også der den faktisk er lastet fra (kan være en annen mappe).
+    let loaded = loaded_extensions();
+    let mut ids: Vec<String> = loaded.iter().map(|(i, _)| i.clone()).collect();
     let mut dirs = loaded_extension_dirs();
     if stil.join("manifest.json").is_file() && !dirs.iter().any(|d| same_dir(d, &stil)) {
         dirs.push(stil.clone());
@@ -124,7 +136,10 @@ pub fn write(hex: &str) {
             crate::logfile::write(&format!("brave: oppdaterte Artex-utvidelsen i {}", d.display()));
         }
         write_if_changed(&d.join("accent.json"), &accent_json(hex));
+        ids.push(crate::modules::music::native::unpacked_id(&d));
     }
+    // Musikkbroen går via native messaging (Brave stopper utvidelsens forespørsler til 127.0.0.1).
+    crate::modules::music::native::register(&ids);
     // Fanefargene (Tema) står fast i Artex-rødt (Ruben valgte det): bare sidene følger fargen.
 }
 

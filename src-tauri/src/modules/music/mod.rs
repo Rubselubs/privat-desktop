@@ -10,6 +10,7 @@
 //! og YouTube Music vinner hvis den er åpen (det er der musikken nesten alltid kommer fra).
 
 pub(crate) mod bridge;
+pub(crate) mod native;
 pub(crate) mod playlists;
 mod smtc;
 pub(crate) mod volume;
@@ -305,7 +306,7 @@ pub fn music_bridge_status() -> String {
         },
         (true, Some(v)) => format!("Old extension {v}: restart Brave once to update it"),
         (false, Some(_)) => "Lost: is YouTube Music still open in Brave?".into(),
-        (_, None) => "Not connected: open YouTube Music in Brave, or click Reload on the Artex extension in brave://extensions".into(),
+        (_, None) => "Not connected: restart Brave once (the Artex extension needs to reload), then play something in YouTube Music".into(),
     }
 }
 

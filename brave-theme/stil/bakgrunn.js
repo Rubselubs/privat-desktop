@@ -37,13 +37,11 @@ chrome.runtime.onMessage.addListener((msg, sender, svar) => {
       chrome.tabs.update(tab, { autoDiscardable: false }).catch(() => vernet.delete(tab));
     }
     sjekkOppdatering();
-    fetch("http://127.0.0.1:47811/ytm", {
-      method: "POST",
-      headers: { "X-PD": "1", "Content-Type": "application/json" },
-      body: JSON.stringify(msg.body || {}),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null)
+    const body = msg.body || {};
+    // Helst via native messaging (Brave stopper ofte utvidelsens forespørsler til 127.0.0.1);
+    // virker ikke det, prøv den direkte veien.
+    viaNative(body)
+      .then((r) => (r === undefined ? viaFetch(body) : r))
       // Appen kjører ikke (eller PC-en har nettopp våknet): vent litt her, ikke i fanen,
       // der tidtakere bremses til én gang i minuttet.
       .then(async (r) => (r || !msg.body?.wait ? r : (await vent(3000), null)))
@@ -51,6 +49,60 @@ chrome.runtime.onMessage.addListener((msg, sender, svar) => {
     return true;
   }
 });
+
+function viaFetch(body) {
+  return fetch("http://127.0.0.1:47811/ytm", {
+    method: "POST",
+    headers: { "X-PD": "1", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+}
+
+// Artex.exe startes av Brave som "vert" og sender meldingene videre til appen.
+// Svar: objekt = appen svarte, null = appen svarte ikke, undefined = verten finnes ikke.
+let port = null;
+let portFeil = 0;
+let nr = 0;
+const venter = new Map();
+function kobl() {
+  try {
+    const p = chrome.runtime.connectNative("com.artex.ytm");
+    p.onMessage.addListener((m) => {
+      const f = venter.get(m && m.id);
+      if (f) {
+        venter.delete(m.id);
+        f(m.r ?? null);
+      }
+    });
+    p.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError; // f.eks. "Specified native messaging host not found"
+      if (port === p) port = null;
+      portFeil = Date.now();
+      for (const f of venter.values()) f(undefined);
+      venter.clear();
+    });
+    port = p;
+  } catch (e) {
+    port = null;
+    portFeil = Date.now();
+  }
+}
+function viaNative(body) {
+  if (!port && Date.now() - portFeil > 30000) kobl();
+  if (!port) return Promise.resolve(undefined);
+  return new Promise((ok) => {
+    const id = ++nr;
+    venter.set(id, ok);
+    try {
+      port.postMessage({ id, body });
+    } catch (e) {
+      venter.delete(id);
+      ok(undefined);
+    }
+  });
+}
 
 // ---- Oppdaterer seg selv ----
 // Artex skriver nye utgaver av filene rett inn i utvidelsesmappa. En upakket utvidelse leser dem

@@ -26,6 +26,8 @@ futures-util = "0.3"
 # API-nøkler lagres i Windows Credential Manager (samme sted som Windows lagrer passord)
 keyring = { version = "3", features = ["windows-native"] }
 base64 = "0.22"
+# ID-en til den upakkede Brave-utvidelsen (for YouTube Music-broen)
+sha2 = "0.11"
 # Spillelister fra nettleserloggen (History er en SQLite-fil)
 rusqlite = { version = "0.32", features = ["bundled"] }
 log = "0.4"

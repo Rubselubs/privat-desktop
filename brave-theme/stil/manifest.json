@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Artex for YouTube Music og Google Docs",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Artex: rødt Artex-HUD i YouTube Music og rundt Google Docs, og styring av YouTube Music fra musikkpanelet (spiller nå, play/pause, volum, tilfeldig, gjenta, spillelister).",
   "permissions": [
     "storage",
-    "scripting"
+    "scripting",
+    "nativeMessaging"
   ],
   "background": {
     "service_worker": "bakgrunn.js"

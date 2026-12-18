@@ -184,5 +184,19 @@ check('music-smtc-guard', () => {
   return /blocking\(\s*(move\s*\|\|\s*)?smtc::(resolve_id|list|state)/.test(t) ? ['music/mod.rs: call smtc::resolve_id/list/state through smtc_guard (timeout), not blocking()'] : [];
 });
 
+// 15. Brave blocks extension requests to 127.0.0.1, so the YouTube Music bridge must keep its native-messaging route.
+check('music-native-bridge', () => {
+  const out = [];
+  const main = read(path.join(root, 'src-tauri/src/main.rs'));
+  const sw = read(path.join(root, 'brave-theme/stil/bakgrunn.js'));
+  const man = read(path.join(root, 'brave-theme/stil/manifest.json'));
+  const brave = read(path.join(root, 'src-tauri/src/modules/borders/brave.rs'));
+  if (!/native_host_requested\(\)/.test(main)) out.push('main.rs must run the native-messaging host before Tauri starts');
+  if (!/connectNative\("com\.artex\.ytm"\)/.test(sw)) out.push('bakgrunn.js must try chrome.runtime.connectNative("com.artex.ytm")');
+  if (!/"nativeMessaging"/.test(man)) out.push('extension manifest needs the nativeMessaging permission');
+  if (!/native::register\(/.test(brave)) out.push('borders/brave.rs must register the native-messaging host');
+  return out;
+});
+
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

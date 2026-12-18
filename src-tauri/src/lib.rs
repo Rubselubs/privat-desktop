@@ -35,6 +35,16 @@ pub fn startup_ok() {
     }
 }
 
+/// Startet av Brave som YouTube Music-bro (native messaging)?
+pub fn native_host_requested() -> bool {
+    modules::music::native::requested()
+}
+
+/// Bare videresend meldinger mellom Brave-utvidelsen og appen som kjører, så avslutt.
+pub fn native_host() {
+    modules::music::native::run_host()
+}
+
 pub fn run() {
     logfile::init();
     // Sikker modus: lastet ikke vinduene forrige gang (krasj eller heng, f.eks. når

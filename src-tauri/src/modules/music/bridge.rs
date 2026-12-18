@@ -196,6 +196,9 @@ fn handle(mut s: TcpStream) -> std::io::Result<()> {
     let mut b = B.lock().unwrap();
     {
         let now = Instant::now();
+        if b.seen.is_none() {
+            crate::logfile::write(&format!("musikk: YouTube Music-broen er koblet til (utvidelse {})", body["version"].as_str().unwrap_or("?")));
+        }
         b.seen = Some(now);
         if playing {
             b.playing_seen = Some(now);

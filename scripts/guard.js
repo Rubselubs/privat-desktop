@@ -46,7 +46,7 @@ check('bdo-on-top-option', () => {
 check('codex-flag-fallback', () => {
   const ag = read(path.join(root, 'src-tauri/src/modules/autogit.rs'));
   const out = [];
-  if (!/CLI_USAGE_ERR/.test(ag) || !/"--sandbox", "workspace-write"\], &\[\]/.test(ag)) out.push('autogit.rs run_codex must fall back through --full-auto, --sandbox workspace-write, and no flag.');
+  if (!/CLI_USAGE_ERR/.test(ag) || !/fn codex_help/.test(ag) || !/"--sandbox", "workspace-write"/.test(ag)) out.push('autogit.rs run_codex must probe `codex exec --help` and fall back through --full-auto, --sandbox workspace-write, and no flag.');
   if (/errtxt\.lines\(\)\.rev\(\)\.take\(3\)\.collect::<Vec<_>>\(\)\.join\(" \| "\)/.test(ag)) out.push('autogit.rs trims codex errors to the last 3 lines, hiding the "unexpected argument" line.');
   return out;
 });

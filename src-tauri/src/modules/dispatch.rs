@@ -28,6 +28,16 @@ fn client() -> reqwest::Client {
         .unwrap_or_default()
 }
 
+/// The brain can think for a while (Gemini "thinking" models), so allow longer than GitHub calls.
+fn brain_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(180))
+        .user_agent("privat-desktop")
+        .build()
+        .unwrap_or_default()
+}
+
 pub(crate) fn token() -> Result<String, String> {
     keys::get("github").ok_or_else(|| "Add a GitHub token under ⚙ first.".to_string())
 }
@@ -71,7 +81,8 @@ async fn brain(st: &State<'_, SettingsState>, system: &str, user: &str, want_jso
     let provider = if c.brain.is_empty() { "gemini".to_string() } else { c.brain.clone() };
     let model = c.brain_model.trim().to_string();
     let key = keys::get(&provider).ok_or_else(|| format!("Add a {provider} API key under ⚙ (the dispatcher's brain)."))?;
-    let http = client();
+    let key = key.trim().to_string();
+    let http = brain_client();
     match provider.as_str() {
         "gemini" => {
             let model = if model.is_empty() { crate::settings::GEMINI_DEFAULT.to_string() } else { model };
@@ -84,13 +95,13 @@ async fn brain(st: &State<'_, SettingsState>, system: &str, user: &str, want_jso
                 "contents": [{ "role": "user", "parts": [{ "text": user }] }],
                 "generationConfig": cfg,
             });
-            let v: Value = ok(http
-                .post(format!("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"))
-                .header("x-goog-api-key", key)
-                .json(&body)
-                .send()
-                .await, "Gemini")
-            .await?;
+            let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent", model.trim_start_matches("models/"));
+            let mut res = http.post(&url).header("x-goog-api-key", &key).json(&body).send().await;
+            if matches!(&res, Err(e) if !e.is_builder()) {
+                tauri::async_runtime::spawn_blocking(|| std::thread::sleep(Duration::from_secs(2))).await.ok();
+                res = http.post(&url).header("x-goog-api-key", &key).json(&body).send().await;
+            }
+            let v: Value = ok(res, "Gemini").await?;
             let mut out = String::new();
             for p in v["candidates"][0]["content"]["parts"].as_array().into_iter().flatten() {
                 if p["thought"].as_bool() != Some(true) {
@@ -144,8 +155,29 @@ async fn brain(st: &State<'_, SettingsState>, system: &str, user: &str, want_jso
     }
 }
 
+/// reqwest hides the real cause behind "error sending request for url"; walk the source chain
+/// and turn it into something the user can act on.
+fn net_msg(e: &reqwest::Error, name: &str) -> String {
+    let mut chain = String::new();
+    let mut src = std::error::Error::source(e);
+    while let Some(s) = src {
+        chain.push_str(&format!(" → {s}"));
+        src = s.source();
+    }
+    let what = if e.is_timeout() {
+        "timed out (the model took too long to answer; try again or pick a faster model)"
+    } else if e.is_connect() {
+        "can't connect (check the internet, VPN/firewall, or that Windows allows Artex online)"
+    } else if e.is_builder() {
+        "the API key has invalid characters (re-paste it under ⚙ without spaces or line breaks)"
+    } else {
+        "the request failed"
+    };
+    format!("{name}: {what}.{chain}")
+}
+
 async fn ok(r: Result<reqwest::Response, reqwest::Error>, name: &str) -> Result<Value, String> {
-    let r = r.map_err(|e| format!("{name}: {e}"))?;
+    let r = r.map_err(|e| net_msg(&e, name))?;
     let s = r.status();
     let t = r.text().await.unwrap_or_default();
     if !s.is_success() {

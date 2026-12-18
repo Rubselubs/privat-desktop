@@ -51,6 +51,14 @@ check('codex-flag-fallback', () => {
   return out;
 });
 
+// 2b. Brain (Gemini) transport errors must be readable and not die at 60s.
+check('brain-net-errors', () => {
+  const d = read(path.join(root, 'src-tauri/src/modules/dispatch.rs'));
+  const out = [];
+  if (!/fn net_msg/.test(d) || !/fn brain_client/.test(d)) out.push('dispatch.rs brain must use brain_client() (long timeout) and net_msg() (readable cause) instead of raw reqwest errors.');
+  return out;
+});
+
 // 2c. Codex task failures must be visible: no swallowed invoke errors, no silent fallback, state shown in the list.
 check('task-failures-visible', () => {
   const js = read(path.join(root, 'src/chat/tasks.js'));

@@ -62,12 +62,10 @@ impl Default for PanelSettings {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MusicSettings {
-    /// "auto" (følger Windows sin aktive medieøkt, som medietastene),
-    /// "ytmd" (YouTube Music Desktop via API) eller "smtc:<app-id>".
+    /// "auto" (det som spiller, YouTube Music i Brave foretrukket), "ytm" (YouTube Music via
+    /// Artex-utvidelsen) eller "smtc:<app-id>". Gamle "ytmd" (YouTube Music Desktop, fjernet)
+    /// leses som "auto".
     pub source: String,
-    pub ytmd_host: String,
-    pub ytmd_port: u16,
-    pub ytmd_token: Option<String>,
     /// Spillelister du har limt inn selv.
     pub playlists: Vec<crate::modules::music::playlists::Playlist>,
     /// Spillelister fra loggen du har fjernet fra lista.
@@ -78,9 +76,6 @@ impl Default for MusicSettings {
     fn default() -> Self {
         Self {
             source: "auto".into(),
-            ytmd_host: "127.0.0.1".into(),
-            ytmd_port: 9863,
-            ytmd_token: None,
             playlists: Vec::new(),
             hidden_playlists: Vec::new(),
         }

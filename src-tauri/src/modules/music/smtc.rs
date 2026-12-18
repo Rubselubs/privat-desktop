@@ -2,7 +2,7 @@
 //!
 //! Dette er det samme systemet som medietastene på tastaturet bruker.
 //! Alt som viser seg i Windows sitt volum-/mediepanel kan styres herfra:
-//! YouTube i Chrome/Edge/Firefox, YouTube Music Desktop, Spotify osv.
+//! YouTube i Chrome/Edge/Firefox, Spotify osv.
 
 use super::{MediaState, SourceInfo};
 
@@ -18,10 +18,6 @@ pub fn friendly_name(app_id: &str) -> String {
         ("brave", "Brave"),
         ("vivaldi", "Vivaldi"),
         ("spotify", "Spotify"),
-        ("ytmd", "YouTube Music Desktop"),
-        ("youtube-music", "YouTube Music Desktop"),
-        ("youtube music", "YouTube Music Desktop"),
-        ("youtubemusic", "YouTube Music Desktop"),
     ];
     for (needle, name) in known {
         if l.contains(needle) {
@@ -31,11 +27,6 @@ pub fn friendly_name(app_id: &str) -> String {
     // F.eks. "C:\...\vlc.exe" -> "vlc"
     let base = app_id.rsplit(['\\', '/']).next().unwrap_or(app_id);
     base.trim_end_matches(".exe").to_string()
-}
-
-/// Er denne medieøkta YouTube Music Desktop?
-pub fn is_ytmd(app_id: &str) -> bool {
-    friendly_name(app_id) == "YouTube Music Desktop"
 }
 
 #[cfg(windows)]

@@ -153,5 +153,22 @@ check('product-rename', () => {
 // 12. Already-installed Brave extension still carries the old manifest name until the app rewrites it.
 check('brave-ext-old-name', () => /Jarvis for YouTube Music/.test(read(path.join(root, 'src-tauri/src/modules/borders/brave.rs'))) ? [] : ['borders/brave.rs must still match the old "Jarvis for YouTube Music" extension name, else installed extensions never get updated after the rename']);
 
+// 13. Music panel lost YouTube Music after long pauses: it only knew it via Windows media (SMTC), which
+// Brave drops when the tab sleeps/discards. The extension must report "now playing" itself, keep the tab
+// from being discarded, update itself, and the long-poll loop must not wait on throttled tab timers.
+check('music-bridge-recovery', () => {
+  const out = [];
+  const side = read(path.join(root, 'brave-theme/stil/spiller-side.js'));
+  const bro = read(path.join(root, 'brave-theme/stil/spiller.js'));
+  const sw = read(path.join(root, 'brave-theme/stil/bakgrunn.js'));
+  const bridge = read(path.join(root, 'src-tauri/src/modules/music/bridge.rs'));
+  if (!/now:\s*n\b/.test(side) || !/navigator\.mediaSession/.test(side)) out.push('spiller-side.js must send what is playing (now) from navigator.mediaSession');
+  if (!/body\["now"\]/.test(bridge)) out.push('music/bridge.rs must read "now" from the extension');
+  if (!/autoDiscardable:\s*false/.test(sw)) out.push('bakgrunn.js must mark YouTube Music tabs autoDiscardable:false');
+  if (!/chrome\.runtime\.reload\(\)/.test(sw)) out.push('bakgrunn.js must reload itself when Artex writes a newer version to disk');
+  if (/setTimeout\(ok,\s*3000\)|vent\(3000\)/.test(bro)) out.push('spiller.js must not wait 3 s in the tab between polls (tab timers sleep in the background); wait in bakgrunn.js');
+  return out;
+});
+
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

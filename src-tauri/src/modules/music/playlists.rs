@@ -107,6 +107,26 @@ pub fn play(id: &str) -> Result<(), String> {
     }
 }
 
+/// Finnes YouTube Music-appen (Brave-snarveien i Start-menyen)?
+pub fn has_app() -> bool {
+    #[cfg(windows)]
+    return app_shortcut().is_some();
+    #[cfg(not(windows))]
+    false
+}
+
+/// Start YouTube Music-appen (ingenting spiller, og du trykker play i panelet).
+pub fn open_app() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let (exe, args) = app_shortcut().ok_or("Couldn't find the YouTube Music app. Open it in Brave once.")?;
+        let a: Vec<String> = args.split_whitespace().map(|s| s.trim_matches('"').to_string()).collect();
+        return std::process::Command::new(exe).args(a).spawn().map(|_| ()).map_err(|e| e.to_string());
+    }
+    #[cfg(not(windows))]
+    Err("Only available on Windows".into())
+}
+
 /// Snarveien til YouTube Music-appen i Start-menyen: (program, argumenter).
 #[cfg(windows)]
 fn app_shortcut() -> Option<(String, String)> {

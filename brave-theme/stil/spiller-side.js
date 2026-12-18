@@ -45,7 +45,7 @@
   const knapp = (k) => {
     const b = bar();
     if (!b) return null;
-    return b.querySelector(`.${k} button`) || b.querySelector(`.${k}`);
+    return b.querySelector(`.${k} button`) || b.querySelector(`.${k}`) || b.querySelector(`#${k}`);
   };
 
   function repeatMode() {

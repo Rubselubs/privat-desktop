@@ -167,6 +167,7 @@ async function loadSources() {
   if (!opts.some((o) => o.id === current)) {
     opts.push({ id: current, name: current === "ytm" ? "YouTube Music (Brave, not open now)" : "(not open now)" });
   }
+  invoke("music_bridge_status").then((t) => ($("bridgeStatus").textContent = t), () => {});
   el.source.innerHTML = "";
   for (const o of opts) {
     const opt = document.createElement("option");

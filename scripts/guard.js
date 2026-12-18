@@ -178,5 +178,11 @@ check('music-bridge-recovery', () => {
   return out;
 });
 
+// 14. Windows media (SMTC) calls can hang forever; the music panel must never await them directly.
+check('music-smtc-guard', () => {
+  const t = read(path.join(root, 'src-tauri/src/modules/music/mod.rs'));
+  return /blocking\(\s*(move\s*\|\|\s*)?smtc::(resolve_id|list|state)/.test(t) ? ['music/mod.rs: call smtc::resolve_id/list/state through smtc_guard (timeout), not blocking()'] : [];
+});
+
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

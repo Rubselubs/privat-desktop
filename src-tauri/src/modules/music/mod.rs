@@ -86,6 +86,28 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
         .expect("bakgrunnstråd krasjet")
 }
 
+/// Windows-medier kan henge for godt (tjenesten svarer ikke). Da må ikke panelet henge med:
+/// kallet går på egen tråd, vi venter maks 3 s, og mens et gammelt kall henger hopper vi over nye.
+static SMTC_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+async fn smtc_guard<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    use std::sync::atomic::Ordering;
+    if SMTC_BUSY.swap(true, Ordering::SeqCst) {
+        return None;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let r = f();
+        SMTC_BUSY.store(false, Ordering::SeqCst);
+        let _ = tx.send(r);
+    });
+    let got = blocking(move || rx.recv_timeout(Duration::from_secs(3)).ok()).await;
+    if got.is_none() {
+        crate::logfile::write("musikk: Windows-medier svarer ikke (hopper over)");
+    }
+    got
+}
+
 fn empty_state() -> MediaState {
     MediaState {
         source: "none".into(),
@@ -148,7 +170,7 @@ fn pick_auto(music: &MusicState, ytm: Option<&bridge::Now>, smtc: Option<&MediaS
 async fn smtc_state(music: &MusicState, id: String) -> MediaState {
     let cache = music.thumb_cache.clone();
     let id2 = id.clone();
-    let res = blocking(move || {
+    let res = smtc_guard(move || {
         let cached_key = cache.lock().unwrap().clone();
         let want = |key: &str| key != cached_key.0 || cached_key.1.is_none();
         let r = smtc::state(Some(&id2), &want);
@@ -166,7 +188,8 @@ async fn smtc_state(music: &MusicState, id: String) -> MediaState {
             s
         })
     })
-    .await;
+    .await
+    .flatten();
     let mut st = res.unwrap_or_else(empty_state);
     if st.has_media && st.repeat.is_none() && bridge::alive() {
         st.repeat = bridge::repeat();
@@ -195,7 +218,7 @@ async fn resolve(settings: &SettingsState, music: &MusicState) -> Target {
         }
     }
     let want = src.strip_prefix("smtc:").map(String::from);
-    let found = blocking(move || smtc::resolve_id(want.as_deref())).await;
+    let found = smtc_guard(move || smtc::resolve_id(want.as_deref())).await.flatten();
     if found.is_none() && bridge::now().is_some() {
         return Target::Ytm;
     }
@@ -218,7 +241,12 @@ pub async fn music_get_state(
         }
     } else {
         let want = src.strip_prefix("smtc:").map(String::from);
-        let id = blocking(move || smtc::resolve_id(want.as_deref())).await;
+        // Spiller YouTube Music allerede (meldt av utvidelsen), trenger vi ikke spørre Windows.
+        let id = if src == "auto" && ytm.as_ref().is_some_and(|n| n.playing) {
+            None
+        } else {
+            smtc_guard(move || smtc::resolve_id(want.as_deref())).await.flatten()
+        };
         let smtc = match id {
             Some(id) => Some(smtc_state(&music, id).await),
             None => None,
@@ -415,7 +443,7 @@ pub async fn music_list_sources() -> Result<Vec<SourceInfo>, String> {
     if let Some(n) = bridge::now() {
         out.push(SourceInfo { id: YTM.into(), name: "YouTube Music (Brave)".into(), playing: n.playing });
     }
-    out.extend(blocking(smtc::list).await);
+    out.extend(smtc_guard(smtc::list).await.unwrap_or_default());
     Ok(out)
 }
 

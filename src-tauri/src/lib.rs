@@ -183,6 +183,7 @@ pub fn run() {
             modules::music::music_playlist_add,
             modules::music::music_playlist_remove,
             modules::music::music_set_source,
+            modules::music::music_bridge_status,
             modules::chat::chat_send,
             modules::chat::chat_cancel,
             modules::chat::chat_list_models,

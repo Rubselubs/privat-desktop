@@ -235,8 +235,21 @@ pub async fn music_get_state(
     let mut st = st;
     if !st.has_media {
         st.can_launch = blocking(playlists::has_app).await;
+        if st.error.is_none() {
+            st.error = ytm_hint();
+        }
     }
-    *music.shown.lock().unwrap() = st.source.clone();
+    let mut shown = music.shown.lock().unwrap();
+    if *shown != st.source {
+        // Til feilsøking: hvilken kilde panelet bytter til, og hva broen vet.
+        crate::logfile::write(&format!(
+            "musikk: viser {} (valgt: {src}, bro: {}, YT Music: {})",
+            st.source,
+            bridge_status(),
+            ytm.as_ref().map_or("ingen sang".into(), |n| format!("{} ({})", n.title, if n.playing { "spiller" } else { "pause" })),
+        ));
+        *shown = st.source.clone();
+    }
     Ok(st)
 }
 
@@ -244,6 +257,28 @@ fn at_least(v: &str, min: [u32; 3]) -> bool {
     let mut p = v.split('.').map(|x| x.parse::<u32>().unwrap_or(0));
     let have = [p.next().unwrap_or(0), p.next().unwrap_or(0), p.next().unwrap_or(0)];
     have >= min
+}
+
+fn bridge_status() -> String {
+    match (bridge::alive(), bridge::ever_seen()) {
+        (true, Some(v)) => format!("tilkoblet {v}"),
+        (false, Some(v)) => format!("borte (var {v})"),
+        (_, None) => "aldri sett".into(),
+    }
+}
+
+/// Status for YouTube Music-broen, vist under ⚙ i musikkpanelet.
+#[tauri::command]
+pub fn music_bridge_status() -> String {
+    match (bridge::alive(), bridge::ever_seen()) {
+        (true, Some(v)) if at_least(&v, [1, 3, 0]) => match bridge::now() {
+            Some(n) => format!("Connected (extension {v}) · {}", n.title),
+            None => format!("Connected (extension {v}) · no song loaded"),
+        },
+        (true, Some(v)) => format!("Old extension {v}: restart Brave once to update it"),
+        (false, Some(_)) => "Lost: is YouTube Music still open in Brave?".into(),
+        (_, None) => "Not connected: open YouTube Music in Brave, or click Reload on the Artex extension in brave://extensions".into(),
+    }
 }
 
 /// Hvorfor YouTube Music ikke er funnet (når du har valgt den som kilde).

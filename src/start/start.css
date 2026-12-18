@@ -1,0 +1,155 @@
+/* Artex Start. Farger fra panel.css (--accent, --line …), så de følger Artex-fargen. */
+
+html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+
+.menu {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  color: var(--text); font: 13px/1.35 var(--font);
+  border: 1px solid var(--line);
+  border-radius: 12px 12px 10px 10px;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 50% at 50% 0%, hsl(calc(var(--jh, 354deg) - 3deg) calc(88% * var(--js, 1)) 30% / 0.35), transparent 70%),
+    radial-gradient(60% 60% at 0% 100%, hsl(calc(var(--jh, 354deg) - 3deg) calc(83% * var(--js, 1)) 40% / 0.22), transparent 70%),
+    linear-gradient(180deg, hsl(calc(var(--jh, 354deg) - 3deg) calc(70% * var(--js, 1)) 9% / 0.95), rgba(10, 3, 5, 0.94));
+  box-shadow: inset 0 0 22px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 56% / 0.14), 0 10px 40px rgba(0, 0, 0, 0.6);
+  animation: rise 0.16s ease-out;
+}
+@keyframes rise { from { transform: translateY(14px); opacity: 0; } }
+
+/* ---------- Header: rød list med svarte linjer, sagtakker og ARTEX i midten ---------- */
+.head {
+  position: relative; flex: 0 0 44px;
+  display: flex; align-items: center; gap: 10px; padding: 0 14px;
+  background: linear-gradient(180deg, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58%), hsl(calc(var(--jh, 354deg) - 4deg) calc(85% * var(--js, 1)) 40%));
+  clip-path: polygon(0 0, 100% 0, 100% 70%, calc(100% - 12px) 100%, 12px 100%, 0 70%);
+}
+/* Tynn mørk kant nederst og en lysere stripe øverst */
+.head::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: rgba(255, 255, 255, 0.35); }
+.head::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 5px; height: 1px; background: rgba(0, 0, 0, 0.55); }
+.rail { flex: 1; display: flex; align-items: center; gap: 6px; height: 100%; }
+.rail .line { flex: 1; height: 3px; background: #0a0305; border-radius: 1px; }
+.rail .teeth {
+  flex: 0 0 64px; height: 12px;
+  background: repeating-linear-gradient(115deg, #0a0305 0 3px, transparent 3px 8px);
+}
+.rail.left .line { clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 100%, 0 100%); }
+.rail.right .teeth { background: repeating-linear-gradient(65deg, #0a0305 0 3px, transparent 3px 8px); }
+.brand {
+  position: relative; padding: 0 20px; height: 28px; display: grid; place-items: center;
+  background: #0a0305;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+}
+.brand span {
+  font: 700 15px/1 var(--font); letter-spacing: 7px; margin-right: -7px;
+  color: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 62%);
+  text-shadow: 0 0 10px var(--glow);
+}
+
+/* ---------- Musikklinje ---------- */
+.music {
+  position: relative; align-self: center; margin: 14px 0 6px;
+  width: 440px; height: 54px; padding: 0 10px 3px 8px;
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(8, 2, 4, 0.7);
+  border: 1px solid var(--line); border-radius: 27px;
+  box-shadow: inset 0 0 12px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 56% / 0.12);
+  overflow: hidden;
+}
+.music .art { flex: 0 0 38px; height: 38px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--bg-3); color: var(--accent); font-size: 16px; }
+.music .art img { width: 100%; height: 100%; object-fit: cover; }
+.music .meta { flex: 1; min-width: 0; }
+.music .t, .music .a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music .t { font-weight: 600; font-size: 13px; }
+.music .a { color: var(--muted); font-size: 11.5px; }
+.music .ctl { display: flex; align-items: center; gap: 2px; }
+.music .ctl button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--text); }
+.music .ctl button:hover { background: var(--bg-3); }
+.music .ctl button:disabled { opacity: 0.35; cursor: default; background: transparent; }
+.music .ctl svg { width: 15px; height: 15px; fill: currentColor; }
+.music .ctl .play { width: 34px; height: 34px; background: var(--accent); color: #12040a; }
+.music .ctl .play:hover { background: hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 68%); }
+.music .bar { position: absolute; left: 22px; right: 22px; bottom: 0; height: 2px; background: rgba(255, 255, 255, 0.08); }
+.music .bar i { display: block; height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 6px var(--glow); }
+
+/* ---------- Festede apper ---------- */
+.pins {
+  flex: 1; align-self: center; margin-top: 12px;
+  display: grid; grid-template-columns: repeat(6, 86px); grid-auto-rows: 86px; gap: 12px;
+  align-content: start;
+}
+.tile {
+  position: relative; border: 0; padding: 0; cursor: pointer;
+  border-radius: 8px;
+  /* Ramme: rød gradient, med svarte svungne striper over hjørnene (::before/::after) */
+  background:
+    linear-gradient(160deg, rgba(20, 5, 9, 0.96), rgba(9, 2, 4, 0.96)) padding-box,
+    linear-gradient(135deg, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 62%), hsl(calc(var(--jh, 354deg) - 4deg) calc(85% * var(--js, 1)) 30%) 55%, hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 55%)) border-box;
+  border: 1.5px solid transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.tile::before, .tile::after {
+  content: ""; position: absolute; pointer-events: none; width: 44px; height: 44px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23050102' stroke-linecap='round'%3E%3Cpath d='M14 -2 C22 10 32 18 46 22' stroke-width='3.2'/%3E%3Cpath d='M23 -2 C29 7 36 12 46 14' stroke-width='2.4'/%3E%3Cpath d='M31 -2 C35 3 40 6 46 7' stroke-width='1.6'/%3E%3C/g%3E%3C/svg%3E") no-repeat;
+}
+.tile::before { top: -2px; right: -2px; }
+.tile::after { bottom: -2px; left: -2px; transform: rotate(180deg); width: 30px; height: 30px; background-size: 30px 30px; }
+.tile:hover { transform: translateY(-2px); box-shadow: 0 0 14px var(--glow), inset 0 0 12px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 56% / 0.18); }
+.tile img { width: 38px; height: 38px; object-fit: contain; pointer-events: none; }
+.tile .letter { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-3); font: 700 17px var(--font); color: var(--accent); }
+.tile .nm { max-width: 76px; font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+
+/* Tom boks: svak ramme, + når du holder over */
+.tile.empty {
+  background:
+    linear-gradient(rgba(10, 3, 5, 0.45), rgba(10, 3, 5, 0.45)) padding-box,
+    linear-gradient(135deg, hsl(var(--jh, 354deg) calc(70% * var(--js, 1)) 45% / 0.45), hsl(var(--jh, 354deg) calc(70% * var(--js, 1)) 30% / 0.2)) border-box;
+}
+.tile.empty::before, .tile.empty::after { opacity: 0.6; }
+.tile.empty .plus { font: 300 26px/1 var(--font); color: var(--accent); opacity: 0; transition: opacity 0.12s; }
+.tile.empty:hover .plus { opacity: 0.9; }
+.tile.dragging { opacity: 0.35; }
+.tile.drop { box-shadow: 0 0 0 2px var(--accent), 0 0 16px var(--glow); }
+
+/* ---------- Velg app ---------- */
+.picker { position: absolute; left: 30px; right: 30px; top: 128px; bottom: 70px; display: flex; flex-direction: column; gap: 8px;
+  background: rgba(10, 3, 5, 0.97); border: 1px solid var(--line); border-radius: 8px; padding: 10px; z-index: 5; }
+.pk-head { display: flex; gap: 6px; }
+.pk-head input { flex: 1; height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.5); color: var(--text); font: inherit; outline: none; }
+.pk-head input:focus { border-color: var(--accent); }
+.pk-btn { height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-2); cursor: pointer; }
+.pk-btn:hover { background: var(--bg-3); }
+.pk-list { flex: 1; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; align-content: start; }
+.pk-list::-webkit-scrollbar { width: 6px; }
+.pk-list::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+.pk-item { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; cursor: pointer; text-align: left; }
+.pk-item:hover, .pk-item.sel { background: var(--bg-3); }
+.pk-item img, .pk-item .ph { width: 20px; height: 20px; flex: 0 0 20px; object-fit: contain; }
+.pk-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-empty { color: var(--muted); padding: 8px; grid-column: 1 / -1; }
+
+/* ---------- Konto og av/på ---------- */
+.foot {
+  flex: 0 0 60px; position: relative;
+  display: flex; align-items: center; justify-content: center;
+  border-top: 1px solid var(--line);
+  background: rgba(6, 1, 3, 0.55);
+}
+.user { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px 0 6px; border: 0; border-radius: 22px; background: transparent; cursor: pointer; font-weight: 600; }
+.user:hover { background: var(--bg-2); }
+.avatar { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line), 0 0 10px var(--glow); }
+.power { position: absolute; right: 16px; width: 38px; height: 38px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.power svg { width: 18px; height: 18px; }
+.power:hover { background: var(--bg-3); color: var(--accent); }
+
+/* ---------- Egen meny (i stedet for Windows-menyer, så Start ikke mister fokus) ---------- */
+.cmenu { position: absolute; z-index: 10; min-width: 170px; padding: 4px; background: rgba(12, 3, 6, 0.98); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
+.cmenu button { display: flex; width: 100%; height: 30px; align-items: center; gap: 8px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; cursor: pointer; text-align: left; }
+.cmenu button:hover { background: var(--bg-3); }
+.cmenu button.danger:hover { background: hsl(var(--jh, 354deg) calc(90% * var(--js, 1)) 45% / 0.6); }
+.cmenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }

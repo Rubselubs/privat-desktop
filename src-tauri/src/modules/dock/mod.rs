@@ -13,6 +13,7 @@
 //! på hovedtråden, og hvis den lager et nytt vindu (f.eks. åpner AI-chatten
 //! første gang) henger hele appen på Windows. Det var feilen i 0.4.0.
 
+pub mod start;
 mod tray;
 pub(crate) mod win;
 
@@ -229,6 +230,8 @@ fn import_desktop(app: &AppHandle) -> usize {
 pub fn start(app: &AppHandle) {
     // Hovedtråden: følg med på hvilket vindu som er aktivt (klikk = minimer når fremst).
     win::watch_foreground();
+    // Artex Start (egen Start-meny + Win-tasten).
+    start::start(app);
     let mut s = app.state::<SettingsState>().get().dock;
     // 0.7: dokken erstatter oppgavelinja: bruk appene som er festet der, og skjul linja.
     if s.source_version < 2 {

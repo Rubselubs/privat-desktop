@@ -360,6 +360,7 @@ function appMenu(i) {
     { id: "right", text: "Move right", enabled: i < apps.length - 1, action: () => moveApp(i, i + 1) },
     { id: "loc", text: "Open file location", action: () => invoke("dock_open_location", { path: a.path }) },
     { id: "bubble", text: "Add to the desktop bubble", action: () => invoke("bubble_pin", { path: a.path, name: a.name }) },
+    { id: "startpin", text: "Pin to Artex Start", action: () => pinToStart(a) },
     { item: "Separator" },
     {
       id: "totray",
@@ -385,7 +386,21 @@ function appMenu(i) {
   ]);
 }
 
+// Artex Start leser samme liste (localStorage deles mellom vinduene).
+function pinToStart(a) {
+  let p = [];
+  try { p = JSON.parse(localStorage.getItem("start-pins-v1") || "[]"); } catch {}
+  if (!Array.isArray(p)) p = [];
+  while (p.length < 18) p.push(null);
+  if (p.some((x) => x && x.path.toLowerCase() === a.path.toLowerCase())) return;
+  const i = p.findIndex((x) => !x);
+  if (i < 0) return;
+  p[i] = { name: a.name, path: a.path };
+  localStorage.setItem("start-pins-v1", JSON.stringify(p));
+}
+
 async function dockMenu() {
+  const winKey = await invoke("start_win_key_get").catch(() => true);
   const jarvis = await invoke("jarvis_get").catch(() => ({ enabled: false }));
   const bubble = await invoke("bubble_enabled").catch(() => false);
   const ss = await invoke("screensaver_get").catch(() => null);
@@ -432,6 +447,12 @@ async function dockMenu() {
       ],
     },
     { item: "Separator" },
+    {
+      id: "winkey",
+      text: "Windows key opens Artex Start",
+      checked: winKey,
+      action: () => invoke("start_win_key_set", { on: !winKey }),
+    },
     { id: "wp", text: "Wallpapers …", action: () => invoke("dock_toggle_panel", { label: "wallpapers" }) },
     ...(ss ? [screensaverMenu(ss)] : []),
     {
@@ -575,7 +596,11 @@ async function addApps() {
 
 // ---------- Start, lyd og klokke ----------
 
-$("btnStart").addEventListener("click", () => invoke("dock_keys", { combo: "start" }));
+// Klikk = Artex Start. Shift+klikk = Windows sin vanlige Start (alle apper, søk).
+$("btnStart").addEventListener("click", (e) => {
+  if (e.shiftKey) invoke("dock_keys", { combo: "start" });
+  else invoke("start_toggle");
+});
 $("btnStart").addEventListener("contextmenu", (e) => {
   e.preventDefault();
   e.stopPropagation();

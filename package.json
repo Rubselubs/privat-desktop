@@ -1,7 +1,7 @@
 {
   "name": "privat-desktop",
   "private": true,
-  "version": "0.15.40",
+  "version": "0.15.41",
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",

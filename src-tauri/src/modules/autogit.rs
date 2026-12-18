@@ -213,14 +213,36 @@ pub async fn dispatch_codex_run(prompt: String, task: Option<u64>, app: AppHandl
     Ok(true)
 }
 
+/// Asks the installed CLI which flags `codex exec` knows, so a renamed/removed flag never breaks tasks.
+fn codex_help(bin: &Path) -> String {
+    let mut c = Command::new(bin);
+    c.args(["exec", "--help"]).stdin(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    c.output().map(|o| format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))).unwrap_or_default()
+}
+
 fn run_codex(bin: &Path, dir: &Path, prompt: &str) -> Result<(), String> {
-    // Codex CLI changes flags between versions (--full-auto was deprecated): try several spellings
-    // when the CLI rejects the arguments (clap usage error), and show the real error if all fail.
-    let modes: [&[&str]; 3] = [&["--full-auto"], &["--sandbox", "workspace-write"], &[]];
+    let help = codex_help(bin);
+    // Only pass flags the CLI lists (empty help = unknown, try everything). Order: most automatic first.
+    let known = |f: &str| help.is_empty() || help.contains(f);
+    let mut modes: Vec<Vec<&str>> = vec![];
+    if known("--full-auto") {
+        modes.push(vec!["--full-auto"]);
+    }
+    if known("--sandbox") {
+        modes.push(vec!["--sandbox", "workspace-write"]);
+    }
+    modes.push(vec![]);
+    let extra = known("--skip-git-repo-check");
     let mut last = Err("Codex didn't start".to_string());
     for m in modes {
-        last = run_codex_with(bin, dir, prompt, m);
+        last = run_codex_with(bin, dir, prompt, &m, extra);
         match &last {
+            // Flag rejected anyway: next spelling. Real errors (login, network) stop here and are shown.
             Err(e) if e.contains(CLI_USAGE_ERR) => continue,
             _ => break,
         }
@@ -230,12 +252,15 @@ fn run_codex(bin: &Path, dir: &Path, prompt: &str) -> Result<(), String> {
 
 const CLI_USAGE_ERR: &str = "unexpected argument";
 
-fn run_codex_with(bin: &Path, dir: &Path, prompt: &str, mode: &[&str]) -> Result<(), String> {
+fn run_codex_with(bin: &Path, dir: &Path, prompt: &str, mode: &[&str], skip_git: bool) -> Result<(), String> {
     use std::io::Write;
     let mut c = Command::new(bin);
-    c.arg("exec").args(mode).args(["--skip-git-repo-check", "-C"])
-        .arg(dir)
-        .arg("-")
+    c.arg("exec").args(mode);
+    if skip_git {
+        c.arg("--skip-git-repo-check");
+    }
+    // The working directory is already `dir`, so no -C flag is needed.
+    c.arg("-")
         .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())

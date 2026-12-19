@@ -290,6 +290,7 @@ pub fn run() {
             modules::dock::start::start_pick_file,
             modules::dock::start::start_user,
             modules::dock::start::start_power,
+            modules::dock::start::start_windows_search,
             modules::dock::start::start_win_key_get,
             modules::dock::start::start_win_key_set,
             modules::dock::dock_quit,

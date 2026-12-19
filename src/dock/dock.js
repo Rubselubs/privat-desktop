@@ -391,9 +391,9 @@ function pinToStart(a) {
   let p = [];
   try { p = JSON.parse(localStorage.getItem("start-pins-v1") || "[]"); } catch {}
   if (!Array.isArray(p)) p = [];
-  while (p.length < 18) p.push(null);
+  while (p.length < 14) p.push(null);
   if (p.some((x) => x && x.path.toLowerCase() === a.path.toLowerCase())) return;
-  const i = p.findIndex((x) => !x);
+  const i = p.findIndex((x, k) => k < 14 && !x);
   if (i < 0) return;
   p[i] = { name: a.name, path: a.path };
   localStorage.setItem("start-pins-v1", JSON.stringify(p));

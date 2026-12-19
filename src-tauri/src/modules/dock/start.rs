@@ -11,9 +11,9 @@ use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 pub const LABEL: &str = "startmenu";
-/// Samme bredde som Windows 11 sin Start, men lavere.
-const W: f64 = 640.0;
-const H: f64 = 500.0;
+/// Litt bredere enn Windows 11 sin Start (7 kolonner), og lavere.
+const W: f64 = 720.0;
+const H: f64 = 424.0;
 const GAP: f64 = 10.0;
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -299,6 +299,52 @@ pub async fn start_win_key_get(app: AppHandle) -> bool {
 #[tauri::command]
 pub async fn start_win_key_set(app: AppHandle, on: bool) {
     app.state::<SettingsState>().update(|s| s.dock.start_win_key = on);
+}
+
+/// «Search Windows»: åpner Windows-søket (Win+S) og skriver inn teksten.
+#[tauri::command]
+pub async fn start_windows_search(app: AppHandle, text: String) {
+    if let Some(w) = app.get_webview_window(LABEL) {
+        hide_win(&w);
+    }
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        super::win::send_keys("search");
+        #[cfg(windows)]
+        if !text.is_empty() {
+            // Søkeboksen trenger et øyeblikk på å åpne.
+            std::thread::sleep(std::time::Duration::from_millis(650));
+            type_text(&text);
+        }
+        #[cfg(not(windows))]
+        let _ = text;
+    })
+    .await;
+}
+
+#[cfg(windows)]
+fn type_text(text: &str) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
+    };
+    let mut v = Vec::new();
+    for u in text.encode_utf16() {
+        for up in [false, true] {
+            v.push(INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wScan: u,
+                        dwFlags: if up { KEYEVENTF_UNICODE | KEYEVENTF_KEYUP } else { KEYEVENTF_UNICODE },
+                        ..Default::default()
+                    },
+                },
+            });
+        }
+    }
+    unsafe {
+        SendInput(&v, std::mem::size_of::<INPUT>() as i32);
+    }
 }
 
 // ---------- Win-tasten ----------

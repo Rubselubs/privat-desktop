@@ -288,7 +288,7 @@ fn create_panel(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
         .always_on_top(ps.always_on_top)
         // Vises ikke på oppgavelinja; bruk tray-ikonet eller hurtigtasten.
         .skip_taskbar(true)
-        .resizable(true)
+        .resizable(!crate::modules::focus::widgets_locked(app))
         .min_inner_size(d.min_width, d.min_height)
         .inner_size(ps.width.max(d.min_width), ps.height.max(d.min_height));
 
@@ -518,7 +518,7 @@ pub async fn panel_collapse(app: AppHandle, label: String, collapse: bool, size:
             win.set_position(tauri::PhysicalPosition::new(x, y)).map_err(e)?;
         }
         win.set_min_size(Some(LogicalSize::new(d.min_width, d.min_height))).map_err(e)?;
-        win.set_resizable(true).map_err(e)?;
+        win.set_resizable(!crate::modules::focus::widgets_locked(&app)).map_err(e)?;
         // Først nå, så Resized-hendelsene over ikke lagrer sirkelstørrelsen.
         let lbl = label.clone();
         std::thread::spawn(move || {

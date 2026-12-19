@@ -301,6 +301,8 @@ pub fn run() {
             modules::lockscreen::lockscreen_enabled,
             modules::lockscreen::lockscreen_set_enabled,
             modules::focus::focus_enabled,
+            modules::focus::widgets_lock_get,
+            modules::focus::widgets_lock_set,
             modules::focus::focus_set_enabled,
             modules::lockscreen::lockscreen_set,
             modules::dock::dock_tray_items,

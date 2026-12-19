@@ -272,7 +272,7 @@ document.addEventListener("mouseover", (e) => {
 // ---------- Dra for å flytte (uten HTML-drag, så filslipp fortsatt virker) ----------
 
 function startDrag(e, el, i) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || window.WLock?.locked) return;
   const startX = e.clientX;
   const tiles = [...$("apps").querySelectorAll(".app:not(.other)")];
   const w = el.offsetWidth;
@@ -521,6 +521,24 @@ async function dockMenu() {
       action: () => invoke("jarvis_set_enabled", { on: !jarvis.enabled }),
     },
     {
+      id: "lock",
+      text: "Lock widgets and panels (no dragging or resizing)",
+      checked: !!(window.WLock?.manual),
+      action: async () => {
+        const v = await invoke("widgets_lock_get");
+        await invoke("widgets_lock_set", { manual: !v.manual });
+      },
+    },
+    {
+      id: "autolock",
+      text: "Lock automatically while a game is active",
+      checked: !!(window.WLock?.auto),
+      action: async () => {
+        const v = await invoke("widgets_lock_get");
+        await invoke("widgets_lock_set", { auto: !v.auto });
+      },
+    },
+    {
       id: "showhidden",
       text: "Show hidden apps and tray icons",
       checked: showHidden(),
@@ -766,7 +784,7 @@ function slotAt(x, y) {
 }
 for (const b of document.querySelectorAll("#pgrid [data-w]")) {
   b.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || window.WLock?.locked) return;
     wDrag = { b, x: e.clientX, y: e.clientY, on: false, t: -1 };
     b.setPointerCapture(e.pointerId);
   });

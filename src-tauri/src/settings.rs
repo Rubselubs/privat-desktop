@@ -401,6 +401,10 @@ pub struct Settings {
     pub panel_inward_off: bool,
     /// Låseskjerm/innlogging følger bakgrunnen i Artex-stil slått av (standard: på).
     pub lockscreen_off: bool,
+    /// Widgets og paneler kan ikke flyttes/endres (manuell lås).
+    pub widgets_locked: bool,
+    /// Automatisk lås mens et spill har fokus slått av (standard: på).
+    pub widgets_autolock_off: bool,
     /// Fokusmodus i spill (stillbilde + Artex-rødt) slått av (standard: på).
     pub focus_off: bool,
     /// Windows-aksentfargen følger Artex-fargen slått av (standard: på).

@@ -210,5 +210,15 @@ check('start-win-key', () => {
   return out;
 });
 
+// App icon must not be the broken-image render that shipped in 0.15.43 (rendered the SVG via file:// and never looked).
+check('icon-not-broken', () => {
+  const crypto = require('crypto'); const out = [];
+  for (const f of ['icon.png', 'app-icon.png', '128x128@2x.png']) {
+    const p = path.join(root, 'src-tauri/icons', f); if (!fs.existsSync(p)) continue;
+    if (crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex') === '58998c8aae230c03592223df293cc96f') out.push(`${f} is the broken-image render; regenerate the icon (inline the SVG, look at the PNG)`);
+  }
+  return out;
+});
+
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

@@ -7,7 +7,7 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);
 
-const SLOTS = 18;
+const SLOTS = 14; // 7 x 2
 const KEY = "start-pins-v1"; // samme nøkkel brukes av dokken («Pin to Start»)
 
 // ---------- Festede apper ----------
@@ -16,8 +16,16 @@ function loadPins() {
   let p = [];
   try { p = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch {}
   if (!Array.isArray(p)) p = [];
+  // Færre bokser enn før (18 → 14): flytt apper fra de fjernede boksene inn i ledige.
+  const extra = p.slice(SLOTS).filter(Boolean);
+  p = p.slice(0, SLOTS);
   while (p.length < SLOTS) p.push(null);
-  return p.slice(0, SLOTS);
+  for (const a of extra) {
+    const i = p.findIndex((x) => !x);
+    if (i < 0) break;
+    p[i] = a;
+  }
+  return p;
 }
 let pins = loadPins();
 function savePins() {
@@ -211,6 +219,68 @@ $("pkBrowse").addEventListener("click", async () => {
   if (a) choose(a);
 });
 
+// ---------- Søk ----------
+
+let hits = [], hitSel = 0;
+async function search() {
+  const q = $("q").value.trim();
+  const box = $("results");
+  if (!q) {
+    box.classList.add("hidden");
+    return;
+  }
+  closePicker();
+  if (!allApps) allApps = await invoke("start_apps", { refresh: false }).catch(() => []);
+  if ($("q").value.trim() !== q) return;
+  const lq = q.toLowerCase();
+  // Treff i starten av navnet eller et ord først, så resten.
+  const score = (n) => { n = n.toLowerCase(); return n.startsWith(lq) ? 0 : n.includes(" " + lq) ? 1 : n.includes(lq) ? 2 : 9; };
+  hits = (allApps || []).map((a) => [score(a.name), a]).filter(([s]) => s < 9).sort((x, y) => x[0] - y[0]).slice(0, 16).map(([, a]) => a);
+  hitSel = 0;
+  box.innerHTML = "";
+  hits.forEach((a, k) => {
+    const b = document.createElement("button");
+    b.className = "pk-item" + (k === 0 ? " sel" : "");
+    b.innerHTML = `<span class="ph"></span><span>${esc(a.name)}</span>`;
+    b.addEventListener("click", () => launch(a));
+    iconFor(a.path).then((u) => u && b.querySelector(".ph")?.replaceWith(Object.assign(document.createElement("img"), { src: u, alt: "" })));
+    box.appendChild(b);
+  });
+  const w = document.createElement("button");
+  w.className = "pk-item win" + (hits.length ? "" : " sel");
+  w.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Search Windows for “${esc(q)}”</span>`;
+  w.addEventListener("click", () => winSearch(q));
+  box.appendChild(w);
+  box.classList.remove("hidden");
+}
+function winSearch(q) {
+  clearSearch();
+  invoke("start_windows_search", { text: q }).catch(() => {});
+}
+function clearSearch() {
+  $("q").value = "";
+  $("results").classList.add("hidden");
+}
+$("q").addEventListener("input", search);
+$("q").addEventListener("keydown", (e) => {
+  const items = [...$("results").querySelectorAll(".pk-item")];
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    items[hitSel]?.classList.remove("sel");
+    hitSel = Math.max(0, Math.min(items.length - 1, hitSel + (e.key === "ArrowDown" ? 1 : -1)));
+    items[hitSel]?.classList.add("sel");
+    items[hitSel]?.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter") {
+    items[hitSel]?.click();
+  }
+});
+// Skriv hvor som helst i menyen = søk (som i Windows sin Start).
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1) return;
+  if (document.activeElement?.tagName === "INPUT") return;
+  $("q").focus();
+});
+
 // ---------- Musikk ----------
 
 let mState = null, mAt = 0, mTimer = null;
@@ -338,6 +408,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!$("cmenu").classList.contains("hidden")) closeMenu();
   else if (!$("picker").classList.contains("hidden")) closePicker();
+  else if ($("q").value) clearSearch();
   else invoke("start_hide");
 });
 
@@ -348,6 +419,7 @@ function opened() {
   render();
   mStart();
   if ($("userName").textContent === "…") loadUser();
+  $("q").focus();
   // Animasjonen spilles hver gang menyen vises.
   const m = $("menu");
   m.style.animation = "none";
@@ -359,6 +431,7 @@ listen("start-closed", () => {
   mStop();
   closeMenu();
   closePicker();
+  clearSearch();
 });
 
 // Slipp snarveier/programmer på menyen = fest dem i boksen du slipper på.

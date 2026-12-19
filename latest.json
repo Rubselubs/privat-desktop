@@ -1,0 +1,11 @@
+{
+  "version": "0.15.44",
+  "notes": "Artex Start: block Windows' Start completely, Win key only opens Artex Start",
+  "pub_date": "2026-12-19T11:19:36Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUblA3UysyV2FCcFAza0RVUi9ELzA2YWtFMWlaVlBDbVc4TEhjYXVxUnhpaWFqVWtXOGJzSDhLRmZPNE5sZisrYS9RT3FpZjMrQ1pSeWhWeGhRT2pWdTVSY3lIVXJrQ1FJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Njc5MTc2CWZpbGU6QXJ0ZXhfMC4xNS40NF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4xNS40NApvdTFFb1BlUGVaSjVpeDRMZU90cFg2SSsyL2I2Y3RRUXBURHVrUWxVenE1VTBkbGtqa3lURHdsa1M2VmRlUnpCNzN3ajJraTRPaDg0Vi92Zm5mT1VCdz09Cg==",
+      "url": "https://raw.githubusercontent.com/Rubselubs/privat-desktop/updates/Artex_0.15.44_x64-setup.exe"
+    }
+  }
+}

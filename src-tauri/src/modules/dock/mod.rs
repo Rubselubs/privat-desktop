@@ -1372,6 +1372,7 @@ pub async fn dock_volume(set: Option<u8>, mute: Option<bool>) -> Option<Volume> 
 pub async fn dock_keys(combo: String) {
     // Litt pause så klikket i dokken er ferdig før Windows-tasten "trykkes".
     std::thread::sleep(Duration::from_millis(60));
+    start::forget_win();
     win::send_keys(&combo);
 }
 

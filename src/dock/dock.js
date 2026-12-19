@@ -596,11 +596,8 @@ async function addApps() {
 
 // ---------- Start, lyd og klokke ----------
 
-// Klikk = Artex Start. Shift+klikk = Windows sin vanlige Start (alle apper, søk).
-$("btnStart").addEventListener("click", (e) => {
-  if (e.shiftKey) invoke("dock_keys", { combo: "start" });
-  else invoke("start_toggle");
-});
+// Klikk = Artex Start (Windows sin Start brukes ikke lenger).
+$("btnStart").addEventListener("click", () => invoke("start_toggle"));
 $("btnStart").addEventListener("contextmenu", (e) => {
   e.preventDefault();
   e.stopPropagation();

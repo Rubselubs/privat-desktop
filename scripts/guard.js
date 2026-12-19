@@ -204,6 +204,8 @@ check('start-win-key', () => {
   if (!fs.existsSync(f)) return [];
   const t = read(f); const out = [];
   if (!/GetModuleHandleW\(None\)[\s\S]*SetWindowsHookExW\(WH_KEYBOARD_LL/.test(t)) out.push('start.rs: install WH_KEYBOARD_LL with GetModuleHandleW(None), not an empty module');
+  if (!/EVENT_SYSTEM_FOREGROUND/.test(t)) out.push('start.rs: the foreground watcher that closes Windows\' own Start (SetWinEventHook EVENT_SYSTEM_FOREGROUND) is gone');
+  if (/fn win_key_enabled\(\)[^}]*SettingsState/.test(t)) out.push('start.rs: win_key_enabled() must read an atomic, not Settings (Windows drops slow hooks)');
   if (!/startmenuexperiencehost\.exe/.test(t)) out.push('start.rs: lost the fallback that closes Windows\' own Start after a lone Win press');
   return out;
 });

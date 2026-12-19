@@ -117,6 +117,18 @@ pub fn toggle(app: &AppHandle) {
     let _ = w.emit("start-open", ());
 }
 
+/// Vis menyen (uansett om den nettopp ble gjemt).
+fn show(app: &AppHandle) {
+    let Ok(w) = ensure(app) else { return };
+    let was = w.is_visible().unwrap_or(false);
+    place(app, &w);
+    let _ = w.show();
+    let _ = w.set_focus();
+    if !was {
+        let _ = w.emit("start-open", ());
+    }
+}
+
 fn toggle_async(app: AppHandle) {
     let a = app.clone();
     let _ = app.run_on_main_thread(move || toggle(&a));
@@ -370,8 +382,13 @@ mod hook {
 
     pub fn install() {
         std::thread::spawn(|| unsafe {
-            let h: HHOOK = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc_), None, 0) {
-                Ok(h) => h,
+            // Ikke alle Windows-versjoner godtar en tom modul for en global krok.
+            let module = windows::Win32::System::LibraryLoader::GetModuleHandleW(None).ok();
+            let h: HHOOK = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc_), module.map(|m| m.into()), 0) {
+                Ok(h) => {
+                    crate::logfile::write("start: Win-tasten fanges (Artex Start)");
+                    h
+                }
                 Err(e) => {
                     crate::logfile::write(&format!("start: fikk ikke fanget Win-tasten: {e}"));
                     return;
@@ -393,6 +410,39 @@ mod hook {
                     ..Default::default()
                 },
             },
+        }
+    }
+
+    /// Reserve: åpnet Windows sin egen Start seg likevel (f.eks. fordi den reagerte før
+    /// maske-tasten), lukk den med Esc og gi fokus tilbake til Artex Start.
+    fn close_windows_start() {
+        use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION};
+        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+        for _ in 0..12 {
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            let exe = unsafe {
+                let mut pid = 0u32;
+                GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid));
+                let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { continue };
+                let mut buf = [0u16; 260];
+                let mut n = buf.len() as u32;
+                let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_FORMAT(0), windows::core::PWSTR(buf.as_mut_ptr()), &mut n).is_ok();
+                let _ = windows::Win32::Foundation::CloseHandle(h);
+                if !ok { continue }
+                String::from_utf16_lossy(&buf[..n as usize]).to_lowercase()
+            };
+            if exe.ends_with("startmenuexperiencehost.exe") || exe.ends_with("searchhost.exe") {
+                crate::logfile::write("start: Windows sin Start åpnet likevel, lukker den");
+                const VK_ESCAPE: u16 = 0x1B;
+                let v = [key(VK_ESCAPE, false), key(VK_ESCAPE, true)];
+                unsafe { SendInput(&v, std::mem::size_of::<INPUT>() as i32) };
+                std::thread::sleep(std::time::Duration::from_millis(120));
+                if let Some(app) = super::APP.get() {
+                    let a = app.clone();
+                    let _ = app.run_on_main_thread(move || super::show(&a));
+                }
+                return;
+            }
         }
     }
 
@@ -420,6 +470,7 @@ mod hook {
                         if let Some(app) = super::APP.get() {
                             super::toggle_async(app.clone());
                         }
+                        std::thread::spawn(close_windows_start);
                         return LRESULT(1);
                     }
                 }

@@ -319,6 +319,112 @@ pub async fn start_win_key_set(app: AppHandle, on: bool) {
     WIN_KEY_ON.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Skuddsikker blokkering av Windows sin Start: «Scancode Map» i registeret gjør den fysiske
+/// Win-tasten om til F24 i tastaturdriveren, så Windows aldri ser et Win-trykk og ikke kan
+/// åpne sin egen Start. Kroken behandler F24 som Win (Artex Start alene, Win+tast sendes
+/// videre). Krever administrator og omstart. Tidligere Scancode Map tas vare på og settes tilbake.
+const REMAP_KEY: &str = r"HKLM:\SYSTEM\CurrentControlSet\Control\Keyboard Layout";
+/// Header (8 nullbytes), antall = 3, LWin(E0 5B)→F24(76), RWin(E0 5C)→F24, terminator.
+const REMAP_BYTES: [u8; 24] = [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0x76, 0, 0x5B, 0xE0, 0x76, 0, 0x5C, 0xE0, 0, 0, 0, 0];
+
+#[cfg(windows)]
+fn remap_active() -> bool {
+    use windows::core::w;
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::System::Registry::*;
+    let mut buf = [0u8; 512];
+    let mut size = buf.len() as u32;
+    let r = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!("SYSTEM\\CurrentControlSet\\Control\\Keyboard Layout"),
+            w!("Scancode Map"),
+            RRF_RT_REG_BINARY,
+            None,
+            Some(buf.as_mut_ptr() as *mut _),
+            Some(&mut size),
+        )
+    };
+    r == ERROR_SUCCESS && buf[..size as usize].windows(4).any(|w| w == [0x76, 0, 0x5B, 0xE0])
+}
+
+#[cfg(not(windows))]
+fn remap_active() -> bool {
+    false
+}
+
+#[tauri::command]
+pub async fn start_remap_get() -> bool {
+    remap_active()
+}
+
+/// Slår blokkeringen på/av. Spør om administrator (UAC) og ber om omstart.
+#[tauri::command]
+pub async fn start_remap_set(app: AppHandle, on: bool) -> Result<(), String> {
+    let r = remap_set(&app, on).await;
+    if let Err(e) = &r {
+        use tauri_plugin_dialog::DialogExt;
+        app.dialog().message(format!("Couldn't change the Win key: {e}")).title("Artex Start").show(|_| {});
+    }
+    r
+}
+
+async fn remap_set(app: &AppHandle, on: bool) -> Result<(), String> {
+    let bytes = REMAP_BYTES.iter().map(|b| b.to_string()).collect::<Vec<_>>().join(",");
+    let k = REMAP_KEY;
+    let inner = if on {
+        format!(
+            "$k='{k}'; $o=(Get-ItemProperty $k -Name 'Scancode Map' -EA SilentlyContinue).'Scancode Map'; \
+             if ($o -and -not (Get-ItemProperty $k -Name 'Scancode Map Artex Backup' -EA SilentlyContinue)) \
+             {{ New-ItemProperty $k -Name 'Scancode Map Artex Backup' -PropertyType Binary -Value $o -Force | Out-Null }}; \
+             New-ItemProperty $k -Name 'Scancode Map' -PropertyType Binary -Value ([byte[]]({bytes})) -Force | Out-Null"
+        )
+    } else {
+        format!(
+            "$k='{k}'; $b=(Get-ItemProperty $k -Name 'Scancode Map Artex Backup' -EA SilentlyContinue).'Scancode Map Artex Backup'; \
+             if ($b) {{ New-ItemProperty $k -Name 'Scancode Map' -PropertyType Binary -Value $b -Force | Out-Null; \
+             Remove-ItemProperty $k -Name 'Scancode Map Artex Backup' }} \
+             else {{ Remove-ItemProperty $k -Name 'Scancode Map' -EA SilentlyContinue }}"
+        )
+    };
+    tauri::async_runtime::spawn_blocking(move || run_elevated(&inner)).await.map_err(|e| e.to_string())??;
+    if remap_active() != on {
+        return Err("Windows didn't save the change (was the admin prompt cancelled?)".into());
+    }
+    use tauri_plugin_dialog::DialogExt;
+    app.dialog()
+        .message(if on {
+            "Done. Restart your PC to finish.\n\nAfter the restart, Windows can't open its own Start: the Win key only opens Artex Start, and Win shortcuts (Win+D, Win+E, Win+L …) still work. While Artex isn't running, the Win key does nothing. Untick this in the dock ⚙ to undo."
+        } else {
+            "Done. Restart your PC to give Windows its normal Win key back."
+        })
+        .title("Artex Start")
+        .show(|_| {});
+    Ok(())
+}
+
+#[cfg(windows)]
+fn run_elevated(script: &str) -> Result<(), String> {
+    use base64::Engine;
+    use std::os::windows::process::CommandExt;
+    let utf16: Vec<u8> = script.encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
+    let enc = base64::engine::general_purpose::STANDARD.encode(utf16);
+    let outer = format!(
+        "Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile -ExecutionPolicy Bypass -EncodedCommand {enc}'"
+    );
+    let st = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &outer])
+        .creation_flags(0x0800_0000)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if st.success() { Ok(()) } else { Err("The admin prompt was cancelled".into()) }
+}
+
+#[cfg(not(windows))]
+fn run_elevated(_script: &str) -> Result<(), String> {
+    Err("Only supported on Windows".into())
+}
+
 /// «Search Windows»: åpner Windows-søket (Win+S) og skriver inn teksten.
 #[tauri::command]
 pub async fn start_windows_search(app: AppHandle, text: String) {
@@ -410,6 +516,8 @@ mod hook {
     static WIN_SENT: AtomicBool = AtomicBool::new(false);
     /// Hvilken Win-tast (venstre/høyre) som holdes.
     static WIN_VK: AtomicIsize = AtomicIsize::new(0);
+    const VK_F24: u16 = 0x87;
+    const VK_L: u32 = 0x4C;
     static SEEN: AtomicBool = AtomicBool::new(false);
     /// Når Win sist ble trykket alene (ms siden Unix-epoken). Brukes av vakten under.
     static LAST_WIN_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -489,23 +597,34 @@ mod hook {
     }
 
     unsafe extern "system" fn proc_(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-        if code < 0 || !super::win_key_enabled() {
+        if code < 0 {
             return CallNextHookEx(None, code, wp, lp);
         }
         let k = &*(lp.0 as *const KBDLLHOOKSTRUCT);
         if k.flags.0 & LLKHF_INJECTED.0 != 0 {
             return CallNextHookEx(None, code, wp, lp);
         }
-        let is_win = k.vkCode == VK_LWIN.0 as u32 || k.vkCode == VK_RWIN.0 as u32;
         let down = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
         let up = matches!(wp.0 as u32, WM_KEYUP | WM_SYSKEYUP);
+        // Med «Block Windows Start completely» kommer den fysiske Win-tasten som F24.
+        let is_f24 = k.vkCode == VK_F24 as u32;
+        if !super::win_key_enabled() {
+            if is_f24 {
+                // Artex Start er slått av: la F24 være en vanlig Win-tast.
+                let f = if up { KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY } else { KEYEVENTF_EXTENDEDKEY };
+                send(&[key(VK_LWIN.0, 0, f)]);
+                return LRESULT(1);
+            }
+            return CallNextHookEx(None, code, wp, lp);
+        }
+        let is_win = k.vkCode == VK_LWIN.0 as u32 || k.vkCode == VK_RWIN.0 as u32 || is_f24;
         // Gikk vi glipp av at Win ble sluppet? Da er dette et vanlig tastetrykk.
         release_if_stale(k.time);
         LAST_KEY_TICK.store(k.time, Ordering::Relaxed);
         if is_win && down {
             if !WIN_DOWN.swap(true, Ordering::Relaxed) {
                 WIN_SENT.store(false, Ordering::Relaxed);
-                WIN_VK.store(k.vkCode as isize, Ordering::Relaxed);
+                WIN_VK.store(if is_f24 { VK_LWIN.0 as isize } else { k.vkCode as isize }, Ordering::Relaxed);
                 if !SEEN.swap(true, Ordering::Relaxed) {
                     crate::logfile::write("start: første Win-trykk sett av kroken");
                 }
@@ -522,6 +641,14 @@ mod hook {
                 crate::logfile::write("start: Win alene → Artex Start");
                 super::toggle_async(app.clone());
             }
+            return LRESULT(1);
+        }
+        if down && WIN_DOWN.load(Ordering::Relaxed) && k.vkCode == VK_L {
+            // Win+L kan ikke sendes med SendInput (Windows låser bare på ekte Win+L), så lås selv.
+            WIN_SENT.store(true, Ordering::Relaxed);
+            std::thread::spawn(|| {
+                let _ = windows::Win32::System::Shutdown::LockWorkStation();
+            });
             return LRESULT(1);
         }
         if down && WIN_DOWN.load(Ordering::Relaxed) && !WIN_SENT.swap(true, Ordering::Relaxed) {

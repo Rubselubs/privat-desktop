@@ -113,6 +113,9 @@ check('shared-webview', () => rs.filter(f => !/shared_webview\.rs/.test(f)).flat
   return n > s ? [`${rel(f)}: ${n} app window builders (external login windows are exempt) but only ${s} use shared_webview::dir (rule 8 in AGENTS.md)`] : [];
 }));
 
+// 6b. The rename cleanup must also kill the old app's orphaned WebView2 processes.
+check('legacy-webview-orphans', () => /msedgewebview2\.exe[\s\S]*webview-exe-name/.test(read(path.join(root, 'src-tauri/src/legacy_autostart.rs'))) ? [] : ['legacy_autostart.rs no longer kills orphaned old msedgewebview2 processes']);
+
 // 7. No secrets in the repo.
 check('secrets', () => {
   const files = [...walk(path.join(root, 'src'), ['.js', '.html', '.css', '.json']), ...rs, path.join(root, 'src-tauri/tauri.conf.json')];

@@ -1,8 +1,8 @@
 //! Artex Start: egen Start-meny i Artex-stil som erstatter Windows sin.
 //!
-//! - Start-knappen i dokken åpner den (Shift+klikk = Windows sin vanlige Start).
-//! - Win-tasten åpner den også (kan slås av i dokk-⚙). Win+E, Win+S osv. virker som før:
-//!   bare et rent trykk på Win alene blir fanget opp.
+//! - Start-knappen i dokken åpner den.
+//! - Win-tasten åpner den også (kan slås av i dokk-⚙). Win+E, Win+S osv. virker som før,
+//!   og Windows sin egen Start lukkes hvis den likevel dukker opp.
 //! - Vinduet lages én gang og gjemmes (ikke ødelegges), så det åpner raskt.
 
 use crate::settings::SettingsState;
@@ -25,6 +25,7 @@ static PICKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 
 pub fn start(app: &AppHandle) {
     let _ = APP.set(app.clone());
+    WIN_KEY_ON.store(app.state::<SettingsState>().get().dock.start_win_key, std::sync::atomic::Ordering::Relaxed);
     #[cfg(windows)]
     hook::install();
     // Lag vinduet litt etter oppstart, så første trykk på Start åpner med en gang.
@@ -38,8 +39,12 @@ pub fn start(app: &AppHandle) {
     });
 }
 
+/// Kopi av Settings.dock.start_win_key, så tastaturkroken svarer på mikrosekunder
+/// (Windows fjerner en krok som bruker for lang tid, uten å si fra).
+static WIN_KEY_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
 fn win_key_enabled() -> bool {
-    APP.get().map(|a| a.state::<SettingsState>().get().dock.start_win_key).unwrap_or(false)
+    WIN_KEY_ON.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 fn ensure(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
@@ -311,6 +316,7 @@ pub async fn start_win_key_get(app: AppHandle) -> bool {
 #[tauri::command]
 pub async fn start_win_key_set(app: AppHandle, on: bool) {
     app.state::<SettingsState>().update(|s| s.dock.start_win_key = on);
+    WIN_KEY_ON.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// «Search Windows»: åpner Windows-søket (Win+S) og skriver inn teksten.
@@ -360,122 +366,164 @@ fn type_text(text: &str) {
 }
 
 // ---------- Win-tasten ----------
-// En lavnivå tastaturkrok på egen tråd. Den slipper alt gjennom, unntatt når Win trykkes
-// og slippes ALENE: da sendes en «maske-tast» (0xE8, ubrukt) før Win slippes, så Windows
-// ikke åpner sin Start, og vi åpner vår i stedet. Kombinasjoner (Win+E, Win+Shift+S …)
-// går urørt til Windows. Våre egne tastetrykk (SendInput) ignoreres.
+// Windows sin Start skal aldri vises, bare Artex Start. To lag:
+//
+// 1. Lavnivå tastaturkrok (egen tråd): Win slukes ALLTID. Windows får aldri se et Win-trykk
+//    alene, så det har ingenting å åpne Start på. Trykkes en annen tast mens Win holdes
+//    (Win+E, Win+Shift+S …), sendes Win ned + den tasten videre, og Win opp når du slipper,
+//    så snarveiene virker som før. Win alene = Artex Start.
+//    Kroken settes på nytt hvert minutt, i tilfelle Windows har fjernet den.
+// 2. Vakt: åpner Windows sin Start seg likevel (Ctrl+Esc, Start-knapp, krok borte, et
+//    administratorvindu i front), lukkes den med Esc med en gang og Artex Start vises.
 #[cfg(windows)]
 mod hook {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_LWIN, VK_RWIN,
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
+        VIRTUAL_KEY, VK_LWIN, VK_RWIN,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, GetMessageW, SetWindowsHookExW, HHOOK, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL,
-        WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
+        CallNextHookEx, DispatchMessageW, GetMessageW, GetWindowThreadProcessId, SetTimer, SetWindowsHookExW,
+        UnhookWindowsHookEx, EVENT_SYSTEM_FOREGROUND, HHOOK, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG,
+        WH_KEYBOARD_LL, WINEVENT_OUTOFCONTEXT, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER,
     };
 
+    /// Win holdes nede (ekte tast).
     static WIN_DOWN: AtomicBool = AtomicBool::new(false);
-    static COMBO: AtomicBool = AtomicBool::new(false);
-    const MASK: u16 = 0xE8;
+    /// Vi har sendt Win ned til Windows (fordi en annen tast ble trykket med Win).
+    static WIN_SENT: AtomicBool = AtomicBool::new(false);
+    /// Hvilken Win-tast (venstre/høyre) som holdes.
+    static WIN_VK: AtomicIsize = AtomicIsize::new(0);
+    static SEEN: AtomicBool = AtomicBool::new(false);
 
-    pub fn install() {
-        std::thread::spawn(|| unsafe {
-            // Ikke alle Windows-versjoner godtar en tom modul for en global krok.
+    fn set_hook() -> Option<HHOOK> {
+        unsafe {
             let module = windows::Win32::System::LibraryLoader::GetModuleHandleW(None).ok();
-            let h: HHOOK = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc_), module.map(|m| m.into()), 0) {
-                Ok(h) => {
-                    crate::logfile::write("start: Win-tasten fanges (Artex Start)");
-                    h
-                }
-                Err(e) => {
-                    crate::logfile::write(&format!("start: fikk ikke fanget Win-tasten: {e}"));
-                    return;
-                }
-            };
-            let _ = h;
-            let mut msg = MSG::default();
-            while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
-        });
-    }
-
-    fn key(vk: u16, up: bool) -> INPUT {
-        INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: VIRTUAL_KEY(vk),
-                    dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() },
-                    ..Default::default()
-                },
-            },
+            SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc_), module.map(|m| m.into()), 0).ok()
         }
     }
 
-    /// Reserve: åpnet Windows sin egen Start seg likevel (f.eks. fordi den reagerte før
-    /// maske-tasten), lukk den med Esc og gi fokus tilbake til Artex Start.
-    fn close_windows_start() {
-        use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION};
-        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-        for _ in 0..12 {
-            std::thread::sleep(std::time::Duration::from_millis(60));
-            let exe = unsafe {
-                let mut pid = 0u32;
-                GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid));
-                let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { continue };
-                let mut buf = [0u16; 260];
-                let mut n = buf.len() as u32;
-                let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_FORMAT(0), windows::core::PWSTR(buf.as_mut_ptr()), &mut n).is_ok();
-                let _ = windows::Win32::Foundation::CloseHandle(h);
-                if !ok { continue }
-                String::from_utf16_lossy(&buf[..n as usize]).to_lowercase()
-            };
-            if exe.ends_with("startmenuexperiencehost.exe") || exe.ends_with("searchhost.exe") {
-                crate::logfile::write("start: Windows sin Start åpnet likevel, lukker den");
-                const VK_ESCAPE: u16 = 0x1B;
-                let v = [key(VK_ESCAPE, false), key(VK_ESCAPE, true)];
-                unsafe { SendInput(&v, std::mem::size_of::<INPUT>() as i32) };
-                std::thread::sleep(std::time::Duration::from_millis(120));
-                if let Some(app) = super::APP.get() {
-                    let a = app.clone();
-                    let _ = app.run_on_main_thread(move || super::show(&a));
-                }
-                return;
+    pub fn install() {
+        std::thread::spawn(|| unsafe {
+            let mut hook = set_hook();
+            crate::logfile::write(if hook.is_some() {
+                "start: Win-tasten fanges (Artex Start)"
+            } else {
+                "start: fikk ikke fanget Win-tasten"
+            });
+            // Vakt mot Windows sin Start (meldinger leveres til denne tråden).
+            let ev: HWINEVENTHOOK = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(on_fg), 0, 0, WINEVENT_OUTOFCONTEXT);
+            if ev.is_invalid() {
+                crate::logfile::write("start: vakt mot Windows-Start kom ikke i gang");
             }
+            let _ = SetTimer(None, 0, 60_000, None);
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                if msg.message == WM_TIMER && !WIN_DOWN.load(Ordering::Relaxed) {
+                    // Sett kroken på nytt: Windows fjerner den stille hvis den en gang var treg.
+                    if let Some(new) = set_hook() {
+                        if let Some(old) = hook.replace(new) {
+                            let _ = UnhookWindowsHookEx(old);
+                        }
+                    }
+                }
+                DispatchMessageW(&msg);
+            }
+        });
+    }
+
+    fn key(vk: u16, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), wScan: scan, dwFlags: flags, ..Default::default() } },
+        }
+    }
+
+    fn send(v: &[INPUT]) {
+        unsafe { SendInput(v, std::mem::size_of::<INPUT>() as i32) };
+    }
+
+    fn win_vk() -> u16 {
+        match WIN_VK.load(Ordering::Relaxed) {
+            0 => VK_LWIN.0,
+            v => v as u16,
         }
     }
 
     unsafe extern "system" fn proc_(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-        if code >= 0 {
-            let k = &*(lp.0 as *const KBDLLHOOKSTRUCT);
-            let injected = k.flags.0 & LLKHF_INJECTED.0 != 0;
-            let is_win = k.vkCode == VK_LWIN.0 as u32 || k.vkCode == VK_RWIN.0 as u32;
-            let down = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-            let up = matches!(wp.0 as u32, WM_KEYUP | WM_SYSKEYUP);
-            if !injected {
-                if is_win && down {
-                    if !WIN_DOWN.swap(true, Ordering::Relaxed) {
-                        COMBO.store(false, Ordering::Relaxed);
-                    }
-                } else if !is_win && down && WIN_DOWN.load(Ordering::Relaxed) {
-                    COMBO.store(true, Ordering::Relaxed);
-                } else if is_win && up {
-                    WIN_DOWN.store(false, Ordering::Relaxed);
-                    if !COMBO.load(Ordering::Relaxed) && super::win_key_enabled() {
-                        // Slukk Win-slippet, send maske-tast + Win opp selv: Windows ser
-                        // «Win + annen tast» og lar sin Start være.
-                        let v = [key(MASK, false), key(MASK, true), key(k.vkCode as u16, true)];
-                        SendInput(&v, std::mem::size_of::<INPUT>() as i32);
-                        if let Some(app) = super::APP.get() {
-                            super::toggle_async(app.clone());
-                        }
-                        std::thread::spawn(close_windows_start);
-                        return LRESULT(1);
-                    }
+        if code < 0 || !super::win_key_enabled() {
+            return CallNextHookEx(None, code, wp, lp);
+        }
+        let k = &*(lp.0 as *const KBDLLHOOKSTRUCT);
+        if k.flags.0 & LLKHF_INJECTED.0 != 0 {
+            return CallNextHookEx(None, code, wp, lp);
+        }
+        let is_win = k.vkCode == VK_LWIN.0 as u32 || k.vkCode == VK_RWIN.0 as u32;
+        let down = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+        let up = matches!(wp.0 as u32, WM_KEYUP | WM_SYSKEYUP);
+        if is_win && down {
+            if !WIN_DOWN.swap(true, Ordering::Relaxed) {
+                WIN_SENT.store(false, Ordering::Relaxed);
+                WIN_VK.store(k.vkCode as isize, Ordering::Relaxed);
+                if !SEEN.swap(true, Ordering::Relaxed) {
+                    crate::logfile::write("start: første Win-trykk sett av kroken");
                 }
             }
+            return LRESULT(1); // også autorepetisjon
+        }
+        if is_win && up {
+            WIN_DOWN.store(false, Ordering::Relaxed);
+            if WIN_SENT.swap(false, Ordering::Relaxed) {
+                // Snarvei ferdig: slipp Win hos Windows også.
+                send(&[key(win_vk(), 0, KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY)]);
+            } else if let Some(app) = super::APP.get() {
+                super::toggle_async(app.clone());
+            }
+            return LRESULT(1);
+        }
+        if down && WIN_DOWN.load(Ordering::Relaxed) && !WIN_SENT.swap(true, Ordering::Relaxed) {
+            // Første andre tast mens Win holdes: send Win ned FØR tasten, i riktig rekkefølge.
+            let mut f = KEYBD_EVENT_FLAGS(0);
+            if k.flags.0 & LLKHF_EXTENDED.0 != 0 {
+                f |= KEYEVENTF_EXTENDEDKEY;
+            }
+            send(&[key(win_vk(), 0, KEYEVENTF_EXTENDEDKEY), key(k.vkCode as u16, k.scanCode as u16, f)]);
+            return LRESULT(1);
         }
         CallNextHookEx(None, code, wp, lp)
+    }
+
+    fn exe_of(hwnd: HWND) -> String {
+        use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION};
+        unsafe {
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return String::new() };
+            let mut buf = [0u16; 260];
+            let mut n = buf.len() as u32;
+            let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_FORMAT(0), windows::core::PWSTR(buf.as_mut_ptr()), &mut n).is_ok();
+            let _ = windows::Win32::Foundation::CloseHandle(h);
+            if ok { String::from_utf16_lossy(&buf[..n as usize]).to_lowercase() } else { String::new() }
+        }
+    }
+
+    unsafe extern "system" fn on_fg(_h: HWINEVENTHOOK, _ev: u32, hwnd: HWND, _o: i32, _c: i32, _t: u32, _ms: u32) {
+        if !super::win_key_enabled() || !exe_of(hwnd).ends_with("startmenuexperiencehost.exe") {
+            return;
+        }
+        std::thread::spawn(|| {
+            crate::logfile::write("start: Windows sin Start åpnet seg, lukker den og viser Artex Start");
+            const VK_ESCAPE: u16 = 0x1B;
+            send(&[key(VK_ESCAPE, 0, KEYBD_EVENT_FLAGS(0)), key(VK_ESCAPE, 0, KEYEVENTF_KEYUP)]);
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            if let Some(app) = super::APP.get() {
+                let a = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    super::show(&a);
+                });
+            }
+        });
     }
 }

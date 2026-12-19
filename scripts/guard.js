@@ -198,5 +198,15 @@ check('music-native-bridge', () => {
   return out;
 });
 
+// Artex Start: Win key hook needs a module handle and a fallback that closes Windows' own Start.
+check('start-win-key', () => {
+  const f = path.join(root, 'src-tauri/src/modules/dock/start.rs');
+  if (!fs.existsSync(f)) return [];
+  const t = read(f); const out = [];
+  if (!/GetModuleHandleW\(None\)[\s\S]*SetWindowsHookExW\(WH_KEYBOARD_LL/.test(t)) out.push('start.rs: install WH_KEYBOARD_LL with GetModuleHandleW(None), not an empty module');
+  if (!/startmenuexperiencehost\.exe/.test(t)) out.push('start.rs: lost the fallback that closes Windows\' own Start after a lone Win press');
+  return out;
+});
+
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

@@ -75,7 +75,7 @@ impl Default for BdoSettings {
 
 /// EU-tabellen i sentraleuropeisk VINTERTID (CET), dag 0 = mandag.
 /// Kilde: den offentlige EU-tabellen (desember 2026). Endres sjelden (ved store patcher).
-// "Gift box" 17:30 daglig: julehendelse (desember 2026), fjernes etter nyttår.
+// "Gift box" 08:30, 17:30 og 22:30 CET daglig: julehendelse (desember 2026), fjernes etter nyttår.
 const SCHEDULE: &[(u32, &str, &[&str])] = &[
     // Mandag
     (0, "00:15", &["Uturi", "Kutum"]),
@@ -83,7 +83,9 @@ const SCHEDULE: &[(u32, &str, &[&str])] = &[
     (0, "12:00", &["Sangoon", "Nouver"]),
     (0, "14:00", &["Garmoth"]),
     (0, "16:00", &["Uturi", "Kutum"]),
+    (0, "08:30", &["Gift box"]),
     (0, "17:30", &["Gift box"]),
+    (0, "22:30", &["Gift box"]),
     (0, "18:00", &["Rawr-Rawr"]),
     (0, "19:00", &["Golden Pig King", "Nouver"]),
     (0, "22:15", &["Bulgasal", "Kzarka"]),
@@ -93,7 +95,9 @@ const SCHEDULE: &[(u32, &str, &[&str])] = &[
     (1, "12:00", &["Bulgasal", "Kutum"]),
     (1, "14:00", &["Garmoth"]),
     (1, "16:00", &["Golden Pig King", "Nouver"]),
+    (1, "08:30", &["Gift box"]),
     (1, "17:30", &["Gift box"]),
+    (1, "22:30", &["Gift box"]),
     (1, "18:00", &["Rawr-Rawr"]),
     (1, "19:00", &["Uturi", "Kzarka"]),
     (1, "22:15", &["Quint", "Muraka"]),
@@ -103,7 +107,9 @@ const SCHEDULE: &[(u32, &str, &[&str])] = &[
     (2, "12:00", &["Sangoon", "Karanda"]),
     (2, "14:00", &["Garmoth"]),
     (2, "16:00", &["Bulgasal", "Offin"]),
+    (2, "08:30", &["Gift box"]),
     (2, "17:30", &["Gift box"]),
+    (2, "22:30", &["Gift box"]),
     (2, "18:00", &["Rawr-Rawr"]),
     (2, "19:00", &["Vell"]),
     (2, "22:15", &["Uturi", "Nouver"]),
@@ -113,7 +119,9 @@ const SCHEDULE: &[(u32, &str, &[&str])] = &[
     (3, "02:00", &["Golden Pig King", "Kzarka"]),
     (3, "14:00", &["Garmoth"]),
     (3, "16:00", &["Sangoon", "Karanda"]),
+    (3, "08:30", &["Gift box"]),
     (3, "17:30", &["Gift box"]),
+    (3, "22:30", &["Gift box"]),
     (3, "18:00", &["Rawr-Rawr"]),
     (3, "19:00", &["Bulgasal", "Kutum"]),
     (3, "22:15", &["Quint", "Muraka"]),
@@ -124,7 +132,9 @@ const SCHEDULE: &[(u32, &str, &[&str])] = &[
     (4, "12:00", &["Uturi", "Kutum"]),
     (4, "14:00", &["Garmoth"]),
     (4, "16:00", &["Bulgasal", "Kzarka"]),
+    (4, "08:30", &["Gift box"]),
     (4, "17:30", &["Gift box"]),
+    (4, "22:30", &["Gift box"]),
     (4, "18:00", &["Rawr-Rawr"]),
     (4, "19:00", &["Sangoon", "Offin"]),
     (4, "22:15", &["Golden Pig King", "Kutum"]),
@@ -134,7 +144,9 @@ const SCHEDULE: &[(u32, &str, &[&str])] = &[
     (5, "02:00", &["Uturi", "Offin"]),
     (5, "12:00", &["Golden Pig King", "Nouver"]),
     (5, "14:00", &["Garmoth"]),
+    (5, "08:30", &["Gift box"]),
     (5, "17:30", &["Gift box"]),
+    (5, "22:30", &["Gift box"]),
     (5, "18:00", &["Rawr-Rawr"]),
     (5, "19:00", &["Sangoon", "Karanda"]),
     // Søndag
@@ -143,7 +155,9 @@ const SCHEDULE: &[(u32, &str, &[&str])] = &[
     (6, "12:00", &["Uturi", "Kzarka"]),
     (6, "14:00", &["Garmoth"]),
     (6, "16:00", &["Vell"]),
+    (6, "08:30", &["Gift box"]),
     (6, "17:30", &["Gift box"]),
+    (6, "22:30", &["Gift box"]),
     (6, "18:00", &["Rawr-Rawr"]),
     (6, "19:15", &["Garmoth"]),
     (6, "22:15", &["Sangoon", "Karanda"]),

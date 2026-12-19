@@ -140,7 +140,7 @@ async function load() {
 
 $("bubble").addEventListener("mouseenter", open);
 $("bubble").addEventListener("mousedown", (e) => {
-  if (e.button !== 0 || !e.altKey) return;
+  if (e.button !== 0 || !e.altKey || window.WLock?.locked) return;
   e.preventDefault();
   e.stopPropagation();
   win.startDragging().catch(() => {});

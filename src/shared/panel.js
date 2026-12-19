@@ -97,7 +97,7 @@ const Panel = {
     bub.innerHTML = `<i class="rim"></i><i class="shine"></i>${ICONS[label] || ICONS.default}`;
     document.body.append(bub);
     bub.addEventListener("mousedown", (e) => {
-      if (!collapsed || e.button !== 0 || !e.altKey) return;
+      if (!collapsed || e.button !== 0 || !e.altKey || window.WLock?.locked) return;
       e.preventDefault();
       e.stopPropagation();
       win.startDragging().catch(() => {});
@@ -222,6 +222,8 @@ const Panel = {
         <div class="row"><label>Always on top</label><input type="checkbox" data-k="always_on_top"></div>
         <div class="row"><label>Width</label><input type="number" min="200" max="2000" step="10" data-k="width"></div>
         <div class="row"><label>Height</label><input type="number" min="100" max="2000" step="10" data-k="height"></div>
+        <div class="row"><label>Lock all widgets and panels (no dragging or resizing)</label><input type="checkbox" data-lock></div>
+        <div class="row"><label>Lock automatically while a game is active</label><input type="checkbox" data-autolock></div>
         <p class="hint">You can also drag the window edge to resize it, and the title bar to move it.</p>
         <h3>Auto-hide</h3>
         <div class="row"><label>Fade out when the mouse is away</label><input type="checkbox" data-k="auto_hide"></div>
@@ -277,6 +279,11 @@ const Panel = {
       const bcb = box.querySelector("[data-bubbles]");
       bcb.checked = bubblesOn;
       bcb.addEventListener("change", () => invoke("panel_bubbles_set", { on: bcb.checked }));
+      const lcb = box.querySelector("[data-lock]");
+      const alcb = box.querySelector("[data-autolock]");
+      invoke("widgets_lock_get").then((v) => { lcb.checked = !!v.manual; alcb.checked = !!v.auto; }).catch(() => {});
+      lcb.addEventListener("change", () => invoke("widgets_lock_set", { manual: lcb.checked }));
+      alcb.addEventListener("change", () => invoke("widgets_lock_set", { auto: alcb.checked }));
       const icb = box.querySelector("[data-inward]");
       invoke("panel_inward_get").then((v) => { icb.checked = !!v; }).catch(() => {});
       icb.addEventListener("change", () => invoke("panel_inward_set", { on: icb.checked }));

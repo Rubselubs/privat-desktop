@@ -19,6 +19,49 @@ const ENTER_AFTER: Duration = Duration::from_secs(10);
 const LEAVE_AFTER: Duration = Duration::from_secs(4);
 const IMAGE: &[u8] = include_bytes!("../../assets/fokus.jpg");
 
+/// Et spill har fokus akkurat nå (uavhengig av fokusmodus), brukes til auto-lås av widgets.
+static GAME: AtomicBool = AtomicBool::new(false);
+static LOCK_SENT: AtomicBool = AtomicBool::new(false);
+
+/// Widgets/paneler er låst: manuelt, eller automatisk mens et spill har fokus.
+pub fn widgets_locked(app: &AppHandle) -> bool {
+    let s = app.state::<SettingsState>().get();
+    s.widgets_locked || (!s.widgets_autolock_off && GAME.load(Ordering::Relaxed))
+}
+
+/// Sender hendelse og låser/åpner vindusstørrelsen hvis låsen har endret seg.
+pub fn sync_lock(app: &AppHandle) {
+    let on = widgets_locked(app);
+    if LOCK_SENT.swap(on, Ordering::SeqCst) == on {
+        return;
+    }
+    let _ = app.emit("widgets-locked", on);
+    for p in crate::panels::PANELS.iter().filter(|p| !p.url.starts_with("https://")) {
+        if let Some(w) = app.get_webview_window(p.label) {
+            let _ = w.set_resizable(!on && !crate::panels::is_collapsed(p.label));
+        }
+    }
+}
+
+#[tauri::command]
+pub fn widgets_lock_get(app: AppHandle) -> serde_json::Value {
+    let s = app.state::<SettingsState>().get();
+    serde_json::json!({ "locked": widgets_locked(&app), "manual": s.widgets_locked, "auto": !s.widgets_autolock_off })
+}
+
+#[tauri::command]
+pub fn widgets_lock_set(app: AppHandle, manual: Option<bool>, auto: Option<bool>) {
+    app.state::<SettingsState>().update(|s| {
+        if let Some(m) = manual {
+            s.widgets_locked = m;
+        }
+        if let Some(a) = auto {
+            s.widgets_autolock_off = !a;
+        }
+    });
+    sync_lock(&app);
+}
+
 pub fn active() -> bool {
     ACTIVE.load(Ordering::Relaxed)
 }
@@ -88,15 +131,17 @@ pub fn start(app: &AppHandle) {
         let mut away_since: Option<Instant> = None;
         loop {
             std::thread::sleep(Duration::from_secs(1));
+            #[cfg(windows)]
+            let game = imp::foreground_game();
+            #[cfg(not(windows))]
+            let game: Option<String> = None;
+            GAME.store(game.is_some(), Ordering::Relaxed);
+            sync_lock(&app);
             if app.state::<SettingsState>().get().focus_off {
                 game_since = None;
                 set(&app, false, "skrudd av");
                 continue;
             }
-            #[cfg(windows)]
-            let game = imp::foreground_game();
-            #[cfg(not(windows))]
-            let game: Option<String> = None;
             match game {
                 Some(name) => {
                     away_since = None;

@@ -207,6 +207,7 @@ check('start-win-key', () => {
   if (!/EVENT_SYSTEM_FOREGROUND/.test(t)) out.push('start.rs: the foreground watcher that closes Windows\' own Start (SetWinEventHook EVENT_SYSTEM_FOREGROUND) is gone');
   if (/fn win_key_enabled\(\)[^}]*SettingsState/.test(t)) out.push('start.rs: win_key_enabled() must read an atomic, not Settings (Windows drops slow hooks)');
   if (!/name == "searchhost\.exe"/.test(t) || !/fn forget_win/.test(t)) out.push('start.rs: Windows\' Start on 26H2 is SearchHost "Search"; the guard must close it after a lone Win press and spare intentional searches (forget_win)');
+  if (!/fn release_if_stale/.test(t) || !/SetTimer\(None, 0, 250/.test(t)) out.push('start.rs: Win must be released by a watchdog when its key-up is missed (release_if_stale + 250 ms timer), else every key becomes a Win shortcut');
   if (!/startmenuexperiencehost\.exe/.test(t)) out.push('start.rs: lost the fallback that closes Windows\' own Start after a lone Win press');
   return out;
 });

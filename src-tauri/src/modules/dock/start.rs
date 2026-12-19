@@ -400,6 +400,12 @@ mod hook {
 
     /// Win holdes nede (ekte tast).
     static WIN_DOWN: AtomicBool = AtomicBool::new(false);
+    /// Tidspunkt (GetTickCount) for siste ekte tastetrykk mens Win holdes. Holdte taster
+    /// gjentar seg (autorepetisjon), så lang stillhet betyr at vi gikk glipp av at Win ble
+    /// sluppet (f.eks. mens et administratorvindu hadde fokus). Da slippes Win, ellers ble
+    /// alle taster til Win-snarveier (Win+D …) – bug i 0.15.48.
+    static LAST_KEY_TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    const STALE_MS: u32 = 1500;
     /// Vi har sendt Win ned til Windows (fordi en annen tast ble trykket med Win).
     static WIN_SENT: AtomicBool = AtomicBool::new(false);
     /// Hvilken Win-tast (venstre/høyre) som holdes.
@@ -432,10 +438,14 @@ mod hook {
             if ev.is_invalid() {
                 crate::logfile::write("start: vakt mot Windows-Start kom ikke i gang");
             }
-            let _ = SetTimer(None, 0, 60_000, None);
+            let rehook = SetTimer(None, 0, 60_000, None);
+            let _watchdog = SetTimer(None, 0, 250, None);
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-                if msg.message == WM_TIMER && !WIN_DOWN.load(Ordering::Relaxed) {
+                if msg.message == WM_TIMER {
+                    release_if_stale(windows::Win32::System::SystemInformation::GetTickCount());
+                }
+                if msg.message == WM_TIMER && msg.wParam.0 == rehook && !WIN_DOWN.load(Ordering::Relaxed) {
                     // Sett kroken på nytt: Windows fjerner den stille hvis den en gang var treg.
                     if let Some(new) = set_hook() {
                         if let Some(old) = hook.replace(new) {
@@ -459,6 +469,18 @@ mod hook {
         unsafe { SendInput(v, std::mem::size_of::<INPUT>() as i32) };
     }
 
+    /// Slipp Win hvis vi ikke har sett noe ekte tastetrykk på lenge mens den «holdes».
+    fn release_if_stale(now: u32) {
+        if !WIN_DOWN.load(Ordering::Relaxed) || now.wrapping_sub(LAST_KEY_TICK.load(Ordering::Relaxed)) < STALE_MS {
+            return;
+        }
+        WIN_DOWN.store(false, Ordering::Relaxed);
+        if WIN_SENT.swap(false, Ordering::Relaxed) {
+            send(&[key(win_vk(), 0, KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY)]);
+            crate::logfile::write("start: Win-slipp ble borte, slapp Win selv (hindrer fastlåste Win-snarveier)");
+        }
+    }
+
     fn win_vk() -> u16 {
         match WIN_VK.load(Ordering::Relaxed) {
             0 => VK_LWIN.0,
@@ -477,6 +499,9 @@ mod hook {
         let is_win = k.vkCode == VK_LWIN.0 as u32 || k.vkCode == VK_RWIN.0 as u32;
         let down = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
         let up = matches!(wp.0 as u32, WM_KEYUP | WM_SYSKEYUP);
+        // Gikk vi glipp av at Win ble sluppet? Da er dette et vanlig tastetrykk.
+        release_if_stale(k.time);
+        LAST_KEY_TICK.store(k.time, Ordering::Relaxed);
         if is_win && down {
             if !WIN_DOWN.swap(true, Ordering::Relaxed) {
                 WIN_SENT.store(false, Ordering::Relaxed);

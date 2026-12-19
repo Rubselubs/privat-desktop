@@ -401,6 +401,7 @@ function pinToStart(a) {
 
 async function dockMenu() {
   const winKey = await invoke("start_win_key_get").catch(() => true);
+  const remap = await invoke("start_remap_get").catch(() => false);
   const jarvis = await invoke("jarvis_get").catch(() => ({ enabled: false }));
   const bubble = await invoke("bubble_enabled").catch(() => false);
   const ss = await invoke("screensaver_get").catch(() => null);
@@ -452,6 +453,12 @@ async function dockMenu() {
       text: "Windows key opens Artex Start",
       checked: winKey,
       action: () => invoke("start_win_key_set", { on: !winKey }),
+    },
+    {
+      id: "winkey-remap",
+      text: "Block Windows Start completely (admin + restart)",
+      checked: remap,
+      action: () => invoke("start_remap_set", { on: !remap }).catch((e) => console.warn(e)),
     },
     { id: "wp", text: "Wallpapers …", action: () => invoke("dock_toggle_panel", { label: "wallpapers" }) },
     ...(ss ? [screensaverMenu(ss)] : []),

@@ -216,14 +216,14 @@ const Panel = {
     function renderSettings() {
       const box = settingsView.querySelector("[data-common-settings]");
       box.innerHTML = `
+        <div class="row"><label>Lock all widgets and panels (no dragging or resizing)</label><input type="checkbox" data-lock></div>
+        <div class="row"><label>Lock automatically while a game is active</label><input type="checkbox" data-autolock></div>
         <h3>Window</h3>
         <div class="row"><label>Opacity</label>
           <input type="range" min="10" max="100" step="5" data-k="opacity"><span class="val" data-v="opacity"></span></div>
         <div class="row"><label>Always on top</label><input type="checkbox" data-k="always_on_top"></div>
         <div class="row"><label>Width</label><input type="number" min="200" max="2000" step="10" data-k="width"></div>
         <div class="row"><label>Height</label><input type="number" min="100" max="2000" step="10" data-k="height"></div>
-        <div class="row"><label>Lock all widgets and panels (no dragging or resizing)</label><input type="checkbox" data-lock></div>
-        <div class="row"><label>Lock automatically while a game is active</label><input type="checkbox" data-autolock></div>
         <p class="hint">You can also drag the window edge to resize it, and the title bar to move it.</p>
         <h3>Auto-hide</h3>
         <div class="row"><label>Fade out when the mouse is away</label><input type="checkbox" data-k="auto_hide"></div>
@@ -284,6 +284,13 @@ const Panel = {
       invoke("widgets_lock_get").then((v) => { lcb.checked = !!v.manual; alcb.checked = !!v.auto; }).catch(() => {});
       lcb.addEventListener("change", () => invoke("widgets_lock_set", { manual: lcb.checked }));
       alcb.addEventListener("change", () => invoke("widgets_lock_set", { auto: alcb.checked }));
+      const applyLock = (locked) => {
+        lcb.checked = !!window.WLock?.manual;
+        alcb.checked = !!window.WLock?.auto;
+        for (const control of box.querySelectorAll("input, select, button, textarea")) {
+          if (control !== lcb && control !== alcb) control.disabled = locked;
+        }
+      };
       const icb = box.querySelector("[data-inward]");
       invoke("panel_inward_get").then((v) => { icb.checked = !!v; }).catch(() => {});
       icb.addEventListener("change", () => invoke("panel_inward_set", { on: icb.checked }));
@@ -317,6 +324,7 @@ const Panel = {
       auto.addEventListener("change", async () => {
         await invoke(auto.checked ? "plugin:autostart|enable" : "plugin:autostart|disable");
       });
+      window.WLock?.onChange(applyLock);
     }
 
     applyOpacity();

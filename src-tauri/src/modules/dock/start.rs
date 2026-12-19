@@ -397,6 +397,12 @@ mod hook {
     /// Hvilken Win-tast (venstre/høyre) som holdes.
     static WIN_VK: AtomicIsize = AtomicIsize::new(0);
     static SEEN: AtomicBool = AtomicBool::new(false);
+    /// Når Win sist ble trykket alene (ms siden Unix-epoken). Brukes av vakten under.
+    static LAST_WIN_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+    fn now_ms() -> u64 {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    }
 
     fn set_hook() -> Option<HHOOK> {
         unsafe {
@@ -479,6 +485,8 @@ mod hook {
                 // Snarvei ferdig: slipp Win hos Windows også.
                 send(&[key(win_vk(), 0, KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY)]);
             } else if let Some(app) = super::APP.get() {
+                LAST_WIN_MS.store(now_ms(), Ordering::Relaxed);
+                crate::logfile::write("start: Win alene → Artex Start");
                 super::toggle_async(app.clone());
             }
             return LRESULT(1);
@@ -509,8 +517,36 @@ mod hook {
         }
     }
 
+    fn class_and_title(hwnd: HWND) -> (String, String) {
+        use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetWindowTextW};
+        let (mut c, mut t) = ([0u16; 128], [0u16; 128]);
+        unsafe {
+            let cn = GetClassNameW(hwnd, &mut c) as usize;
+            let tn = GetWindowTextW(hwnd, &mut t) as usize;
+            (String::from_utf16_lossy(&c[..cn]), String::from_utf16_lossy(&t[..tn]))
+        }
+    }
+
+    /// Vakt: hvilket vindu som tar fokus rett etter et Win-trykk. Windows sin Start bor i
+    /// ulike prosesser på ulike Windows-versjoner (StartMenuExperienceHost, ShellHost …),
+    /// så alt som tar fokus innen 2,5 s etter et Win-trykk og ikke er Artex, spill eller
+    /// vanlige programmer, logges, og kjente Start-prosesser lukkes.
     unsafe extern "system" fn on_fg(_h: HWINEVENTHOOK, _ev: u32, hwnd: HWND, _o: i32, _c: i32, _t: u32, _ms: u32) {
-        if !super::win_key_enabled() || !exe_of(hwnd).ends_with("startmenuexperiencehost.exe") {
+        if !super::win_key_enabled() {
+            return;
+        }
+        let since = now_ms().saturating_sub(LAST_WIN_MS.load(Ordering::Relaxed));
+        let exe = exe_of(hwnd);
+        let name = exe.rsplit('\\').next().unwrap_or("").to_string();
+        let near = since < 2500;
+        let (class, title) = class_and_title(hwnd);
+        if near {
+            crate::logfile::write(&format!("start: fokus {since} ms etter Win: {name} | {class} | {title}"));
+        }
+        let start_host = name == "startmenuexperiencehost.exe"
+            || (near && name == "shellhost.exe")
+            || (near && class == "Windows.UI.Core.CoreWindow" && (title == "Start" || title.is_empty()) && name != "searchhost.exe");
+        if !start_host {
             return;
         }
         std::thread::spawn(|| {

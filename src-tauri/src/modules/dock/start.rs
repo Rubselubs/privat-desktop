@@ -327,6 +327,7 @@ pub async fn start_windows_search(app: AppHandle, text: String) {
     }
     let _ = tauri::async_runtime::spawn_blocking(move || {
         std::thread::sleep(std::time::Duration::from_millis(120));
+        forget_win();
         super::win::send_keys("search");
         #[cfg(windows)]
         if !text.is_empty() {
@@ -365,6 +366,12 @@ fn type_text(text: &str) {
     }
 }
 
+/// Søket åpnes med vilje: vakten mot Windows sin Start skal ikke lukke det.
+pub fn forget_win() {
+    #[cfg(windows)]
+    hook::forget_win();
+}
+
 // ---------- Win-tasten ----------
 // Windows sin Start skal aldri vises, bare Artex Start. To lag:
 //
@@ -377,6 +384,7 @@ fn type_text(text: &str) {
 //    administratorvindu i front), lukkes den med Esc med en gang og Artex Start vises.
 #[cfg(windows)]
 mod hook {
+    use tauri::Manager;
     use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
@@ -517,6 +525,11 @@ mod hook {
         }
     }
 
+    /// Windows-søket åpnes med vilje (Win+S fra Artex): ikke la vakten lukke det.
+    pub fn forget_win() {
+        LAST_WIN_MS.store(0, Ordering::Relaxed);
+    }
+
     fn class_and_title(hwnd: HWND) -> (String, String) {
         use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetWindowTextW};
         let (mut c, mut t) = ([0u16; 128], [0u16; 128]);
@@ -538,14 +551,18 @@ mod hook {
         let since = now_ms().saturating_sub(LAST_WIN_MS.load(Ordering::Relaxed));
         let exe = exe_of(hwnd);
         let name = exe.rsplit('\\').next().unwrap_or("").to_string();
-        let near = since < 2500;
+        let near = since < 3000;
         let (class, title) = class_and_title(hwnd);
         if near {
             crate::logfile::write(&format!("start: fokus {since} ms etter Win: {name} | {class} | {title}"));
         }
+        // På Rubens Windows 11 (26H2) er Start et «Search»-vindu i SearchHost.exe (loggen
+        // 0.15.48: «searchhost.exe | Windows.UI.Core.CoreWindow | Search» rett etter Win).
+        // Bare rett etter et Win-trykk ALENE, så Win+S og «Search Windows» i Artex Start
+        // (som nullstiller LAST_WIN_MS) får være i fred.
         let start_host = name == "startmenuexperiencehost.exe"
-            || (near && name == "shellhost.exe")
-            || (near && class == "Windows.UI.Core.CoreWindow" && (title == "Start" || title.is_empty()) && name != "searchhost.exe");
+            || (near && (name == "shellhost.exe" || name == "searchhost.exe"))
+            || (near && class == "Windows.UI.Core.CoreWindow" && (title == "Start" || title == "Search" || title.is_empty()));
         if !start_host {
             return;
         }
@@ -553,12 +570,19 @@ mod hook {
             crate::logfile::write("start: Windows sin Start åpnet seg, lukker den og viser Artex Start");
             const VK_ESCAPE: u16 = 0x1B;
             send(&[key(VK_ESCAPE, 0, KEYBD_EVENT_FLAGS(0)), key(VK_ESCAPE, 0, KEYEVENTF_KEYUP)]);
-            std::thread::sleep(std::time::Duration::from_millis(120));
-            if let Some(app) = super::APP.get() {
-                let a = app.clone();
-                let _ = app.run_on_main_thread(move || {
-                    super::show(&a);
-                });
+            // Windows gir fokuset tilbake til forrige vindu (f.eks. spillet) litt etter Esc,
+            // og da ville Artex Start lukket seg igjen: vis den, og en gang til om den mistet fokus.
+            for wait in [180u64, 400] {
+                std::thread::sleep(std::time::Duration::from_millis(wait));
+                if let Some(app) = super::APP.get() {
+                    let a = app.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        let focused = a.get_webview_window(super::LABEL).and_then(|w| w.is_focused().ok()).unwrap_or(false);
+                        if !focused {
+                            super::show(&a);
+                        }
+                    });
+                }
             }
         });
     }

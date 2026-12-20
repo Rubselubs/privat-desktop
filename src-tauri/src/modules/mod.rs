@@ -2,7 +2,6 @@
 pub mod bdo;
 pub mod boost;
 pub mod borders;
-pub mod bubble;
 pub mod chat;
 pub mod dispatch;
 pub mod dock;

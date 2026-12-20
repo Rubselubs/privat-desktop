@@ -144,6 +144,7 @@ check('fullscreen-borderless', () => {
 
 // 10. The apps bubble must follow the dock's fullscreen-hide rule, not float over games (PR 74 mistake).
 check('bubble-fullscreen', () => {
+  // Archived (not compiled) since the Start menu replaced it; the rule applies if it is ever restored to src-tauri/src/modules/bubble/.
   const f = rs.find(f => /modules\/bubble\/mod\.rs$/.test(f));
   return f && !/fullscreen_app_on_primary/.test(read(f)) ? ['bubble/mod.rs: topmost bubble must hide with win::fullscreen_app_on_primary() like the dock'] : [];
 });

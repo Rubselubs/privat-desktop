@@ -87,6 +87,7 @@ fn ensure(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
 }
 
 fn hide_win(w: &tauri::WebviewWindow) {
+    OPEN.store(false, std::sync::atomic::Ordering::Relaxed);
     if w.is_visible().unwrap_or(false) && !HIDING.swap(true, std::sync::atomic::Ordering::Relaxed) {
         *HIDDEN_AT.lock().unwrap() = Some(std::time::Instant::now());
         // Tøm menyen FØR vinduet gjemmes: Windows viser siste bilde av vinduet i et øyeblikk
@@ -106,6 +107,8 @@ fn hide_win(w: &tauri::WebviewWindow) {
     }
 }
 
+/// Menyen er åpen (vår egen sannhet; is_visible kan henge etter mens den gjemmes/vises).
+static OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Menyen er på vei ned (venter på at siden er tømt).
 static HIDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Menyen ble åpnet igjen mens den var på vei ned: ikke gjem den likevel.
@@ -148,7 +151,12 @@ fn place(app: &AppHandle, w: &tauri::WebviewWindow) {
 /// Åpner menyen, eller lukker den hvis den er åpen.
 pub fn toggle(app: &AppHandle) {
     let Ok(w) = ensure(app) else { return };
-    if w.is_visible().unwrap_or(false) && !HIDING.load(std::sync::atomic::Ordering::Relaxed) {
+    let vis = w.is_visible().unwrap_or(false);
+    let hiding = HIDING.load(std::sync::atomic::Ordering::Relaxed);
+    let recent = HIDDEN_AT.lock().unwrap().map(|t| t.elapsed().as_millis() < 300).unwrap_or(false);
+    let open = OPEN.load(std::sync::atomic::Ordering::Relaxed);
+    crate::logfile::write(&format!("start: toggle åpen={open} synlig={vis} gjemmer={hiding} nettopp_gjemt={recent} fokus={}", w.is_focused().unwrap_or(false)));
+    if open || (vis && !hiding) {
         // Lukking med Win: fokuset går tilbake til et annet vindu, og vakten mot Windows sin
         // Start må ikke tro at det er Windows sin Start og åpne Artex Start igjen (0.15.54).
         #[cfg(windows)]
@@ -157,7 +165,7 @@ pub fn toggle(app: &AppHandle) {
         return;
     }
     // Klikket på Start-knappen tok fokus fra menyen og gjemte den akkurat nå: bli lukket.
-    if HIDDEN_AT.lock().unwrap().map(|t| t.elapsed().as_millis() < 300).unwrap_or(false) {
+    if recent {
         return;
     }
     place(app, &w);
@@ -165,8 +173,22 @@ pub fn toggle(app: &AppHandle) {
         SHOWN_SINCE.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     let _ = w.emit("start-open", ());
+    present(&w);
+}
+
+/// Vis og gi fokus, også over spill i (kantløs) fullskjerm: Windows nekter ofte et
+/// bakgrunnsprogram å ta fokus, så bruk samme triks som dokken (Alt / AttachThreadInput).
+fn present(w: &tauri::WebviewWindow) {
+    OPEN.store(true, std::sync::atomic::Ordering::Relaxed);
     let _ = w.show();
+    let _ = w.set_always_on_top(true);
     let _ = w.set_focus();
+    #[cfg(windows)]
+    if !w.is_focused().unwrap_or(false) {
+        if let Ok(h) = w.hwnd() {
+            super::win::focus(h.0 as isize);
+        }
+    }
 }
 
 /// Vis menyen (uansett om den nettopp ble gjemt).
@@ -181,8 +203,7 @@ fn show(app: &AppHandle) {
     if !was {
         let _ = w.emit("start-open", ());
     }
-    let _ = w.show();
-    let _ = w.set_focus();
+    present(&w);
 }
 
 fn toggle_async(app: AppHandle) {

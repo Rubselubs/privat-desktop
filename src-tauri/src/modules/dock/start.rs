@@ -358,6 +358,21 @@ fn power(_action: &str) -> Result<(), String> {
     Err("Only supported on Windows".into())
 }
 
+/// Dokk-⚙ «Open log»: viser loggfila valgt i Filutforsker (uten Win-tasten), så den kan dras inn i chatten.
+#[tauri::command]
+pub async fn open_log() {
+    let p = crate::logfile::dir().join("privat-desktop.log");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("explorer.exe")
+            .raw_arg(format!("/select,\"{}\"", p.display()))
+            .spawn();
+    }
+    #[cfg(not(windows))]
+    let _ = p;
+}
+
 /// Dokk-⚙: skal Win-tasten åpne Artex Start?
 #[tauri::command]
 pub async fn start_win_key_get(app: AppHandle) -> bool {

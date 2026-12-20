@@ -25,6 +25,7 @@ static PICKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 
 pub fn start(app: &AppHandle) {
     let _ = APP.set(app.clone());
+    REMAP_ON.store(remap_active(), std::sync::atomic::Ordering::Relaxed);
     WIN_KEY_ON.store(app.state::<SettingsState>().get().dock.start_win_key, std::sync::atomic::Ordering::Relaxed);
     #[cfg(windows)]
     hook::install();
@@ -42,6 +43,9 @@ pub fn start(app: &AppHandle) {
 /// Kopi av Settings.dock.start_win_key, så tastaturkroken svarer på mikrosekunder
 /// (Windows fjerner en krok som bruker for lang tid, uten å si fra).
 static WIN_KEY_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Win-tasten er gjort om til F24 (Scancode Map): Windows kan ikke åpne sin Start, så vakten trengs ikke.
+static REMAP_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn win_key_enabled() -> bool {
     WIN_KEY_ON.load(std::sync::atomic::Ordering::Relaxed)
@@ -109,6 +113,10 @@ fn place(app: &AppHandle, w: &tauri::WebviewWindow) {
 pub fn toggle(app: &AppHandle) {
     let Ok(w) = ensure(app) else { return };
     if w.is_visible().unwrap_or(false) {
+        // Lukking med Win: fokuset går tilbake til et annet vindu, og vakten mot Windows sin
+        // Start må ikke tro at det er Windows sin Start og åpne Artex Start igjen (0.15.54).
+        #[cfg(windows)]
+        forget_win();
         hide_win(&w);
         return;
     }
@@ -725,6 +733,9 @@ mod hook {
         // 0.15.48: «searchhost.exe | Windows.UI.Core.CoreWindow | Search» rett etter Win).
         // Bare rett etter et Win-trykk ALENE, så Win+S og «Search Windows» i Artex Start
         // (som nullstiller LAST_WIN_MS) får være i fred.
+        if super::REMAP_ON.load(Ordering::Relaxed) {
+            return;
+        }
         let start_host = name == "startmenuexperiencehost.exe"
             || (near && (name == "shellhost.exe" || name == "searchhost.exe"))
             || (near && class == "Windows.UI.Core.CoreWindow" && (title == "Start" || title == "Search" || title.is_empty()));

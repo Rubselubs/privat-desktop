@@ -536,6 +536,13 @@ async function main() {
   $("draftSend").addEventListener("click", sendDraft);
   $("draftCancel").addEventListener("click", () => $("draft").classList.add("hidden"));
   $("refresh").addEventListener("click", refresh);
+  $("clearStale").addEventListener("click", () =>
+    run("Clearing stale tasks …", async () => {
+      const m = await invoke("dispatch_clear_stale");
+      setTimeout(refresh, 1000);
+      return m;
+    }),
+  );
   // Refresh-knappen: kjør auto-git (commit/push/PR av Codex-arbeid) med en gang.
   $("refresh").addEventListener("click", () =>
     invoke("dispatch_auto", { run: true }).then((m) => ($("autoState").textContent = m || "")).catch(() => {}),

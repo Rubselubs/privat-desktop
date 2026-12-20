@@ -413,6 +413,10 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
         if task_done(i["number"].as_u64().unwrap_or(0)) {
             continue; // PR-en er merget, oppgaven er ferdig (issue ble ikke lukket automatisk)
         }
+        // Auto-utløp: ingen aktivitet på 7 døgn = forlatt, skjules (issue forblir åpen på GitHub; «Clear stale» lukker den).
+        if age_hours(i["updated_at"].as_str().unwrap_or("")) > 168.0 {
+            continue;
+        }
         let who: Vec<&str> = i["assignees"].as_array().into_iter().flatten().filter_map(|a| a["login"].as_str()).collect();
         let st = crate::modules::autogit::task_state(i["number"].as_u64().unwrap_or(0));
         out.push(Item {
@@ -530,6 +534,27 @@ pub async fn dispatch_list(st: State<'_, SettingsState>) -> Result<Vec<Item>, St
         }
     }
     Ok(out)
+}
+
+/// Lukker oppgaver som står fast: åpne task-issues uten aktivitet på over 48 timer eller som har feilet.
+/// Oppgaver som faktisk pågår (nylig aktivitet, ikke feilet) røres ikke.
+#[tauri::command]
+pub async fn dispatch_clear_stale(st: State<'_, SettingsState>) -> Result<String, String> {
+    let r = repo(&st);
+    let issues = gh(reqwest::Method::GET, &format!("/repos/{r}/issues?state=open&labels={LABEL}&per_page=100"), None).await?;
+    let mut n = 0;
+    for i in issues.as_array().into_iter().flatten() {
+        if i.get("pull_request").is_some() {
+            continue;
+        }
+        let num = i["number"].as_u64().unwrap_or(0);
+        let failed = crate::modules::autogit::task_state(num).starts_with("failed:");
+        if failed || age_hours(i["updated_at"].as_str().unwrap_or("")) > 48.0 {
+            gh(reqwest::Method::PATCH, &format!("/repos/{r}/issues/{num}"), Some(json!({ "state": "closed", "state_reason": "not_planned" }))).await?;
+            n += 1;
+        }
+    }
+    Ok(if n == 0 { "Nothing stale to clear.".into() } else { format!("Cleared {n} stale task{}.", if n == 1 { "" } else { "s" }) })
 }
 
 /// Lager en PR av en pushet codex/-gren.

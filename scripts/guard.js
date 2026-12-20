@@ -116,6 +116,17 @@ check('shared-webview', () => rs.filter(f => !/shared_webview\.rs/.test(f)).flat
 // 6b. The rename cleanup must also kill the old app's orphaned WebView2 processes.
 check('legacy-webview-orphans', () => /msedgewebview2\.exe[\s\S]*webview-exe-name/.test(read(path.join(root, 'src-tauri/src/legacy_autostart.rs'))) ? [] : ['legacy_autostart.rs no longer kills orphaned old msedgewebview2 processes']);
 
+// 6c. Tasks panel must be able to clear stalled tasks and expire abandoned ones, or the list fills up with dead entries.
+check('tasks-clear-stale', () => {
+  const d = read(path.join(root, 'src-tauri/src/modules/dispatch.rs'));
+  const errs = [];
+  if (!/fn dispatch_clear_stale/.test(d)) errs.push('dispatch_clear_stale missing');
+  if (!/> 168\.0/.test(d)) errs.push('dispatch_list no longer hides issues idle for 7 days');
+  if (!/dispatch_clear_stale/.test(read(path.join(root, 'src-tauri/src/lib.rs')))) errs.push('dispatch_clear_stale not registered in lib.rs');
+  if (!/clearStale/.test(read(path.join(root, 'src/chat/tasks.js')))) errs.push('Clear stale button not wired in tasks.js');
+  return errs;
+});
+
 // 7. No secrets in the repo.
 check('secrets', () => {
   const files = [...walk(path.join(root, 'src'), ['.js', '.html', '.css', '.json']), ...rs, path.join(root, 'src-tauri/tauri.conf.json')];

@@ -255,6 +255,7 @@ pub fn run() {
             modules::dispatch::dispatch_open_pr,
             modules::dispatch::dispatch_copy,
             modules::dispatch::dispatch_undo,
+            modules::dispatch::dispatch_clear_stale,
             modules::autogit::dispatch_auto,
             modules::autogit::dispatch_auto_checkout,
             modules::autogit::dispatch_codex_run,

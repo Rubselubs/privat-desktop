@@ -663,6 +663,8 @@ mod hook {
         std::thread::spawn(move || crate::logfile::write(&s));
     }
 
+    /// Når kroken sist så F24 (GetTickCount). Hurtigtast-reserven skal ikke også reagere da.
+    static HOOK_F24: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     /// Hjerteslag fra krok-tråden (GetTickCount), oppdatert av en 250 ms-timer.
     static BEAT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     /// Gjeldende krok (HHOOK som tall), så vaktene kan ta den bort.
@@ -694,10 +696,18 @@ mod hook {
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 if msg.message == WM_HOTKEY && msg.wParam.0 == 0xA57 && super::win_key_enabled() {
-                    if let Some(app) = super::APP.get() {
-                        log("start: Win i administrator-vindu (hurtigtast) → Artex Start".into());
-                        super::toggle_async(app.clone());
-                    }
+                    // Hurtigtasten kommer også når kroken så tasten (0.15.62-loggen: kroken åpnet,
+                    // hurtigtasten lukket igjen med en gang). Bruk den bare hvis kroken IKKE så F24.
+                    std::thread::spawn(|| {
+                        std::thread::sleep(std::time::Duration::from_millis(150));
+                        if tick().wrapping_sub(HOOK_F24.load(Ordering::Relaxed)) < 1500 {
+                            return;
+                        }
+                        if let Some(app) = super::APP.get() {
+                            log("start: Win i administrator-vindu (hurtigtast) → Artex Start".into());
+                            super::toggle_async(app.clone());
+                        }
+                    });
                 }
                 DispatchMessageW(&msg);
             }
@@ -801,6 +811,9 @@ mod hook {
             return CallNextHookEx(None, code, wp, lp);
         }
         let is_win = k.vkCode == VK_LWIN.0 as u32 || k.vkCode == VK_RWIN.0 as u32 || is_f24;
+        if is_f24 {
+            HOOK_F24.store(k.time, Ordering::Relaxed);
+        }
         // Gikk vi glipp av at Win ble sluppet? Da er dette et vanlig tastetrykk.
         release_if_stale(k.time);
         LAST_KEY_TICK.store(k.time, Ordering::Relaxed);

@@ -272,7 +272,16 @@ document.addEventListener("mouseover", (e) => {
 // ---------- Dra for å flytte (uten HTML-drag, så filslipp fortsatt virker) ----------
 
 function startDrag(e, el, i) {
-  if (e.button !== 0 || window.WLock?.locked) return;
+  if (e.button !== 0) return;
+  if (window.WLock?.locked) {
+    // Låst: ingen dra-og-slipp, men et klikk skal fortsatt starte appen.
+    const done = () => {
+      window.removeEventListener("pointerup", done);
+      launch(i, el);
+    };
+    window.addEventListener("pointerup", done);
+    return;
+  }
   const startX = e.clientX;
   const tiles = [...$("apps").querySelectorAll(".app:not(.other)")];
   const w = el.offsetWidth;

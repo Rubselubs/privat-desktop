@@ -293,6 +293,7 @@ pub fn run() {
             modules::dock::start::start_win_key_get,
             modules::dock::start::start_win_key_set,
             modules::dock::start::start_remap_get,
+            modules::dock::start::open_log,
             modules::dock::start::start_remap_set,
             modules::dock::dock_quit,
             modules::borders::borders_get,

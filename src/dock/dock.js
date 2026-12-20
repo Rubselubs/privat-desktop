@@ -414,6 +414,7 @@ async function dockMenu() {
     // Som høyreklikk på Windows-oppgavelinjen. ShellExecute tar seg av UAC/auto-elevate,
     // og kjører Oppgavebehandling allerede, hentes det åpne vinduet fram.
     { id: "taskmgr", text: "Task Manager", action: () => invoke("dock_launch", { path: "taskmgr.exe" }).catch(() => {}) },
+    { id: "openlog", text: "Open log", action: () => invoke("open_log").catch(() => {}) },
     { item: "Separator" },
     { id: "add", text: "Add app …", action: addApps },
     {

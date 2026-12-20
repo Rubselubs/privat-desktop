@@ -229,5 +229,13 @@ check('icon-not-broken', () => {
   return out;
 });
 
+// A locked dock must still launch apps on click (the lock early-returned before the click handler existed, 0.15.53).
+check('dock-lock-click', () => {
+  const t = read('src/dock/dock.js');
+  const m = t.match(/function startDrag[\s\S]*?\n}\n/);
+  if (!m) return ['dock.js: startDrag missing'];
+  return /WLock\?\.locked\)\s*\{[\s\S]*?launch\(/.test(m[0]) ? [] : ['dock.js: when widgets are locked startDrag must still launch the app on pointerup'];
+});
+
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

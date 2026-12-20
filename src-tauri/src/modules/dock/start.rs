@@ -68,6 +68,8 @@ fn ensure(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
         .visible(false)
         .inner_size(W, H)
         .build()?;
+    #[cfg(windows)]
+    no_dwm_fade(&w);
     let w2 = w.clone();
     w.on_window_event(move |e| match e {
         WindowEvent::Focused(false) => {
@@ -85,10 +87,44 @@ fn ensure(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
 }
 
 fn hide_win(w: &tauri::WebviewWindow) {
-    if w.is_visible().unwrap_or(false) {
+    if w.is_visible().unwrap_or(false) && !HIDING.swap(true, std::sync::atomic::Ordering::Relaxed) {
         *HIDDEN_AT.lock().unwrap() = Some(std::time::Instant::now());
-        let _ = w.hide();
+        // Tøm menyen FØR vinduet gjemmes: Windows viser siste bilde av vinduet i et øyeblikk
+        // neste gang det vises, og da blinket den gamle menyen før animasjonen (0.15.56).
         let _ = w.emit("start-closed", ());
+        let w2 = w.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            let w3 = w2.clone();
+            let _ = w2.run_on_main_thread(move || {
+                HIDING.store(false, std::sync::atomic::Ordering::Relaxed);
+                if !SHOWN_SINCE.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                    let _ = w3.hide();
+                }
+            });
+        });
+    }
+}
+
+/// Menyen er på vei ned (venter på at siden er tømt).
+static HIDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Menyen ble åpnet igjen mens den var på vei ned: ikke gjem den likevel.
+static SHOWN_SINCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Ingen fade-animasjon fra Windows når menyen vises/gjemmes (den ga et gjennomsiktig spøkelse).
+#[cfg(windows)]
+fn no_dwm_fade(w: &tauri::WebviewWindow) {
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED};
+    if let Ok(h) = w.hwnd() {
+        let on: i32 = 1;
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                windows::Win32::Foundation::HWND(h.0 as _),
+                DWMWA_TRANSITIONS_FORCEDISABLED,
+                &on as *const _ as *const _,
+                4,
+            );
+        }
     }
 }
 
@@ -112,7 +148,7 @@ fn place(app: &AppHandle, w: &tauri::WebviewWindow) {
 /// Åpner menyen, eller lukker den hvis den er åpen.
 pub fn toggle(app: &AppHandle) {
     let Ok(w) = ensure(app) else { return };
-    if w.is_visible().unwrap_or(false) {
+    if w.is_visible().unwrap_or(false) && !HIDING.load(std::sync::atomic::Ordering::Relaxed) {
         // Lukking med Win: fokuset går tilbake til et annet vindu, og vakten mot Windows sin
         // Start må ikke tro at det er Windows sin Start og åpne Artex Start igjen (0.15.54).
         #[cfg(windows)]
@@ -125,21 +161,28 @@ pub fn toggle(app: &AppHandle) {
         return;
     }
     place(app, &w);
+    if HIDING.load(std::sync::atomic::Ordering::Relaxed) {
+        SHOWN_SINCE.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    let _ = w.emit("start-open", ());
     let _ = w.show();
     let _ = w.set_focus();
-    let _ = w.emit("start-open", ());
 }
 
 /// Vis menyen (uansett om den nettopp ble gjemt).
 fn show(app: &AppHandle) {
     let Ok(w) = ensure(app) else { return };
-    let was = w.is_visible().unwrap_or(false);
+    let hiding = HIDING.load(std::sync::atomic::Ordering::Relaxed);
+    let was = w.is_visible().unwrap_or(false) && !hiding;
     place(app, &w);
-    let _ = w.show();
-    let _ = w.set_focus();
+    if hiding {
+        SHOWN_SINCE.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     if !was {
         let _ = w.emit("start-open", ());
     }
+    let _ = w.show();
+    let _ = w.set_focus();
 }
 
 fn toggle_async(app: AppHandle) {

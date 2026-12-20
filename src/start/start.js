@@ -422,12 +422,14 @@ function opened() {
   $("q").focus();
   // Animasjonen spilles hver gang menyen vises.
   const m = $("menu");
+  m.classList.remove("off");
   m.style.animation = "none";
   void m.offsetWidth;
   m.style.animation = "";
 }
 listen("start-open", opened);
 listen("start-closed", () => {
+  $("menu").classList.add("off");
   mStop();
   closeMenu();
   closePicker();

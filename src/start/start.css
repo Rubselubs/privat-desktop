@@ -20,6 +20,8 @@ button { font: inherit; color: inherit; }
   animation: rise 0.16s ease-out;
 }
 @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
+/* Lukket: tomt vindu, så Windows ikke viser gammel meny et øyeblikk neste gang. */
+#menu.off { opacity: 0; animation: none; }
 
 /* ---------- Header: rød list med svarte linjer, sagtakker og ARTEX i midten ---------- */
 .head {

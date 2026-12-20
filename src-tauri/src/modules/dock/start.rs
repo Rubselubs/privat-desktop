@@ -1,12 +1,13 @@
 //! Artex Start: egen Start-meny i Artex-stil som erstatter Windows sin.
 //!
 //! - Start-knappen i dokken åpner den.
-//! - Win-tasten åpner den også (kan slås av i dokk-⚙). Win+E, Win+S osv. virker som før,
-//!   og Windows sin egen Start lukkes hvis den likevel dukker opp.
+//! - Win-tasten åpner/lukker den også (kan slås av i dokk-⚙). Win+R/L/E/D utføres av Artex,
+//!   og Windows sin egen Start lukkes hvis den likevel dukker opp (se «Win-tasten» nederst).
 //! - Vinduet lages én gang og gjemmes (ikke ødelegges), så det åpner raskt.
 
 use crate::settings::SettingsState;
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
@@ -21,12 +22,26 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 /// men klikket fjerner fokus først, så vi må huske at den nettopp var åpen).
 static HIDDEN_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 /// Filvelgeren er åpen: ikke gjem menyen når den mister fokus.
-static PICKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static PICKING: AtomicBool = AtomicBool::new(false);
+/// Menyen er åpen (vår egen sannhet; is_visible kan henge etter mens den gjemmes/vises).
+static OPEN: AtomicBool = AtomicBool::new(false);
+/// Menyen er på vei ned (venter på at siden er tømt).
+static HIDING: AtomicBool = AtomicBool::new(false);
+/// Menyen ble åpnet igjen mens den var på vei ned: ikke gjem den likevel.
+static SHOWN_SINCE: AtomicBool = AtomicBool::new(false);
+/// Når menyen sist ble vist: et fokustap rett etter (vinduet som hadde fokus tar det
+/// tilbake) skal ikke lukke menyen.
+static SHOWN_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+/// Kopi av Settings.dock.start_win_key, så tastaturkroken svarer på mikrosekunder
+/// (Windows fjerner en krok som bruker for lang tid, uten å si fra).
+static WIN_KEY_ON: AtomicBool = AtomicBool::new(true);
+/// Win-tasten er gjort om til F24 (Scancode Map): Windows kan ikke åpne sin Start, så vakten trengs ikke.
+static REMAP_ON: AtomicBool = AtomicBool::new(false);
 
 pub fn start(app: &AppHandle) {
     let _ = APP.set(app.clone());
-    REMAP_ON.store(remap_active(), std::sync::atomic::Ordering::Relaxed);
-    WIN_KEY_ON.store(app.state::<SettingsState>().get().dock.start_win_key, std::sync::atomic::Ordering::Relaxed);
+    REMAP_ON.store(remap_active(), Relaxed);
+    WIN_KEY_ON.store(app.state::<SettingsState>().get().dock.start_win_key, Relaxed);
     #[cfg(windows)]
     hook::install();
     // Lag vinduet litt etter oppstart, så første trykk på Start åpner med en gang.
@@ -40,15 +55,8 @@ pub fn start(app: &AppHandle) {
     });
 }
 
-/// Kopi av Settings.dock.start_win_key, så tastaturkroken svarer på mikrosekunder
-/// (Windows fjerner en krok som bruker for lang tid, uten å si fra).
-static WIN_KEY_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-
-/// Win-tasten er gjort om til F24 (Scancode Map): Windows kan ikke åpne sin Start, så vakten trengs ikke.
-static REMAP_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 fn win_key_enabled() -> bool {
-    WIN_KEY_ON.load(std::sync::atomic::Ordering::Relaxed)
+    WIN_KEY_ON.load(Relaxed)
 }
 
 fn ensure(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
@@ -76,7 +84,7 @@ fn ensure(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
             let fresh = SHOWN_AT.lock().unwrap().map(|t| t.elapsed().as_millis() < 600).unwrap_or(false);
             if fresh {
                 crate::logfile::write("start: mistet fokus rett etter åpning, blir stående");
-            } else if !PICKING.load(std::sync::atomic::Ordering::Relaxed) {
+            } else if !PICKING.load(Relaxed) {
                 hide_win(&w2);
             }
         }
@@ -90,11 +98,11 @@ fn ensure(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
 }
 
 fn hide_win(w: &tauri::WebviewWindow) {
-    if OPEN.load(std::sync::atomic::Ordering::Relaxed) {
+    if OPEN.load(Relaxed) {
         crate::logfile::write("start: lukker menyen");
     }
-    OPEN.store(false, std::sync::atomic::Ordering::Relaxed);
-    if w.is_visible().unwrap_or(false) && !HIDING.swap(true, std::sync::atomic::Ordering::Relaxed) {
+    OPEN.store(false, Relaxed);
+    if w.is_visible().unwrap_or(false) && !HIDING.swap(true, Relaxed) {
         *HIDDEN_AT.lock().unwrap() = Some(std::time::Instant::now());
         // Tøm menyen FØR vinduet gjemmes: Windows viser siste bilde av vinduet i et øyeblikk
         // neste gang det vises, og da blinket den gamle menyen før animasjonen (0.15.56).
@@ -104,21 +112,14 @@ fn hide_win(w: &tauri::WebviewWindow) {
             std::thread::sleep(std::time::Duration::from_millis(60));
             let w3 = w2.clone();
             let _ = w2.run_on_main_thread(move || {
-                HIDING.store(false, std::sync::atomic::Ordering::Relaxed);
-                if !SHOWN_SINCE.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                HIDING.store(false, Relaxed);
+                if !SHOWN_SINCE.swap(false, Relaxed) {
                     let _ = w3.hide();
                 }
             });
         });
     }
 }
-
-/// Menyen er åpen (vår egen sannhet; is_visible kan henge etter mens den gjemmes/vises).
-static OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// Menyen er på vei ned (venter på at siden er tømt).
-static HIDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// Menyen ble åpnet igjen mens den var på vei ned: ikke gjem den likevel.
-static SHOWN_SINCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Ingen fade-animasjon fra Windows når menyen vises/gjemmes (den ga et gjennomsiktig spøkelse).
 #[cfg(windows)]
@@ -158,34 +159,27 @@ fn place(app: &AppHandle, w: &tauri::WebviewWindow) {
 pub fn toggle(app: &AppHandle) {
     let Ok(w) = ensure(app) else { return };
     let vis = w.is_visible().unwrap_or(false);
-    let hiding = HIDING.load(std::sync::atomic::Ordering::Relaxed);
+    let hiding = HIDING.load(Relaxed);
     let recent = HIDDEN_AT.lock().unwrap().map(|t| t.elapsed().as_millis() < 300).unwrap_or(false);
-    let open = OPEN.load(std::sync::atomic::Ordering::Relaxed);
+    let open = OPEN.load(Relaxed);
     crate::logfile::write(&format!("start: toggle åpen={open} synlig={vis} gjemmer={hiding} nettopp_gjemt={recent} fokus={}", w.is_focused().unwrap_or(false)));
     if open || (vis && !hiding) {
         // Lukking med Win: fokuset går tilbake til et annet vindu, og vakten mot Windows sin
         // Start må ikke tro at det er Windows sin Start og åpne Artex Start igjen (0.15.54).
-        #[cfg(windows)]
         forget_win();
         hide_win(&w);
         return;
     }
     // Klikket på Start-knappen tok fokus fra menyen og gjemte den akkurat nå: bli lukket.
-    if recent {
-        return;
+    if !recent {
+        show(app);
     }
-    place(app, &w);
-    if HIDING.load(std::sync::atomic::Ordering::Relaxed) {
-        SHOWN_SINCE.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-    let _ = w.emit("start-open", ());
-    present(&w);
 }
 
 /// Vis og gi fokus, også over spill i (kantløs) fullskjerm: Windows nekter ofte et
-/// bakgrunnsprogram å ta fokus, så bruk samme triks som dokken (Alt / AttachThreadInput).
+/// bakgrunnsprogram å ta fokus, så force_foreground (AttachThreadInput) tar det 120 ms etter.
 fn present(w: &tauri::WebviewWindow) {
-    OPEN.store(true, std::sync::atomic::Ordering::Relaxed);
+    OPEN.store(true, Relaxed);
     *SHOWN_AT.lock().unwrap() = Some(std::time::Instant::now());
     let _ = w.show();
     let _ = w.set_always_on_top(true);
@@ -211,7 +205,7 @@ fn force_foreground(h: isize) {
     use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsWindowVisible, SetForegroundWindow};
     unsafe {
         let h = HWND(h as _);
-        if !OPEN.load(std::sync::atomic::Ordering::Relaxed) || !IsWindowVisible(h).as_bool() || GetForegroundWindow() == h {
+        if !OPEN.load(Relaxed) || !IsWindowVisible(h).as_bool() || GetForegroundWindow() == h {
             return;
         }
         let fg = GetForegroundWindow();
@@ -227,18 +221,14 @@ fn force_foreground(h: isize) {
     }
 }
 
-/// Når menyen sist ble vist: et fokustap rett etter (vinduet som hadde fokus tar det
-/// tilbake) skal ikke lukke menyen.
-static SHOWN_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
-
 /// Vis menyen (uansett om den nettopp ble gjemt).
 fn show(app: &AppHandle) {
     let Ok(w) = ensure(app) else { return };
-    let hiding = HIDING.load(std::sync::atomic::Ordering::Relaxed);
+    let hiding = HIDING.load(Relaxed);
     let was = w.is_visible().unwrap_or(false) && !hiding;
     place(app, &w);
     if hiding {
-        SHOWN_SINCE.store(true, std::sync::atomic::Ordering::Relaxed);
+        SHOWN_SINCE.store(true, Relaxed);
     }
     if !was {
         let _ = w.emit("start-open", ());
@@ -327,7 +317,7 @@ fn list_apps() -> Vec<StartApp> {
 #[tauri::command]
 pub async fn start_pick_file(app: AppHandle) -> Option<StartApp> {
     use tauri_plugin_dialog::DialogExt;
-    PICKING.store(true, std::sync::atomic::Ordering::Relaxed);
+    PICKING.store(true, Relaxed);
     let picked = app
         .dialog()
         .file()
@@ -335,7 +325,7 @@ pub async fn start_pick_file(app: AppHandle) -> Option<StartApp> {
         .add_filter("Apps and shortcuts", &["lnk", "exe", "url", "appref-ms"])
         .blocking_pick_file()
         .and_then(|f| f.into_path().ok());
-    PICKING.store(false, std::sync::atomic::Ordering::Relaxed);
+    PICKING.store(false, Relaxed);
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.set_focus();
     }
@@ -443,7 +433,7 @@ pub async fn start_win_key_get(app: AppHandle) -> bool {
 #[tauri::command]
 pub async fn start_win_key_set(app: AppHandle, on: bool) {
     app.state::<SettingsState>().update(|s| s.dock.start_win_key = on);
-    WIN_KEY_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+    WIN_KEY_ON.store(on, Relaxed);
 }
 
 /// Skuddsikker blokkering av Windows sin Start: «Scancode Map» i registeret gjør den fysiske
@@ -608,17 +598,18 @@ pub fn forget_win() {
 // ---------- Win-tasten ----------
 // Windows sin Start skal aldri vises, bare Artex Start. To lag:
 //
-// 1. Lavnivå tastaturkrok (egen tråd): Win slukes ALLTID. Windows får aldri se et Win-trykk
-//    alene, så det har ingenting å åpne Start på. Trykkes en annen tast mens Win holdes
-//    (Win+E, Win+Shift+S …), sendes Win ned + den tasten videre, og Win opp når du slipper,
-//    så snarveiene virker som før. Win alene = Artex Start.
-//    Kroken settes på nytt hvert minutt, i tilfelle Windows har fjernet den.
-// 2. Vakt: åpner Windows sin Start seg likevel (Ctrl+Esc, Start-knapp, krok borte, et
-//    administratorvindu i front), lukkes den med Esc med en gang og Artex Start vises.
+// 1. Lavnivå tastaturkrok (egen tråd, ingen annen jobb): Win (og F24 med «Block Windows Start
+//    completely») slukes ALLTID, og Win sendes aldri videre til Windows. Win alene = åpne/lukke
+//    Artex Start. Win+R/L/E/D utfører Artex selv (run_combo); andre taster går videre uten Win.
+//    En 250 ms-timer slipper Win hvis key-up ble borte, kroken settes på nytt hvert 15. s,
+//    og en livvakt starter en ny krok-tråd hvis hjerteslaget stopper i 3 s.
+// 2. F24-hurtigtast: reserve når et administratorvindu (BDO) har fokus og kroken ikke ser tasten.
+// 3. Vakt: åpner Windows sin Start seg likevel (Ctrl+Esc, krok borte …), lukkes den med Esc og
+//    Artex Start vises. Står av når F24-ommappingen er aktiv.
 #[cfg(windows)]
 mod hook {
     use tauri::Manager;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -637,14 +628,14 @@ mod hook {
     /// gjentar seg (autorepetisjon), så lang stillhet betyr at vi gikk glipp av at Win ble
     /// sluppet (f.eks. mens et administratorvindu hadde fokus). Da slippes Win, ellers ble
     /// alle taster til Win-snarveier (Win+D …) – bug i 0.15.48.
-    static LAST_KEY_TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    static LAST_KEY_TICK: AtomicU32 = AtomicU32::new(0);
     const STALE_MS: u32 = 1500;
     /// En annen tast ble trykket mens Win ble holdt (da åpner ikke Win-slipp Artex Start).
     static WIN_SENT: AtomicBool = AtomicBool::new(false);
     const VK_F24: u16 = 0x87;
     static SEEN: AtomicBool = AtomicBool::new(false);
     /// Når Win sist ble trykket alene (ms siden Unix-epoken). Brukes av vakten under.
-    static LAST_WIN_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static LAST_WIN_MS: AtomicU64 = AtomicU64::new(0);
 
     fn now_ms() -> u64 {
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
@@ -664,13 +655,13 @@ mod hook {
     }
 
     /// Når kroken sist så F24 (GetTickCount). Hurtigtast-reserven skal ikke også reagere da.
-    static HOOK_F24: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    static HOOK_F24: AtomicU32 = AtomicU32::new(0);
     /// Hjerteslag fra krok-tråden (GetTickCount), oppdatert av en 250 ms-timer.
-    static BEAT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    static BEAT: AtomicU32 = AtomicU32::new(0);
     /// Gjeldende krok (HHOOK som tall), så vaktene kan ta den bort.
-    static HOOK: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+    static HOOK: AtomicIsize = AtomicIsize::new(0);
     /// Hvilken krok-tråd som er den gjeldende (gamle, hengte tråder skal ikke gjøre noe).
-    static GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    static GEN: AtomicU32 = AtomicU32::new(0);
 
     fn tick() -> u32 {
         unsafe { windows::Win32::System::SystemInformation::GetTickCount() }
@@ -915,9 +906,8 @@ mod hook {
     }
 
     /// Vakt: hvilket vindu som tar fokus rett etter et Win-trykk. Windows sin Start bor i
-    /// ulike prosesser på ulike Windows-versjoner (StartMenuExperienceHost, ShellHost …),
-    /// så alt som tar fokus innen 2,5 s etter et Win-trykk og ikke er Artex, spill eller
-    /// vanlige programmer, logges, og kjente Start-prosesser lukkes.
+    /// ulike prosesser på ulike Windows-versjoner (StartMenuExperienceHost, ShellHost, SearchHost),
+    /// så alt som tar fokus innen 3 s etter et Win-trykk alene logges, og kjente Start-vinduer lukkes.
     unsafe extern "system" fn on_fg(_h: HWINEVENTHOOK, _ev: u32, hwnd: HWND, _o: i32, _c: i32, _t: u32, _ms: u32) {
         // Med Win-tasten gjort om til F24 kan Windows ikke åpne sin Start: ikke gjør noe.
         if !super::win_key_enabled() || super::REMAP_ON.load(Ordering::Relaxed) {

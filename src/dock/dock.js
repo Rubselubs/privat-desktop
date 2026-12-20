@@ -135,11 +135,6 @@ function renderOthers() {
             load();
           },
         },
-        {
-          id: "bubble",
-          text: "Add to the desktop bubble",
-          action: () => invoke("bubble_pin", { path: o.path, name: o.name }),
-        },
         { item: "Separator" },
         { id: "totray", text: "Send to tray (keeps running)", action: () => invoke("dock_to_tray", { path: o.path, name: o.name, hwnd: null }) },
         hid
@@ -272,7 +267,16 @@ document.addEventListener("mouseover", (e) => {
 // ---------- Dra for å flytte (uten HTML-drag, så filslipp fortsatt virker) ----------
 
 function startDrag(e, el, i) {
-  if (e.button !== 0 || window.WLock?.locked) return;
+  if (e.button !== 0) return;
+  if (window.WLock?.locked) {
+    // Låst: ingen dra-og-slipp, men et klikk skal fortsatt starte appen.
+    const done = () => {
+      window.removeEventListener("pointerup", done);
+      launch(i, el);
+    };
+    window.addEventListener("pointerup", done);
+    return;
+  }
   const startX = e.clientX;
   const tiles = [...$("apps").querySelectorAll(".app:not(.other)")];
   const w = el.offsetWidth;
@@ -359,7 +363,6 @@ function appMenu(i) {
     { id: "left", text: "Move left", enabled: i > 0, action: () => moveApp(i, i - 1) },
     { id: "right", text: "Move right", enabled: i < apps.length - 1, action: () => moveApp(i, i + 1) },
     { id: "loc", text: "Open file location", action: () => invoke("dock_open_location", { path: a.path }) },
-    { id: "bubble", text: "Add to the desktop bubble", action: () => invoke("bubble_pin", { path: a.path, name: a.name }) },
     { id: "startpin", text: "Pin to Artex Start", action: () => pinToStart(a) },
     { item: "Separator" },
     {
@@ -403,7 +406,6 @@ async function dockMenu() {
   const winKey = await invoke("start_win_key_get").catch(() => true);
   const remap = await invoke("start_remap_get").catch(() => false);
   const jarvis = await invoke("jarvis_get").catch(() => ({ enabled: false }));
-  const bubble = await invoke("bubble_enabled").catch(() => false);
   const ss = await invoke("screensaver_get").catch(() => null);
   const lock = await invoke("lockscreen_enabled").catch(() => false);
   const focus = await invoke("focus_enabled").catch(() => false);
@@ -502,12 +504,6 @@ async function dockMenu() {
           action: () => invoke("win_accent_set_enabled", { on: !winAcc }),
         },
       ],
-    },
-    {
-      id: "bubble-on",
-      text: "App bubble on the desktop",
-      checked: !!bubble,
-      action: () => invoke("bubble_set_enabled", { on: !bubble }),
     },
     {
       id: "lock",

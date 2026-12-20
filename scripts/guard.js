@@ -155,6 +155,7 @@ check('fullscreen-borderless', () => {
 
 // 10. The apps bubble must follow the dock's fullscreen-hide rule, not float over games (PR 74 mistake).
 check('bubble-fullscreen', () => {
+  // Archived (not compiled) since the Start menu replaced it; the rule applies if it is ever restored to src-tauri/src/modules/bubble/.
   const f = rs.find(f => /modules\/bubble\/mod\.rs$/.test(f));
   return f && !/fullscreen_app_on_primary/.test(read(f)) ? ['bubble/mod.rs: topmost bubble must hide with win::fullscreen_app_on_primary() like the dock'] : [];
 });
@@ -223,6 +224,8 @@ check('start-win-key', () => {
   if (!/name == "searchhost\.exe"/.test(t) || !/fn forget_win/.test(t)) out.push('start.rs: Windows\' Start on 26H2 is SearchHost "Search"; the guard must close it after a lone Win press and spare intentional searches (forget_win)');
   if (!/fn release_if_stale/.test(t) || !/SetTimer\(None, 0, 250/.test(t)) out.push('start.rs: Win must be released by a watchdog when its key-up is missed (release_if_stale + 250 ms timer), else every key becomes a Win shortcut');
   if (!/let is_f24 = k\.vkCode == VK_F24/.test(t) || !/fn remap_active/.test(t)) out.push('start.rs: with "Block Windows Start completely" the physical Win key arrives as F24 (Scancode Map); the hook must treat F24 as Win');
+  const hook = t.slice(t.indexOf('unsafe extern "system" fn proc_'), t.indexOf('fn win_combo'));
+  if (/key\(win_vk\(\)|key\(VK_LWIN\.0, 0, KEYEVENTF_EXTENDEDKEY\)\s*,\s*key\(k\./.test(hook)) out.push('start.rs: the hook must never inject Win-down for Win+key combos (a missed Win-up locked every key as a Win shortcut); run the shortcut itself in win_combo');
   if (!/LockWorkStation/.test(t)) out.push('start.rs: Win+L can\'t be injected with SendInput; the hook must call LockWorkStation itself');
   if (!/startmenuexperiencehost\.exe/.test(t)) out.push('start.rs: lost the fallback that closes Windows\' own Start after a lone Win press');
   return out;
@@ -236,6 +239,14 @@ check('icon-not-broken', () => {
     if (crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex') === '58998c8aae230c03592223df293cc96f') out.push(`${f} is the broken-image render; regenerate the icon (inline the SVG, look at the PNG)`);
   }
   return out;
+});
+
+// A locked dock must still launch apps on click (the lock early-returned before the click handler existed, 0.15.53).
+check('dock-lock-click', () => {
+  const t = read('src/dock/dock.js');
+  const m = t.match(/function startDrag[\s\S]*?\n}\n/);
+  if (!m) return ['dock.js: startDrag missing'];
+  return /WLock\?\.locked\)\s*\{[\s\S]*?launch\(/.test(m[0]) ? [] : ['dock.js: when widgets are locked startDrag must still launch the app on pointerup'];
 });
 
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }

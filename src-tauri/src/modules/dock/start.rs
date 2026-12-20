@@ -491,7 +491,7 @@ pub fn forget_win() {
 #[cfg(windows)]
 mod hook {
     use tauri::Manager;
-    use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -500,7 +500,7 @@ mod hook {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, DispatchMessageW, GetMessageW, GetWindowThreadProcessId, SetTimer, SetWindowsHookExW,
-        UnhookWindowsHookEx, EVENT_SYSTEM_FOREGROUND, HHOOK, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG,
+        UnhookWindowsHookEx, EVENT_SYSTEM_FOREGROUND, HHOOK, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG,
         WH_KEYBOARD_LL, WINEVENT_OUTOFCONTEXT, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER,
     };
 
@@ -512,12 +512,9 @@ mod hook {
     /// alle taster til Win-snarveier (Win+D …) – bug i 0.15.48.
     static LAST_KEY_TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     const STALE_MS: u32 = 1500;
-    /// Vi har sendt Win ned til Windows (fordi en annen tast ble trykket med Win).
+    /// En annen tast ble trykket mens Win ble holdt (da åpner ikke Win-slipp Artex Start).
     static WIN_SENT: AtomicBool = AtomicBool::new(false);
-    /// Hvilken Win-tast (venstre/høyre) som holdes.
-    static WIN_VK: AtomicIsize = AtomicIsize::new(0);
     const VK_F24: u16 = 0x87;
-    const VK_L: u32 = 0x4C;
     static SEEN: AtomicBool = AtomicBool::new(false);
     /// Når Win sist ble trykket alene (ms siden Unix-epoken). Brukes av vakten under.
     static LAST_WIN_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -583,17 +580,7 @@ mod hook {
             return;
         }
         WIN_DOWN.store(false, Ordering::Relaxed);
-        if WIN_SENT.swap(false, Ordering::Relaxed) {
-            send(&[key(win_vk(), 0, KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY)]);
-            crate::logfile::write("start: Win-slipp ble borte, slapp Win selv (hindrer fastlåste Win-snarveier)");
-        }
-    }
-
-    fn win_vk() -> u16 {
-        match WIN_VK.load(Ordering::Relaxed) {
-            0 => VK_LWIN.0,
-            v => v as u16,
-        }
+        WIN_SENT.store(false, Ordering::Relaxed);
     }
 
     unsafe extern "system" fn proc_(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -624,7 +611,6 @@ mod hook {
         if is_win && down {
             if !WIN_DOWN.swap(true, Ordering::Relaxed) {
                 WIN_SENT.store(false, Ordering::Relaxed);
-                WIN_VK.store(if is_f24 { VK_LWIN.0 as isize } else { k.vkCode as isize }, Ordering::Relaxed);
                 if !SEEN.swap(true, Ordering::Relaxed) {
                     crate::logfile::write("start: første Win-trykk sett av kroken");
                 }
@@ -632,35 +618,62 @@ mod hook {
             return LRESULT(1); // også autorepetisjon
         }
         if is_win && up {
-            WIN_DOWN.store(false, Ordering::Relaxed);
-            if WIN_SENT.swap(false, Ordering::Relaxed) {
-                // Snarvei ferdig: slipp Win hos Windows også.
-                send(&[key(win_vk(), 0, KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY)]);
-            } else if let Some(app) = super::APP.get() {
-                LAST_WIN_MS.store(now_ms(), Ordering::Relaxed);
-                crate::logfile::write("start: Win alene → Artex Start");
-                super::toggle_async(app.clone());
+            // Allerede sluppet av vakthunden: ikke åpne Artex Start av et gammelt slipp.
+            if !WIN_DOWN.swap(false, Ordering::Relaxed) {
+                return LRESULT(1);
+            }
+            if !WIN_SENT.swap(false, Ordering::Relaxed) {
+                if let Some(app) = super::APP.get() {
+                    LAST_WIN_MS.store(now_ms(), Ordering::Relaxed);
+                    crate::logfile::write("start: Win alene → Artex Start");
+                    super::toggle_async(app.clone());
+                }
             }
             return LRESULT(1);
         }
-        if down && WIN_DOWN.load(Ordering::Relaxed) && k.vkCode == VK_L {
-            // Win+L kan ikke sendes med SendInput (Windows låser bare på ekte Win+L), så lås selv.
-            WIN_SENT.store(true, Ordering::Relaxed);
-            std::thread::spawn(|| {
-                let _ = windows::Win32::System::Shutdown::LockWorkStation();
-            });
-            return LRESULT(1);
-        }
-        if down && WIN_DOWN.load(Ordering::Relaxed) && !WIN_SENT.swap(true, Ordering::Relaxed) {
-            // Første andre tast mens Win holdes: send Win ned FØR tasten, i riktig rekkefølge.
-            let mut f = KEYBD_EVENT_FLAGS(0);
-            if k.flags.0 & LLKHF_EXTENDED.0 != 0 {
-                f |= KEYEVENTF_EXTENDEDKEY;
+        if down && WIN_DOWN.load(Ordering::Relaxed) {
+            // Win + tast. Vi sender ALDRI Win videre til Windows: et Win-ned uten matchende
+            // Win-opp (f.eks. når fokus hoppet til Kjør-boksen eller et adminvindu) låste alle
+            // taster som Win-snarveier til Ctrl+Alt+Del (0.15.53, Win+R → Enter). De snarveiene
+            // Ruben bruker, gjør vi selv; andre taster går videre uten Win.
+            let first = !WIN_SENT.swap(true, Ordering::Relaxed);
+            if let Some(what) = win_combo(k.vkCode) {
+                if first {
+                    // Bare én gang per Win-trykk (holdt R gjentar seg og ville åpnet mange Kjør-bokser).
+                    std::thread::spawn(move || run_combo(what));
+                }
+                return LRESULT(1);
             }
-            send(&[key(win_vk(), 0, KEYEVENTF_EXTENDEDKEY), key(k.vkCode as u16, k.scanCode as u16, f)]);
-            return LRESULT(1);
         }
         CallNextHookEx(None, code, wp, lp)
+    }
+
+    /// Win+tast-snarveier som Artex utfører selv (uten å sende Win til Windows).
+    fn win_combo(vk: u32) -> Option<char> {
+        match vk {
+            0x52 => Some('R'), // Kjør
+            0x4C => Some('L'), // Lås
+            0x45 => Some('E'), // Filutforsker
+            0x44 => Some('D'), // Vis skrivebordet
+            _ => None,
+        }
+    }
+
+    fn run_combo(what: char) {
+        use std::os::windows::process::CommandExt;
+        let explorer = |arg: &str| {
+            let _ = std::process::Command::new("explorer.exe").arg(arg).creation_flags(0x0800_0000).spawn();
+        };
+        crate::logfile::write(&format!("start: Win+{what}"));
+        match what {
+            'R' => explorer("shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}"),
+            'L' => unsafe {
+                let _ = windows::Win32::System::Shutdown::LockWorkStation();
+            },
+            'E' => explorer(","),
+            'D' => explorer("shell:::{3080F90D-D7AD-11D9-BD98-0000947B0257}"),
+            _ => {}
+        }
     }
 
     fn exe_of(hwnd: HWND) -> String {

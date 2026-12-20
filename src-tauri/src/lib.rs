@@ -151,8 +151,6 @@ pub fn run() {
             legacy_autostart::start();
             if !safe {
                 modules::audioviz::start(&handle);
-                logfile::write("oppstart: boble");
-                modules::bubble::start(&handle);
                 logfile::write("oppstart: Artex");
                 modules::jarvis::start(&handle);
                 logfile::write("oppstart: skjermsparer");
@@ -319,13 +317,6 @@ pub fn run() {
             modules::boost::boost_set,
             modules::boost::boost_grant,
             modules::boost::boost_open,
-            modules::bubble::bubble_get,
-            modules::bubble::bubble_save,
-            modules::bubble::bubble_add_apps,
-            modules::bubble::bubble_pin,
-            modules::bubble::bubble_enabled,
-            modules::bubble::bubble_set_enabled,
-            modules::bubble::bubble_resize,
             modules::jarvis::jarvis_get,
             modules::jarvis::jarvis_set_enabled,
             modules::jarvis::jarvis_status,

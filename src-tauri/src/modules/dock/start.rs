@@ -73,7 +73,10 @@ fn ensure(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
     let w2 = w.clone();
     w.on_window_event(move |e| match e {
         WindowEvent::Focused(false) => {
-            if !PICKING.load(std::sync::atomic::Ordering::Relaxed) {
+            let fresh = SHOWN_AT.lock().unwrap().map(|t| t.elapsed().as_millis() < 600).unwrap_or(false);
+            if fresh {
+                crate::logfile::write("start: mistet fokus rett etter åpning, blir stående");
+            } else if !PICKING.load(std::sync::atomic::Ordering::Relaxed) {
                 hide_win(&w2);
             }
         }
@@ -87,6 +90,9 @@ fn ensure(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
 }
 
 fn hide_win(w: &tauri::WebviewWindow) {
+    if OPEN.load(std::sync::atomic::Ordering::Relaxed) {
+        crate::logfile::write("start: lukker menyen");
+    }
     OPEN.store(false, std::sync::atomic::Ordering::Relaxed);
     if w.is_visible().unwrap_or(false) && !HIDING.swap(true, std::sync::atomic::Ordering::Relaxed) {
         *HIDDEN_AT.lock().unwrap() = Some(std::time::Instant::now());
@@ -180,16 +186,50 @@ pub fn toggle(app: &AppHandle) {
 /// bakgrunnsprogram å ta fokus, så bruk samme triks som dokken (Alt / AttachThreadInput).
 fn present(w: &tauri::WebviewWindow) {
     OPEN.store(true, std::sync::atomic::Ordering::Relaxed);
+    *SHOWN_AT.lock().unwrap() = Some(std::time::Instant::now());
     let _ = w.show();
     let _ = w.set_always_on_top(true);
     let _ = w.set_focus();
+    // Sjekk litt etter om vi faktisk fikk fokus (is_focused rett her er alltid usann, fordi
+    // fokusmeldingen ikke er behandlet ennå). 0.15.61 sendte da et Alt-trykk hver gang, som
+    // satte vinduet i menymodus, mistet fokus og gjemte menyen igjen med en gang.
     #[cfg(windows)]
-    if !w.is_focused().unwrap_or(false) {
-        if let Ok(h) = w.hwnd() {
-            super::win::focus(h.0 as isize);
-        }
+    if let Ok(h) = w.hwnd() {
+        let h = h.0 as isize;
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            force_foreground(h);
+        });
     }
 }
+
+/// Lån fokus fra vinduet som har det (spill, Claude …) uten tastetrykk: AttachThreadInput.
+#[cfg(windows)]
+fn force_foreground(h: isize) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsWindowVisible, SetForegroundWindow};
+    unsafe {
+        let h = HWND(h as _);
+        if !OPEN.load(std::sync::atomic::Ordering::Relaxed) || !IsWindowVisible(h).as_bool() || GetForegroundWindow() == h {
+            return;
+        }
+        let fg = GetForegroundWindow();
+        let fg_thread = GetWindowThreadProcessId(fg, None);
+        let me = GetCurrentThreadId();
+        if fg_thread != 0 && fg_thread != me {
+            let _ = AttachThreadInput(me, fg_thread, true);
+            let _ = BringWindowToTop(h);
+            let _ = SetForegroundWindow(h);
+            let _ = AttachThreadInput(me, fg_thread, false);
+        }
+        crate::logfile::write(&format!("start: tok fokus selv: {}", GetForegroundWindow() == h));
+    }
+}
+
+/// Når menyen sist ble vist: et fokustap rett etter (vinduet som hadde fokus tar det
+/// tilbake) skal ikke lukke menyen.
+static SHOWN_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
 /// Vis menyen (uansett om den nettopp ble gjemt).
 fn show(app: &AppHandle) {
@@ -588,7 +628,7 @@ mod hook {
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, DispatchMessageW, GetMessageW, GetWindowThreadProcessId, SetTimer, SetWindowsHookExW,
         UnhookWindowsHookEx, EVENT_SYSTEM_FOREGROUND, HHOOK, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG,
-        WH_KEYBOARD_LL, WINEVENT_OUTOFCONTEXT, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER,
+        WH_KEYBOARD_LL, WINEVENT_OUTOFCONTEXT, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER, WM_HOTKEY,
     };
 
     /// Win holdes nede (ekte tast).
@@ -641,8 +681,24 @@ mod hook {
             if ev.is_invalid() {
                 crate::logfile::write("start: vakt mot Windows-Start kom ikke i gang");
             }
+            // Reserve for administrator-vinduer (BDO): Windows skjuler tastetrykk i dem for
+            // tastaturkroken vår, men en registrert hurtigtast (F24 = Win med «Block Windows
+            // Start completely») kommer fram. Når kroken ser F24 svelger den den, så denne
+            // utløses bare når kroken ble forbigått.
+            use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, HOT_KEY_MODIFIERS};
+            const MOD_NOREPEAT: u32 = 0x4000;
+            let hk = RegisterHotKey(None, 0xA57, HOT_KEY_MODIFIERS(MOD_NOREPEAT), VK_F24 as u32).is_ok();
+            if !hk {
+                crate::logfile::write("start: fikk ikke registrert F24-hurtigtast (adminvinduer)");
+            }
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                if msg.message == WM_HOTKEY && msg.wParam.0 == 0xA57 && super::win_key_enabled() {
+                    if let Some(app) = super::APP.get() {
+                        log("start: Win i administrator-vindu (hurtigtast) → Artex Start".into());
+                        super::toggle_async(app.clone());
+                    }
+                }
                 DispatchMessageW(&msg);
             }
         });

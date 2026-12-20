@@ -581,31 +581,84 @@ mod hook {
         }
     }
 
+    /// Logg uten å bremse krok-tråden (filskriving i krok-kallet kan ta lang tid, og da
+    /// fjerner Windows kroken uten å si fra).
+    fn log(s: String) {
+        std::thread::spawn(move || crate::logfile::write(&s));
+    }
+
+    /// Hjerteslag fra krok-tråden (GetTickCount), oppdatert av en 250 ms-timer.
+    static BEAT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    /// Gjeldende krok (HHOOK som tall), så vaktene kan ta den bort.
+    static HOOK: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+    /// Hvilken krok-tråd som er den gjeldende (gamle, hengte tråder skal ikke gjøre noe).
+    static GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+    fn tick() -> u32 {
+        unsafe { windows::Win32::System::SystemInformation::GetTickCount() }
+    }
+
     pub fn install() {
+        // Vakten mot Windows sin Start får sin egen tråd, så tastaturkroken aldri venter på den.
         std::thread::spawn(|| unsafe {
-            let mut hook = set_hook();
-            crate::logfile::write(if hook.is_some() {
-                "start: Win-tasten fanges (Artex Start)"
-            } else {
-                "start: fikk ikke fanget Win-tasten"
-            });
-            // Vakt mot Windows sin Start (meldinger leveres til denne tråden).
             let ev: HWINEVENTHOOK = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(on_fg), 0, 0, WINEVENT_OUTOFCONTEXT);
             if ev.is_invalid() {
                 crate::logfile::write("start: vakt mot Windows-Start kom ikke i gang");
             }
-            let rehook = SetTimer(None, 0, 60_000, None);
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                DispatchMessageW(&msg);
+            }
+        });
+        spawn_kb();
+        // Livvakt: står krok-tråden fast (ingen hjerteslag på 3 s), start en ny. Før dette
+        // sluttet Win og Win+R å virke til Artex ble startet på nytt (0.15.57).
+        std::thread::spawn(|| loop {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            if tick().wrapping_sub(BEAT.load(Ordering::Relaxed)) > 3000 {
+                crate::logfile::write("start: tastaturkroken svarte ikke, starter den på nytt");
+                let old = HOOK.swap(0, Ordering::Relaxed);
+                if old != 0 {
+                    unsafe {
+                        let _ = UnhookWindowsHookEx(HHOOK(old as _));
+                    }
+                }
+                WIN_DOWN.store(false, Ordering::Relaxed);
+                spawn_kb();
+            }
+        });
+    }
+
+    fn spawn_kb() {
+        let gen = GEN.fetch_add(1, Ordering::Relaxed) + 1;
+        BEAT.store(tick(), Ordering::Relaxed);
+        std::thread::spawn(move || unsafe {
+            let first = set_hook();
+            if let Some(h) = first {
+                HOOK.store(h.0 as isize, Ordering::Relaxed);
+            }
+            crate::logfile::write(if first.is_some() {
+                "start: Win-tasten fanges (Artex Start)"
+            } else {
+                "start: fikk ikke fanget Win-tasten"
+            });
+            // Sett kroken på nytt ofte: Windows fjerner den stille hvis den en gang var treg.
+            let rehook = SetTimer(None, 0, 15_000, None);
             let _watchdog = SetTimer(None, 0, 250, None);
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                if GEN.load(Ordering::Relaxed) != gen {
+                    break; // en nyere krok-tråd har tatt over
+                }
                 if msg.message == WM_TIMER {
-                    release_if_stale(windows::Win32::System::SystemInformation::GetTickCount());
+                    BEAT.store(tick(), Ordering::Relaxed);
+                    release_if_stale(tick());
                 }
                 if msg.message == WM_TIMER && msg.wParam.0 == rehook && !WIN_DOWN.load(Ordering::Relaxed) {
-                    // Sett kroken på nytt: Windows fjerner den stille hvis den en gang var treg.
                     if let Some(new) = set_hook() {
-                        if let Some(old) = hook.replace(new) {
-                            let _ = UnhookWindowsHookEx(old);
+                        let old = HOOK.swap(new.0 as isize, Ordering::Relaxed);
+                        if old != 0 {
+                            let _ = UnhookWindowsHookEx(HHOOK(old as _));
                         }
                     }
                 }
@@ -663,7 +716,7 @@ mod hook {
             if !WIN_DOWN.swap(true, Ordering::Relaxed) {
                 WIN_SENT.store(false, Ordering::Relaxed);
                 if !SEEN.swap(true, Ordering::Relaxed) {
-                    crate::logfile::write("start: første Win-trykk sett av kroken");
+                    log("start: første Win-trykk sett av kroken".into());
                 }
             }
             return LRESULT(1); // også autorepetisjon
@@ -676,7 +729,7 @@ mod hook {
             if !WIN_SENT.swap(false, Ordering::Relaxed) {
                 if let Some(app) = super::APP.get() {
                     LAST_WIN_MS.store(now_ms(), Ordering::Relaxed);
-                    crate::logfile::write("start: Win alene → Artex Start");
+                    log("start: Win alene → Artex Start".into());
                     super::toggle_async(app.clone());
                 }
             }
@@ -761,7 +814,8 @@ mod hook {
     /// så alt som tar fokus innen 2,5 s etter et Win-trykk og ikke er Artex, spill eller
     /// vanlige programmer, logges, og kjente Start-prosesser lukkes.
     unsafe extern "system" fn on_fg(_h: HWINEVENTHOOK, _ev: u32, hwnd: HWND, _o: i32, _c: i32, _t: u32, _ms: u32) {
-        if !super::win_key_enabled() {
+        // Med Win-tasten gjort om til F24 kan Windows ikke åpne sin Start: ikke gjør noe.
+        if !super::win_key_enabled() || super::REMAP_ON.load(Ordering::Relaxed) {
             return;
         }
         let since = now_ms().saturating_sub(LAST_WIN_MS.load(Ordering::Relaxed));
@@ -770,15 +824,12 @@ mod hook {
         let near = since < 3000;
         let (class, title) = class_and_title(hwnd);
         if near {
-            crate::logfile::write(&format!("start: fokus {since} ms etter Win: {name} | {class} | {title}"));
+            log(format!("start: fokus {since} ms etter Win: {name} | {class} | {title}"));
         }
         // På Rubens Windows 11 (26H2) er Start et «Search»-vindu i SearchHost.exe (loggen
         // 0.15.48: «searchhost.exe | Windows.UI.Core.CoreWindow | Search» rett etter Win).
         // Bare rett etter et Win-trykk ALENE, så Win+S og «Search Windows» i Artex Start
         // (som nullstiller LAST_WIN_MS) får være i fred.
-        if super::REMAP_ON.load(Ordering::Relaxed) {
-            return;
-        }
         let start_host = name == "startmenuexperiencehost.exe"
             || (near && (name == "shellhost.exe" || name == "searchhost.exe"))
             || (near && class == "Windows.UI.Core.CoreWindow" && (title == "Start" || title == "Search" || title.is_empty()));

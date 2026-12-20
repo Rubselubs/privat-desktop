@@ -415,6 +415,8 @@ document.addEventListener("keydown", (e) => {
 // ---------- Åpne / lukke ----------
 
 function opened() {
+  // Først: vis menyen igjen, selv om noe under skulle feile.
+  $("menu").classList.remove("off");
   pins = loadPins();
   render();
   mStart();
@@ -422,7 +424,6 @@ function opened() {
   $("q").focus();
   // Animasjonen spilles hver gang menyen vises.
   const m = $("menu");
-  m.classList.remove("off");
   m.style.animation = "none";
   void m.offsetWidth;
   m.style.animation = "";

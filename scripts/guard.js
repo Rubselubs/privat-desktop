@@ -230,6 +230,7 @@ check('start-win-key', () => {
   if (!/DWMWA_TRANSITIONS_FORCEDISABLED/.test(t) || !/static HIDING/.test(t)) out.push('start.rs: Artex Start must blank itself before hiding and disable DWM fades, else the old menu flashes when it opens');
   if (!/fn spawn_kb/.test(t) || !/static BEAT/.test(t)) out.push('start.rs: the keyboard hook needs its own thread with a heartbeat and a restart guard (Win and Win+R died until Artex restarted in 0.15.57)');
   if (/fn proc_[\s\S]*?crate::logfile::write[\s\S]*?fn win_combo/.test(t)) out.push('start.rs: no file logging inside the keyboard hook callback; use log() (async)');
+  if (!/static OPEN/.test(t) || !/fn present/.test(t)) out.push('start.rs: toggle must use its own OPEN state and present() (forced focus over games), else a second Win press reopened instead of closing');
   if (!/LockWorkStation/.test(t)) out.push('start.rs: Win+L can\'t be injected with SendInput; the hook must call LockWorkStation itself');
   if (!/startmenuexperiencehost\.exe/.test(t)) out.push('start.rs: lost the fallback that closes Windows\' own Start after a lone Win press');
   return out;

@@ -241,7 +241,51 @@ fn blurred_just_now(label: &str) -> bool {
     BLUR.lock().unwrap().iter().any(|(l, t)| l == label && t.elapsed().as_millis() < 700)
 }
 
+/// Starter (eller henter fram) den installerte Claude-skrivebordsappen via Start-menyen
+/// (virker også for Store/MSIX-apper). Returnerer false hvis den ikke finnes.
+#[cfg(windows)]
+fn open_claude_desktop() -> bool {
+    use std::os::windows::process::CommandExt;
+    let ps = "Get-StartApps | Where-Object { $_.Name -eq 'Claude' } | Select-Object -First 1 -ExpandProperty AppID";
+    let Ok(out) = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", ps])
+        .creation_flags(0x0800_0000)
+        .output()
+    else {
+        return false;
+    };
+    let id = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if id.is_empty() || id.contains('"') || id.contains('\n') {
+        return false;
+    }
+    std::process::Command::new("explorer.exe")
+        .arg(format!("shell:AppsFolder\\{id}"))
+        .spawn()
+        .is_ok()
+}
+
 pub fn toggle_panel(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    // Claude: bruk den installerte skrivebordsappen; nettpanelet er reserve.
+    #[cfg(windows)]
+    if label == "claude" {
+        let visible_web = app
+            .get_webview_window("claude")
+            .and_then(|w| w.is_visible().ok())
+            .unwrap_or(false);
+        if !visible_web {
+            let a = app.clone();
+            std::thread::spawn(move || {
+                if !open_claude_desktop() {
+                    let _ = toggle_panel_inner(&a, "claude");
+                }
+            });
+            return Ok(());
+        }
+    }
+    toggle_panel_inner(app, label)
+}
+
+fn toggle_panel_inner(app: &AppHandle, label: &str) -> tauri::Result<()> {
     let win = app.get_webview_window(label);
     let visible = win.as_ref().and_then(|w| w.is_visible().ok()).unwrap_or(false);
     let minimized = win.as_ref().and_then(|w| w.is_minimized().ok()).unwrap_or(false);

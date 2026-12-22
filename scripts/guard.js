@@ -257,5 +257,28 @@ check('dock-lock-click', () => {
   return /WLock\?\.locked\)\s*\{[\s\S]*?launch\(/.test(m[0]) ? [] : ['dock.js: when widgets are locked startDrag must still launch the app on pointerup'];
 });
 
+// Updates must not interrupt a game or a Codex job, and there must be a way back.
+check('safe-updates', () => {
+  const out = [];
+  const up = read(path.join(root, 'src-tauri/src/updater.rs'));
+  const wf = n => read(path.join(root, '.github/workflows', n));
+  if (/\.download_and_install\(/.test(up) || !/focus::game_within/.test(up) || !/autogit::job_active/.test(up)) out.push('updater.rs must wait for games and Codex (hold_reason), also between download and install');
+  if (!/let _job = JobGuard;/.test(read(path.join(root, 'src-tauri/src/modules/autogit.rs')))) out.push('autogit.rs: the Codex thread must hold JobGuard, else updates wait after a crash');
+  if (!/tail -n 4/.test(wf('publish.yml'))) out.push('publish.yml must keep the last five installers on the updates branch');
+  if (!/outputs\.app != '0'/.test(wf('auto-merge.yml'))) out.push('auto-merge.yml must not publish docs-only merges');
+  if (!/APP=\(\. ':!\*\.md' ':!\.github'\)/.test(wf('rollback.yml'))) out.push('rollback.yml must skip docs-only merges, else Undo reverts docs instead of the app change');
+  return out;
+});
+
+// Unreadable settings.json must be restored from the copy, never silently replaced by defaults.
+check('settings-backup', () => {
+  const s = read(path.join(root, 'src-tauri/src/settings.rs'));
+  return /read_or_restore\(&path\)/.test(s) && /settings\.backup\.json/.test(s) && /settings\.broken\.json/.test(s) ? [] : ['settings.rs must load through read_or_restore (backup + broken copy)'];
+});
+
+// The .bat files must start scripts that exist (the Artex rename left them pointing at old names).
+check('bat-targets', () => walk(root, ['.bat']).filter(p => !rel(p).startsWith('archive/')).flatMap(p =>
+  [...read(p).matchAll(/%~dp0([^"%\r\n]+\.ps1)/g)].filter(m => !fs.existsSync(path.join(path.dirname(p), m[1].replace(/\\/g, '/')))).map(m => `${rel(p)} starts ${m[1]}, which doesn't exist`)));
+
 if (fails.length) { console.error('GUARD FAILED:\n' + fails.join('\n')); process.exit(1); }
 console.log('guard: all checks passed');

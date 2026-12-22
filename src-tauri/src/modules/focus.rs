@@ -6,6 +6,7 @@
 
 use crate::settings::SettingsState;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -21,12 +22,20 @@ const IMAGE: &[u8] = include_bytes!("../../assets/fokus.jpg");
 
 /// Et spill har fokus akkurat nå (uavhengig av fokusmodus), brukes til auto-lås av widgets.
 static GAME: AtomicBool = AtomicBool::new(false);
+/// Sist et spill hadde fokus (None = ikke siden appen startet).
+static LAST_GAME: Mutex<Option<Instant>> = Mutex::new(None);
 static LOCK_SENT: AtomicBool = AtomicBool::new(false);
 
 /// Widgets/paneler er låst: manuelt, eller automatisk mens et spill har fokus.
 pub fn widgets_locked(app: &AppHandle) -> bool {
     let s = app.state::<SettingsState>().get();
     s.widgets_locked || (!s.widgets_autolock_off && GAME.load(Ordering::Relaxed))
+}
+
+/// Har et spill fokus nå, eller hadde det i løpet av den siste tiden `d`?
+/// (I sikker modus går ikke denne tråden, så da er svaret alltid nei.)
+pub fn game_within(d: Duration) -> bool {
+    GAME.load(Ordering::Relaxed) || LAST_GAME.lock().unwrap().is_some_and(|t| t.elapsed() < d)
 }
 
 /// Sender hendelse og låser/åpner vindusstørrelsen hvis låsen har endret seg.
@@ -136,6 +145,9 @@ pub fn start(app: &AppHandle) {
             #[cfg(not(windows))]
             let game: Option<String> = None;
             GAME.store(game.is_some(), Ordering::Relaxed);
+            if game.is_some() {
+                *LAST_GAME.lock().unwrap() = Some(Instant::now());
+            }
             sync_lock(&app);
             if app.state::<SettingsState>().get().focus_off {
                 game_since = None;

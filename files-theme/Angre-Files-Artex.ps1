@@ -2,7 +2,7 @@
 # 1) Vanlig Filutforsker tilbake (fjerner bare Files sine egne "åpne mappe"-oppføringer i HKCU)
 # 2) Files sine gamle innstillinger tilbake, og Artex slutter å endre Files
 # 3) Spør om Files skal avinstalleres
-# Kjør:  dobbeltklikk Angre-Files-Jarvis.bat   (trenger ikke administrator)
+# Kjør:  dobbeltklikk Angre-Files-Artex.bat   (trenger ikke administrator)
 
 $ErrorActionPreference = "Continue"
 $utf8 = New-Object System.Text.UTF8Encoding $false

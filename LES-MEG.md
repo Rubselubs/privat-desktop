@@ -5,8 +5,9 @@ spill i **fullskjerm (borderless/vindusmodus)**. Panelene er **musikk** og
 **AI-chat**. I tillegg kan den vise **animert bakgrunn** (video, GIF eller bilde)
 bak skrivebordsikonene, omtrent som Lively Wallpaper.
 
-**Ferdig installer:** `PrivatDesktop_0.14.14_x64-setup.exe` ligger ved siden av denne
-filen. Den er ikke signert, så Windows SmartScreen spør først: trykk
+**Ferdig installer:** nyeste versjon ligger på
+[`updates`-grenen](https://github.com/Rubselubs/privat-desktop/tree/updates). Appen
+oppdaterer seg selv etterpå. Den er ikke signert, så Windows SmartScreen spør først: trykk
 **Mer info** og så **Kjør likevel**. Da trenger du ikke verktøyene under.
 
 **Utseende:** standard er et rødt HUD-tema (mørke glasspaneler, røde lyskanter,
@@ -557,6 +558,9 @@ og kan slettes trygt (de lages på nytt).
 ---
 
 ## Hvordan prosjektet er bygd opp
+
+Oppdatert kart og beslutninger (engelsk): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Oversikten under er fra en eldre versjon og viser bare hovedmappene.
 
 ```
 privat-desktop/

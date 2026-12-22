@@ -35,9 +35,10 @@ To add a panel: an entry in `PANELS` (`panels.rs`), an HTML file that uses
 - Everything is in `%APPDATA%\com.privatdesktop.app\`: `settings.json`,
   `chat_history.json`, `privat-desktop.log`, `ikon-cache`. The WebView2 folder is in local
   app data. An update or reinstall keeps them because the identifier never changes.
-- `settings.json` is written to a temporary file first and then swapped in. If it can't be
-  parsed, the app silently starts with defaults, and the next save overwrites the old file.
-  So never change the type of an existing field, and give every new field a default.
+- `settings.json` is written to a temporary file first and then swapped in. A good
+  file is copied to `settings.backup.json` at start. If it can't be parsed, the copy is used
+  and the bad file is kept as `settings.broken.json`. If the copy can't be parsed either, the
+  app starts with defaults. So never change the type of an existing field, and give every new field a default.
 - Dock layout, Start pins and hidden apps are in localStorage: `dock-widgets-v2`,
   `start-pins-v1`, `dock-hidden-v1`. Keep the names, or move the data when you change them.
 - API keys and the GitHub token are in Windows Credential Manager (service

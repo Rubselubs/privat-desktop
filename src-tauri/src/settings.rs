@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
@@ -428,6 +428,54 @@ pub struct SettingsState {
     dirty: AtomicBool,
 }
 
+/// Skriver til en midlertidig fil først, så fila aldri blir halvskrevet.
+fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, path)
+}
+
+/// Leser settings.json. Er den i orden, tas en kopi til settings.backup.json. Kan den ikke
+/// leses, brukes kopien, og den ødelagte fila tas vare på som settings.broken.json
+/// (før ble alt satt til standard og den gamle fila skrevet over).
+fn read_or_restore(path: &Path) -> Settings {
+    let backup = path.with_file_name("settings.backup.json");
+    let parse = |p: &Path| -> Result<(String, Settings), String> {
+        let t = std::fs::read_to_string(p).map_err(|e| e.to_string())?;
+        let s = serde_json::from_str(&t).map_err(|e| e.to_string())?;
+        Ok((t, s))
+    };
+    let err = match parse(path) {
+        Ok((text, s)) => {
+            if std::fs::read_to_string(&backup).ok().as_deref() != Some(text.as_str()) {
+                if let Err(e) = write_atomic(&backup, &text) {
+                    crate::logfile::write(&format!("innstillinger: fikk ikke lagret kopien: {e}"));
+                }
+            }
+            return s;
+        }
+        Err(e) => e,
+    };
+    // Aller første start: ingen filer ennå.
+    if !path.exists() && !backup.exists() {
+        return Settings::default();
+    }
+    crate::logfile::write(&format!("innstillinger: kan ikke lese settings.json ({err})"));
+    if path.exists() {
+        let _ = std::fs::copy(path, path.with_file_name("settings.broken.json"));
+    }
+    match parse(&backup) {
+        Ok((_, s)) => {
+            crate::logfile::write("innstillinger: hentet tilbake fra settings.backup.json");
+            s
+        }
+        Err(e) => {
+            crate::logfile::write(&format!("innstillinger: ingen brukbar kopi ({e}), starter med standard"));
+            Settings::default()
+        }
+    }
+}
+
 impl SettingsState {
     pub fn load(app: &AppHandle) -> Self {
         let dir = app
@@ -436,11 +484,7 @@ impl SettingsState {
             .unwrap_or_else(|_| PathBuf::from("."));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("settings.json");
-        let settings = std::fs::read_to_string(&path)
-            .ok()
-            .and_then(|s| serde_json::from_str::<Settings>(&s).ok())
-            .unwrap_or_default();
-        let mut settings = settings;
+        let mut settings = read_or_restore(&path);
         if !settings.panels_on_top_migrated {
             for p in settings.panels.values_mut() {
                 p.always_on_top = false;
@@ -486,11 +530,7 @@ impl SettingsState {
             let s = self.inner.lock().unwrap();
             serde_json::to_string_pretty(&*s).unwrap_or_default()
         };
-        // Skriv til en midlertidig fil først, så fila aldri blir halvskrevet.
-        let tmp = self.path.with_extension("json.tmp");
-        if std::fs::write(&tmp, json).is_ok() {
-            let _ = std::fs::rename(&tmp, &self.path);
-        }
+        let _ = write_atomic(&self.path, &json);
     }
 }
 
@@ -538,4 +578,50 @@ pub fn save_chat_settings(mut chat: ChatSettings, state: tauri::State<SettingsSt
     chat.font_size = chat.font_size.clamp(10, 28);
     crate::modules::chat::providers::set_stt(&chat.stt);
     state.update(|s| s.chat = chat);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("artex-settings-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn forste_start_gir_standard_uten_filer() {
+        let d = dir("ny");
+        assert!(!read_or_restore(&d.join("settings.json")).widgets_locked);
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn odelagt_fil_hentes_fra_kopien_og_tas_vare_paa() {
+        let d = dir("odelagt");
+        let p = d.join("settings.json");
+        std::fs::write(&p, r#"{"widgets_locked":true}"#).unwrap();
+        assert!(read_or_restore(&p).widgets_locked); // lager kopien
+        for bad in ["", "{\"widgets_locked\":tr", "\0\0\0"] {
+            std::fs::write(&p, bad).unwrap();
+            assert!(read_or_restore(&p).widgets_locked);
+            assert_eq!(std::fs::read_to_string(d.join("settings.broken.json")).unwrap(), bad);
+            // Kopien skal ikke skrives over av den ødelagte fila.
+            assert!(std::fs::read_to_string(d.join("settings.backup.json")).unwrap().contains("true"));
+        }
+        std::fs::remove_file(&p).unwrap();
+        assert!(read_or_restore(&p).widgets_locked);
+    }
+
+    #[test]
+    fn begge_odelagt_gir_standard_men_beholder_fila() {
+        let d = dir("begge");
+        let p = d.join("settings.json");
+        std::fs::write(&p, "x").unwrap();
+        std::fs::write(d.join("settings.backup.json"), "y").unwrap();
+        assert!(!read_or_restore(&p).widgets_locked);
+        assert_eq!(std::fs::read_to_string(d.join("settings.broken.json")).unwrap(), "x");
+    }
 }

@@ -43,6 +43,13 @@ jobs:
           title=$(jq -r .title <<<"$pr")
           if [ "$head" != "$SHA" ]; then echo "PR #$n has newer commits; their CI run decides."; exit 0; fi
           if [ "$draft" = "true" ]; then echo "PR #$n is a draft; not merging."; exit 0; fi
+          # Only docs or workflows changed (same rule as paths-ignore in publish.yml)? Then the
+          # app is the same, so don't publish. If the file list can't be read: publish.
+          app=1
+          if files=$(gh api --paginate "repos/$R/pulls/$n/files?per_page=100" \
+              --jq '.[] | .filename, (.previous_filename // empty)') && [ -n "$files" ]; then
+            grep -qvE '\.md$|^\.github/' <<<"$files" || app=0
+          fi
           # Merge commit (not squash), so the app on the PC sees the branch as merged.
           gh api -X PUT "repos/$R/pulls/$n/merge" -f merge_method=merge -f sha="$SHA" \
             -f commit_title="$title (#$n)" >/dev/null
@@ -50,12 +57,13 @@ jobs:
           gh api -X DELETE "repos/$R/git/refs/heads/$BRANCH" >/dev/null 2>&1 || true
           {
             echo "merged=1"
+            echo "app=$app"
             echo "notes<<EOF_NOTES"
             echo "$title"
             echo "EOF_NOTES"
           } >> "$GITHUB_OUTPUT"
       - name: Start "Publish update"
-        if: steps.merge.outputs.merged == '1'
+        if: steps.merge.outputs.merged == '1' && steps.merge.outputs.app != '0'
         env:
           NOTES: ${{ steps.merge.outputs.notes }}
         run: |

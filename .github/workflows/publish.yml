@@ -117,6 +117,12 @@ jobs:
           git fetch -q origin updates || true
           now=$(git show origin/updates:latest.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin)['version'])" || echo 0.0.0)
           if [ "$now" != "$LIVE" ]; then echo "::error::Version $now was published meanwhile. Run Publish again."; exit 1; fi
+          # Keep the last five installers (this one and the four before it), so there is a
+          # way back by hand if a new version doesn't start.
+          { git ls-tree --name-only origin/updates 2>/dev/null || true; } \
+            | { grep -E '^Artex_[0-9]+\.[0-9]+\.[0-9]+_x64-setup\.exe$' || true; } \
+            | { grep -vxF "$N" || true; } | sort -V | tail -n 4 \
+            | while read -r old; do git show "origin/updates:$old" > "$D/$old"; done
           cd $D
           git init -q -b updates
           git add -A

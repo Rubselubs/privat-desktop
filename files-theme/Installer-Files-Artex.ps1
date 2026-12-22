@@ -1,9 +1,9 @@
 ﻿# Files (files.community) med Artex-stil (Artex)
 # 1) Installerer Files med winget (hopper over hvis den finnes)
 # 2) Gir Files Artex-farger + et HUD-bakgrunnsbilde i Files sin egen innstillingsfil
-#    (tar kopi av den gamle først, så Angre-Files-Jarvis kan sette alt tilbake)
+#    (tar kopi av den gamle først, så Angre-Files-Artex kan sette alt tilbake)
 # 3) Åpner Files, så du kan slå på "standard filbehandler" med ett klikk (Files sin egen bryter)
-# Kjør:  dobbeltklikk Installer-Files-Jarvis.bat
+# Kjør:  dobbeltklikk Installer-Files-Artex.bat
 # Trenger ikke administrator. Ingenting starter av seg selv når PC-en slås på.
 param(
     [switch]$IkkeSporr   # brukes av installasjonsskriptet: ikke vent på Enter til slutt
@@ -234,5 +234,5 @@ Skriv "  slå på 'Angi Files som standard filbehandler' (Set Files as the defau
 Skriv "  Da åpner Win+E og mapper seg i Files."
 Skriv "`nEr teksten mørk og vanskelig å lese: Innstillinger > Utseende > Tema > Mørk." Gray
 Skriv "Bytter du Artex-farge i Artex, får Files den nye fargen når Files-vinduene er lukket."
-Skriv "Angre alt: dobbeltklikk Angre-Files-Jarvis.bat." Gray
+Skriv "Angre alt: dobbeltklikk Angre-Files-Artex.bat." Gray
 Slutt 0

@@ -17,7 +17,7 @@ use crate::settings::SettingsState;
 use base64::Engine;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
@@ -34,11 +34,34 @@ static LAST_SCAN: Mutex<u64> = Mutex::new(0);
 static TASK: Mutex<Option<(u64, String)>> = Mutex::new(None);
 /// Codex kjører i bakgrunnen (codex exec): ikke commit midt i arbeidet.
 static CODEX_BUSY: AtomicBool = AtomicBool::new(false);
+/// Når bakgrunnsjobben startet (epoke-sekunder, 0 = ingen). Varer lenger enn CODEX_BUSY:
+/// helt til commit, push og PR er gjort. Oppdateringer venter på den.
+static JOB_SINCE: AtomicU64 = AtomicU64::new(0);
+/// En jobb som er eldre enn dette har hengt seg (Codex selv stoppes etter 45 minutter).
+const JOB_MAX_SECS: u64 = 75 * 60;
 /// Codex er ferdig: commit med en gang, uten å vente på stille-tiden.
 static FORCE: AtomicBool = AtomicBool::new(false);
 /// Hva som skjedde med hver oppgave (issue-nummer): "running" eller "failed:<grunn>".
 /// Vises i Tasks-panelet, så en feil aldri bare havner i loggen.
 static TASK_STATE: Mutex<Vec<(u64, String)>> = Mutex::new(Vec::new());
+
+/// Jobber Codex i bakgrunnen, eller er arbeidet ikke sendt til GitHub ennå?
+pub fn job_active() -> bool {
+    job_running(JOB_SINCE.load(Ordering::SeqCst), now())
+}
+
+fn job_running(since: u64, now: u64) -> bool {
+    since != 0 && now.saturating_sub(since) < JOB_MAX_SECS
+}
+
+/// Nullstiller JOB_SINCE når jobben er over, også hvis tråden krasjer.
+struct JobGuard;
+
+impl Drop for JobGuard {
+    fn drop(&mut self) {
+        JOB_SINCE.store(0, Ordering::SeqCst);
+    }
+}
 
 fn set_state(task: Option<u64>, state: &str) {
     let Some(n) = task else { return };
@@ -186,8 +209,10 @@ pub async fn dispatch_codex_run(prompt: String, task: Option<u64>, app: AppHandl
     };
     set_state(task, "running");
     CODEX_BUSY.store(true, Ordering::SeqCst);
+    JOB_SINCE.store(now(), Ordering::SeqCst);
     *STATUS.lock().unwrap() = "Codex is working on the task in the background …".into();
     std::thread::spawn(move || {
+        let _job = JobGuard;
         let ok = run_codex(&bin, &dir, &prompt);
         log(&format!("codex exec ferdig: {ok:?}"));
         CODEX_BUSY.store(false, Ordering::SeqCst);
@@ -712,3 +737,28 @@ fn sync_main(g: &Git, dir: &Path) {
     let _ = g.ok(dir, &["merge", "--ff-only", "--quiet", "refs/remotes/origin/main"]);
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jobb_holder_oppdateringer_men_ikke_for_alltid() {
+        assert!(!job_running(0, 1_000_000));
+        assert!(job_running(1_000_000, 1_000_000));
+        assert!(job_running(1_000_000, 1_000_000 + 46 * 60)); // Codex på maks tid, push gjenstår
+        assert!(!job_running(1_000_000, 1_000_000 + JOB_MAX_SECS)); // hengt
+    }
+
+    #[test]
+    fn jobben_slippes_selv_om_traaden_krasjer() {
+        JOB_SINCE.store(now(), Ordering::SeqCst);
+        assert!(job_active());
+        let _ = std::thread::spawn(|| {
+            let _job = JobGuard;
+            panic!("test");
+        })
+        .join();
+        assert!(!job_active());
+    }
+}

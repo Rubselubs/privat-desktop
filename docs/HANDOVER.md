@@ -29,6 +29,7 @@ Ask the owner, or check locally, before building on these:
 | #100 | The gift box boss shows in the BDO timer |
 | #109 | "Clear stale" removes old tasks |
 | #117, #118 | Win key still works after the code tidy, and the Claude button opens the desktop app |
+| Safer updates | Artex starts with the same settings and `settings.backup.json` exists. An update that comes during a game installs about 2 minutes after leaving it (log: `venter (spill i fokus)`), and not while Codex works |
 
 Confirmed by the owner: Win key block with remap (2026-12-20), music widget with YouTube
 Music (2026-12-19), BDO back from the tray (2026-12-14), CPU temperature through HWiNFO.
@@ -43,13 +44,12 @@ Music (2026-12-19), BDO back from the tray (2026-12-14), CPU temperature through
 
 Each needs the owner's go-ahead. One at a time, in this order:
 
-1. **Safer updates**: hold an update while a game is in front or Codex is working, don't
-   publish docs-only merges, keep the last few installers, and test "Undo last update" once.
-2. **Startup test before publishing**: install and start the built app on a Windows runner
-   and require `oppstart: ferdig` in the log.
-3. **Simpler Tasks panel**: the fixes listed in [TASKS.md](TASKS.md).
-4. **Local verification**: go through the table above on the owner's PC.
-5. Features the owner asks for.
+1. **Startup test before publishing**: install and start the built app on a Windows runner
+   and require `oppstart: ferdig` in the log. Then test "Undo last update" once with a
+   harmless change.
+2. **Simpler Tasks panel**: the fixes listed in [TASKS.md](TASKS.md).
+3. **Local verification**: go through the table above on the owner's PC.
+4. Features the owner asks for.
 
 ## Working locally on the owner's PC
 

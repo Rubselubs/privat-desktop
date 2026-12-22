@@ -1,0 +1,74 @@
+# Handover
+
+Current state of Artex and what comes next. Keep this file short: replace old state instead
+of adding to it. Version history is `git log --first-parent main`.
+
+_Last updated 2026-12-22, version 0.15.65._
+
+## Baseline
+
+- Stable point: commit `30e4e1d` (0.15.65, published 2026-12-21). The signature of the live
+  installer was checked against the app's public key on 2026-12-22.
+  SHA-256 of the installer:
+  `ce983afc2711c0f8709aa7e7dfec7c35d821c2904bb94fe100bc848fd6b36c05`. A copy is kept in the
+  Claude project files under `artex/checkpoints/`.
+- GitHub `main` is the only source. `updates` holds the live installer. ZIP files with source
+  code outside Git are old and must not be used.
+- The last version seen running in the owner's log is 0.15.62 (2026-12-20). That 0.15.65
+  installed correctly is not confirmed yet.
+
+## Merged but not confirmed on Windows
+
+Ask the owner, or check locally, before building on these:
+
+| PR | What to check |
+|---|---|
+| #83, #97, #103 | Name and icon are Artex everywhere, and Task Manager shows no old WebView2 group |
+| #89 | The Tasks panel answers without a Gemini error |
+| #99, #107 | Widget lock blocks moving, but dock apps still open |
+| #100 | The gift box boss shows in the BDO timer |
+| #109 | "Clear stale" removes old tasks |
+| #117, #118 | Win key still works after the code tidy, and the Claude button opens the desktop app |
+
+Confirmed by the owner: Win key block with remap (2026-12-20), music widget with YouTube
+Music (2026-12-19), BDO back from the tray (2026-12-14), CPU temperature through HWiNFO.
+
+## Known limits
+
+- The Win key does nothing inside BDO: the game runs as administrator.
+- Windows media control (SMTC) hangs on the owner's PC. The 3 second limit must stay.
+- The Snipping Tool freeze was never diagnosed. The owner uses Print Screen instead.
+
+## Next steps
+
+Each needs the owner's go-ahead. One at a time, in this order:
+
+1. **Safer updates**: hold an update while a game is in front or Codex is working, don't
+   publish docs-only merges, keep the last few installers, and test "Undo last update" once.
+2. **Startup test before publishing**: install and start the built app on a Windows runner
+   and require `oppstart: ferdig` in the log.
+3. **Simpler Tasks panel**: the fixes listed in [TASKS.md](TASKS.md).
+4. **Local verification**: go through the table above on the owner's PC.
+5. Features the owner asks for.
+
+## Working locally on the owner's PC
+
+- **Never work in the folder that Artex's Tasks panel uses.** `autogit.rs` commits every
+  changed file there after 8 quiet minutes when it knows a task, and green CI then publishes
+  it. Git worktrees of that folder are included. Use a separate clone at least four folders
+  below the user folder (for example `Documents\GitHub\Artex-Claude\privat-desktop`),
+  because the app searches three levels deep for a clone.
+- Don't start a development build beside the installed app. Both use the identifier
+  `com.privatdesktop.app`, the same settings, log, WebView2 folder and keyboard hook.
+- Test installs and updates somewhere isolated: a Windows runner on GitHub, the owner's
+  second PC or a separate Windows account the owner has approved.
+
+## Where work happens
+
+| Work | Where |
+|---|---|
+| Code, docs, reviews, UI previews with mocked Tauri, `cargo check`, cross-built installer | Cloud |
+| Install, update, startup and crash checks without a real desktop setup | Windows runner on GitHub |
+| Dock, focus, games, sound, several monitors, Win key, speed and memory | The owner's PC |
+
+When cloud work needs a Windows check, add it to the table above in the same PR.

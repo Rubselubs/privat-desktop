@@ -1,6 +1,6 @@
 [package]
 name = "privat-desktop"
-version = "0.15.66"
+version = "0.15.67"
 description = "Artex – overlay-paneler (musikk, AI-chat, bakgrunn)"
 edition = "2021"
 

@@ -428,7 +428,8 @@ window.addEventListener("accent-done", () => {
 
 // ---------- «Følg bakgrunnen»: finn hovedfargen i bakgrunnen ----------
 // Bare skjerm 1 gjør dette. Tegner bakgrunnen i liten størrelse og finner den
-// fargetonen som dekker mest (grå/svart/hvit telles ikke).
+// fargetonen som dekker mest (grå/svart/hvit telles ikke). Er bakgrunnen svart-hvit, gir den sølv.
+const GREY_ACCENT = "#d8dde6"; // samme som «Silver» i fargevalget
 const sampleCanvas = document.createElement("canvas");
 sampleCanvas.width = 64;
 sampleCanvas.height = 36;
@@ -447,10 +448,11 @@ function dominantColor(L = cur) {
     return null;
   }
   const B = 36, w = new Float32Array(B), sx = new Float32Array(B), sy = new Float32Array(B);
-  let total = 0;
+  let total = 0, light = 0;
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
     const max = Math.max(r, gg, b), min = Math.min(r, gg, b), c = max - min;
+    light += max;
     if (max < 0.18 || c < 0.12) continue;
     const sat = c / max;
     let h = max === r ? ((gg - b) / c) % 6 : max === gg ? (b - r) / c + 2 : (r - gg) / c + 4;
@@ -462,7 +464,8 @@ function dominantColor(L = cur) {
     sy[k] += Math.sin((h * Math.PI) / 180) * wt;
     total += wt;
   }
-  if (total < 1.5) return null; // nesten bare grått: behold fargen du har
+  // Nesten bare grått: sølv. Et (nesten) helt svart bilde, f.eks. starten av en video, sier ingenting.
+  if (total < 1.5) return light / (64 * 36) < 0.04 ? null : GREY_ACCENT;
   let best = 0, bestW = -1;
   for (let k = 0; k < B; k++) {
     const s3 = w[(k + B - 1) % B] + w[k] + w[(k + 1) % B];
@@ -479,14 +482,26 @@ function dominantColor(L = cur) {
   return "#" + [f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 let lastSent = "";
+let greyRuns = 0;
 function reportColor(L = cur) {
   if (!isFirstMonitor || !window.Accent?.auto || view?.focus) return;
   const hex = dominantColor(L);
+  // En video kan ha en kort grå scene: bytt til sølv først etter tre grå målinger på rad (ca. 8 s).
+  greyRuns = hex === GREY_ACCENT ? greyRuns + 1 : 0;
+  if (hex === GREY_ACCENT && L?.video && !L.accentHint && wantsAnimation() && greyRuns < 3) return;
   if (hex && hex !== lastSent) {
     lastSent = hex;
     invoke("accent_auto_report", { color: hex }).catch(() => {});
   }
 }
+// «Følg bakgrunnen» ble slått på: finn fargen med en gang, også for et stillbilde som alt vises.
+listen("accent-auto", (e) => {
+  if (!e.payload || !window.Accent) return;
+  window.Accent.auto = true;
+  lastSent = "";
+  greyRuns = 3;
+  reportColor();
+});
 // Videoer endrer farge underveis: sjekk jevnlig også.
 if (isFirstMonitor) {
   setInterval(() => {

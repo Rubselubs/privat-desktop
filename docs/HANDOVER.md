@@ -30,6 +30,7 @@ Ask the owner, or check locally, before building on these:
 | #109 | "Clear stale" removes old tasks |
 | #117, #118 | Win key still works after the code tidy, and the Claude button opens the desktop app |
 | #120 | An update that comes during a game installs about 2 minutes after leaving it (log: `venter (spill i fokus)`), and not while Codex works |
+| #121 | The Files icon shows after a full PC restart, the Claude button lights up while the desktop app is open, and "Follow the wallpaper" gives silver on a black and white wallpaper |
 
 Confirmed by the owner: Win key block with remap (2026-12-20), music widget with YouTube
 Music (2026-12-19), BDO back from the tray (2026-12-14), CPU temperature through HWiNFO.

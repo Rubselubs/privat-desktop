@@ -258,6 +258,18 @@ check('dock-lock-click', () => {
   return /WLock\?\.locked\)\s*\{[\s\S]*?launch\(/.test(m[0]) ? [] : ['dock.js: when widgets are locked startDrag must still launch the app on pointerup'];
 });
 
+// Icons that Windows can't give right after boot must be retried, or the letter stays until restart.
+check('dock-icon-retry', () => /ICON_RETRY\.length\) setTimeout/.test(read('src/dock/dock.js')) ? [] : ['dock.js: setIcon must retry when iconFor gives nothing']);
+
+// The Claude button opens the desktop app, so it must light up for that app, not only for the web panel.
+check('claude-button-on', () => /claudeApp \|\| claudePanel/.test(read('src/dock/dock.js')) && /claude: win::claude_open\(\)/.test(read('src-tauri/src/modules/dock/mod.rs')) ? [] : ['the Claude button must light up when the Claude desktop app is open']);
+
+// "Follow the wallpaper": grey wallpapers give silver, and turning it on applies the color at once.
+check('accent-follow', () => {
+  const t = read('src/wallpaper/wallpaper.js');
+  return /GREY_ACCENT;/.test(t) && /listen\("accent-auto"/.test(t) ? [] : ['wallpaper.js: grey wallpapers must give GREY_ACCENT, and accent-auto must report the color at once'];
+});
+
 // Updates must not interrupt a game or a Codex job, and there must be a way back.
 check('safe-updates', () => {
   const out = [];

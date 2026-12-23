@@ -3,7 +3,7 @@
 Current state of Artex and what comes next. Keep this file short: replace old state instead
 of adding to it. Version history is `git log --first-parent main`.
 
-_Last updated 2026-12-22, version 0.15.65._
+_Last updated 2026-12-23, version 0.15.66._
 
 ## Baseline
 
@@ -14,8 +14,8 @@ _Last updated 2026-12-22, version 0.15.65._
   Claude project files under `artex/checkpoints/`.
 - GitHub `main` is the only source. `updates` holds the live installer. ZIP files with source
   code outside Git are old and must not be used.
-- The last version seen running in the owner's log is 0.15.62 (2026-12-20). That 0.15.65
-  installed correctly is not confirmed yet.
+- 0.15.66 (safer updates, commit `eb10856`) runs on the owner's PC: clean start in the log on
+  2026-12-23, no errors, and `settings.backup.json` was made.
 
 ## Merged but not confirmed on Windows
 
@@ -23,16 +23,18 @@ Ask the owner, or check locally, before building on these:
 
 | PR | What to check |
 |---|---|
-| #83, #97, #103 | Name and icon are Artex everywhere, and Task Manager shows no old WebView2 group |
+| #83, #97 | Name and icon are Artex everywhere |
 | #89 | The Tasks panel answers without a Gemini error |
 | #99, #107 | Widget lock blocks moving, but dock apps still open |
 | #100 | The gift box boss shows in the BDO timer |
 | #109 | "Clear stale" removes old tasks |
 | #117, #118 | Win key still works after the code tidy, and the Claude button opens the desktop app |
-| Safer updates | Artex starts with the same settings and `settings.backup.json` exists. An update that comes during a game installs about 2 minutes after leaving it (log: `venter (spill i fokus)`), and not while Codex works |
+| #120 | An update that comes during a game installs about 2 minutes after leaving it (log: `venter (spill i fokus)`), and not while Codex works |
+| #121 | The Files icon shows after a full PC restart, the Claude button lights up while the desktop app is open, and "Follow the wallpaper" gives silver on a black and white wallpaper |
 
 Confirmed by the owner: Win key block with remap (2026-12-20), music widget with YouTube
 Music (2026-12-19), BDO back from the tray (2026-12-14), CPU temperature through HWiNFO.
+Checked on the PC on 2026-12-23: no WebView2 group from the old install (#103).
 
 ## Known limits
 
@@ -56,10 +58,12 @@ Each needs the owner's go-ahead. One at a time, in this order:
 - **Never work in the folder that Artex's Tasks panel uses.** `autogit.rs` commits every
   changed file there after 8 quiet minutes when it knows a task, and green CI then publishes
   it. Git worktrees of that folder are included. Use a separate clone at least four folders
-  below the user folder (for example `Documents\GitHub\Artex-Claude\privat-desktop`),
+  below the user folder (on the owner's PC: `Documents\GitHub\Artex Claude\privat-desktop`),
   because the app searches three levels deep for a clone.
 - Don't start a development build beside the installed app. Both use the identifier
   `com.privatdesktop.app`, the same settings, log, WebView2 folder and keyboard hook.
+- Installed there (2026-12-23): Git, Node 26 and Python 3.12. Rust and the C++ build tools are
+  missing, so the app can't be built locally. Ask before installing anything.
 - Test installs and updates somewhere isolated: a Windows runner on GitHub, the owner's
   second PC or a separate Windows account the owner has approved.
 

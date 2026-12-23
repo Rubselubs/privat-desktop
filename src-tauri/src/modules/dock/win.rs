@@ -16,6 +16,20 @@ pub fn steam_fix(path: &str) -> String {
     path.to_string()
 }
 
+/// Store-app festet fra et åpent vindu (`…\WindowsApps\Navn_versjon_x64__utgiver\app.exe`):
+/// de mulige faste adressene til appen, uten versjonsnummer. Tom liste for andre stier.
+pub fn store_ids(path: &str) -> Vec<String> {
+    let parts: Vec<&str> = path.split('\\').collect();
+    let Some(i) = parts.iter().position(|p| p.eq_ignore_ascii_case("WindowsApps")) else { return Vec::new() };
+    let Some(pkg) = parts.get(i + 1) else { return Vec::new() };
+    let f: Vec<&str> = pkg.split('_').collect();
+    // Navn_versjon_arkitektur_ressurs_utgiver (ressurs er som regel tom).
+    if f.len() != 5 {
+        return Vec::new();
+    }
+    ["App", f[0]].iter().map(|app| format!("shell:AppsFolder\\{}_{}!{app}", f[0], f[4])).collect()
+}
+
 /// Spill der selve spill-exe-en ikke kan startes direkte (Black Desert:
 /// BlackDesert64.exe gir en ja/nei-boks og hvit skjerm). Gir det som skal startes i
 /// stedet: steam://rungameid/<id> for Steam-utgaven, ellers launcheren i en mappe over.
@@ -81,6 +95,9 @@ mod stub {
     }
     pub fn launch_or_focus(_path: &str) -> Result<(), String> {
         Err("Only supported on Windows".into())
+    }
+    pub fn claude_open() -> bool {
+        false
     }
     pub fn running(paths: &[String]) -> Vec<bool> {
         vec![false; paths.len()]
@@ -528,7 +545,14 @@ mod imp {
     }
 
     fn launch(path: &str) -> Result<(), String> {
-        let fixed = super::steam_fix(path);
+        let mut fixed = super::steam_fix(path);
+        // Store-app festet med versjonsmappe: mappen forsvinner når appen oppdateres.
+        if !std::path::Path::new(&fixed).exists() {
+            if let Some(id) = super::store_ids(&fixed).into_iter().find(|p| shell_item_ok(p)) {
+                crate::logfile::write(&format!("start: {fixed} finnes ikke, bruker {id}"));
+                fixed = id;
+            }
+        }
         let path = fixed.as_str();
         // Steam: å starte steam.exe på nytt mens den kjører (i systemstatusfeltet)
         // blir ofte ignorert. steam://open/main viser alltid hovedvinduet (og starter
@@ -796,7 +820,7 @@ mod imp {
     /// Andre steder å hente ikonet fra når selve stien ikke gir noe
     /// (Discord/Medal/Brave festet fra et åpent vindu, eller en gammel versjonsmappe).
     pub fn icon_source(path: &str) -> Vec<String> {
-        let mut out = Vec::new();
+        let mut out: Vec<String> = super::store_ids(path).into_iter().filter(|p| shell_item_ok(p)).collect();
         // 1) Et åpent vindu med samme app-ID: bruk exe-en det kjører fra.
         let k = key_of(path);
         if let Some(w) = app_windows().into_iter().find(|w| matches(&k, w)) {
@@ -1650,6 +1674,11 @@ mod imp {
         }
     }
 
+    /// Er Claude-skrivebordsappen åpen (et vanlig vindu, også minimert)?
+    pub fn claude_open() -> bool {
+        app_windows().iter().any(|w| w.exe.to_lowercase().ends_with("\\claude.exe"))
+    }
+
     pub fn running(paths: &[String]) -> Vec<bool> {
         let wins = app_windows();
         paths
@@ -1804,5 +1833,19 @@ mod imp {
                 let _ = ShowWindow(hwnd, SW_HIDE);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::store_ids;
+
+    #[test]
+    fn store_path_gives_versionless_ids() {
+        let files = store_ids(r"c:\program files\windowsapps\files_4.4.0.0_x64__1y0xx7n9077q4\files.exe");
+        assert_eq!(files[0], r"shell:AppsFolder\files_1y0xx7n9077q4!App");
+        let claude = store_ids(r"C:\Program Files\WindowsApps\Claude_19.56994.1.0_x64__pzs8sxrjxfjjc\app\Claude.exe");
+        assert_eq!(claude[1], r"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude");
+        assert!(store_ids(r"c:\program files (x86)\steam\steam.exe").is_empty());
     }
 }

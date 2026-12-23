@@ -55,10 +55,17 @@ function tile(name, path, title) {
   el.className = "app";
   el.dataset.name = title || name;
   el.innerHTML = `<span class="disc">${esc((name[0] || "?").toUpperCase())}</span><span class="dot"></span>`;
-  iconFor(path).then((url) => {
-    if (url) el.querySelector(".disc").innerHTML = `<img src="${url}" alt="" />`;
-  });
+  setIcon(el, path);
   return el;
+}
+
+// Rett etter at PC-en er slått på er ikke alltid Windows klar til å gi fra seg ikonet.
+// Prøv igjen noen ganger, så bokstaven ikke blir stående til neste omstart.
+const ICON_RETRY = [3, 10, 30, 120];
+async function setIcon(el, path, n = 0) {
+  const url = await iconFor(path);
+  if (url) el.querySelector(".disc").innerHTML = `<img src="${url}" alt="" />`;
+  else if (n < ICON_RETRY.length) setTimeout(() => el.isConnected && setIcon(el, path, n + 1), ICON_RETRY[n] * 1000);
 }
 
 // ---------- Tegn dokken ----------
@@ -215,6 +222,8 @@ async function checkRunning() {
   try {
     const r = await invoke("dock_running", { paths: apps.map((a) => a.path) });
     [...$("apps").querySelectorAll(".app:not(.other)")].forEach((el, k) => el.classList.toggle("running", !!r.running[k]));
+    claudeApp = !!r.claude;
+    markClaude();
     const key = (list) => list.map((o) => o.path + "#" + o.hwnd).join("|");
     // Behold rekkefølgen: et program som nettopp ble hentet fram skal ikke hoppe
     // til en ny plass. Nye legges til på slutten.
@@ -681,12 +690,20 @@ $("clock").addEventListener("click", () => invoke("dock_keys", { combo: "notif" 
 
 // ---------- Musikk, AI-chat og Claude ----------
 
+// Claude-knappen lyser når skrivebordsappen er åpen, eller når nettpanelet (reserven) vises.
+let claudeApp = false;
+let claudePanel = false;
+function markClaude() {
+  document.querySelector('[data-panel="claude"]').classList.toggle("on", claudeApp || claudePanel);
+}
+
 function setPanels(music, chat, claude, sysmon, bdo) {
   document.querySelector('[data-panel="bdo"]')?.classList.toggle("on", !!bdo);
   document.querySelector('[data-panel="sysmon"]').classList.toggle("on", !!sysmon);
   document.querySelector('[data-panel="music"]').classList.toggle("on", !!music);
   document.querySelector('[data-panel="chat"]').classList.toggle("on", !!chat);
-  document.querySelector('[data-panel="claude"]').classList.toggle("on", !!claude);
+  claudePanel = !!claude;
+  markClaude();
 }
 
 for (const b of document.querySelectorAll("[data-panel]")) {

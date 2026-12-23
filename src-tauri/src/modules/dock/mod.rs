@@ -1321,6 +1321,8 @@ pub struct Running {
     running: Vec<bool>,
     /// Åpne programmer som ikke er festet i dokken (vises til høyre med prikk).
     others: Vec<OpenWin>,
+    /// Claude-skrivebordsappen er åpen (lyser opp Claude-knappen).
+    claude: bool,
 }
 
 /// Hvilke av appene er åpne nå, og hvilke andre programmer er åpne?
@@ -1332,10 +1334,10 @@ pub async fn dock_running(paths: Vec<String>) -> Running {
             .into_iter()
             .map(|(path, name, title, hwnd)| OpenWin { path, name, title, hwnd })
             .collect();
-        Running { running, others }
+        Running { running, others, claude: win::claude_open() }
     })
     .await
-    .unwrap_or(Running { running: Vec::new(), others: Vec::new() })
+    .unwrap_or(Running { running: Vec::new(), others: Vec::new(), claude: false })
 }
 
 #[tauri::command]

@@ -9,7 +9,8 @@ const check = (name, fn) => { try { const m = fn(); if (m && m.length) m.forEach
 const walk = (d, ext, out = []) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (!['target', 'node_modules', '.git'].includes(f.name)) walk(p, ext, out); } else if (ext.some(e => f.name.endsWith(e))) out.push(p); } return out; };
 const rel = p => path.relative(root, p).replace(/\\/g, '/');
 const rs = walk(path.join(root, 'src-tauri/src'), ['.rs']);
-const read = p => fs.readFileSync(p, 'utf8');
+// Git on Windows can check files out with CRLF; the checks below expect LF.
+const read = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 
 // 1. Sync Tauri commands must not create windows (froze the app: 0.4.1, 0.14.41).
 check('sync-window-command', () => {
@@ -255,6 +256,18 @@ check('dock-lock-click', () => {
   const m = t.match(/function startDrag[\s\S]*?\n}\n/);
   if (!m) return ['dock.js: startDrag missing'];
   return /WLock\?\.locked\)\s*\{[\s\S]*?launch\(/.test(m[0]) ? [] : ['dock.js: when widgets are locked startDrag must still launch the app on pointerup'];
+});
+
+// Icons that Windows can't give right after boot must be retried, or the letter stays until restart.
+check('dock-icon-retry', () => /ICON_RETRY\.length\) setTimeout/.test(read('src/dock/dock.js')) ? [] : ['dock.js: setIcon must retry when iconFor gives nothing']);
+
+// The Claude button opens the desktop app, so it must light up for that app, not only for the web panel.
+check('claude-button-on', () => /claudeApp \|\| claudePanel/.test(read('src/dock/dock.js')) && /claude: win::claude_open\(\)/.test(read('src-tauri/src/modules/dock/mod.rs')) ? [] : ['the Claude button must light up when the Claude desktop app is open']);
+
+// "Follow the wallpaper": grey wallpapers give silver, and turning it on applies the color at once.
+check('accent-follow', () => {
+  const t = read('src/wallpaper/wallpaper.js');
+  return /GREY_ACCENT;/.test(t) && /listen\("accent-auto"/.test(t) ? [] : ['wallpaper.js: grey wallpapers must give GREY_ACCENT, and accent-auto must report the color at once'];
 });
 
 // Updates must not interrupt a game or a Codex job, and there must be a way back.

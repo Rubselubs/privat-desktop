@@ -9,7 +9,8 @@ const check = (name, fn) => { try { const m = fn(); if (m && m.length) m.forEach
 const walk = (d, ext, out = []) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (!['target', 'node_modules', '.git'].includes(f.name)) walk(p, ext, out); } else if (ext.some(e => f.name.endsWith(e))) out.push(p); } return out; };
 const rel = p => path.relative(root, p).replace(/\\/g, '/');
 const rs = walk(path.join(root, 'src-tauri/src'), ['.rs']);
-const read = p => fs.readFileSync(p, 'utf8');
+// Git on Windows can check files out with CRLF; the checks below expect LF.
+const read = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 
 // 1. Sync Tauri commands must not create windows (froze the app: 0.4.1, 0.14.41).
 check('sync-window-command', () => {

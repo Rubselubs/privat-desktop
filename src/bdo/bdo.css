@@ -23,6 +23,7 @@ html, body { background: transparent; }
   padding: 0 4px 0 6px;
   cursor: grab;
 }
+.wlocked .bar { cursor: default; }
 .bar > * { flex: none; }
 .sig { display: flex; align-items: center; margin-right: 8px; pointer-events: none; }
 .face {

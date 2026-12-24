@@ -270,6 +270,12 @@ check('accent-follow', () => {
   return /GREY_ACCENT;/.test(t) && /listen\("accent-auto"/.test(t) ? [] : ['wallpaper.js: grey wallpapers must give GREY_ACCENT, and accent-auto must report the color at once'];
 });
 
+// The boss timer obeys the widget lock but has its own settings page, so it needs the lock switches too.
+check('bdo-lock-option', () => {
+  const h = read('src/bdo/bdo.html'), j = read('src/bdo/bdo.js');
+  return /id="lock"/.test(h) && /id="autolock"/.test(h) && /widgets_lock_set", \{ manual/.test(j) && /widgets_lock_set", \{ auto/.test(j) ? [] : ['the boss timer settings must have both widget lock switches'];
+});
+
 // Updates must not interrupt a game or a Codex job, and there must be a way back.
 check('safe-updates', () => {
   const out = [];

@@ -3,7 +3,7 @@
 Current state of Artex and what comes next. Keep this file short: replace old state instead
 of adding to it. Version history is `git log --first-parent main`.
 
-_Last updated 2026-12-23, version 0.15.66._
+_Last updated 2026-12-24, version 0.15.67._
 
 ## Baseline
 
@@ -14,8 +14,8 @@ _Last updated 2026-12-23, version 0.15.66._
   Claude project files under `artex/checkpoints/`.
 - GitHub `main` is the only source. `updates` holds the live installer. ZIP files with source
   code outside Git are old and must not be used.
-- 0.15.66 (safer updates, commit `eb10856`) runs on the owner's PC: clean start in the log on
-  2026-12-23, no errors, and `settings.backup.json` was made.
+- 0.15.67 (commit `cfe926d`, #121) runs on the owner's PC: clean start in the log on
+  2026-12-23. `settings.backup.json` exists since 0.15.66.
 
 ## Merged but not confirmed on Windows
 
@@ -29,11 +29,13 @@ Ask the owner, or check locally, before building on these:
 | #100 | The gift box boss shows in the BDO timer |
 | #109 | "Clear stale" removes old tasks |
 | #117, #118 | Win key still works after the code tidy, and the Claude button opens the desktop app |
-| #120 | An update that comes during a game installs about 2 minutes after leaving it (log: `venter (spill i fokus)`), and not while Codex works |
 | #121 | The Files icon shows after a full PC restart, the Claude button lights up while the desktop app is open, and "Follow the wallpaper" gives silver on a black and white wallpaper |
+| Lock in the boss timer | ⚙ on the boss timer shows the two lock switches, and the timer moves when both are off |
 
 Confirmed by the owner: Win key block with remap (2026-12-20), music widget with YouTube
 Music (2026-12-19), BDO back from the tray (2026-12-14), CPU temperature through HWiNFO.
+Confirmed in the log on 2026-12-23: an update waits for a game (0.15.67 waited 21 minutes for
+Black Desert, #120). That it also waits for Codex is not confirmed.
 Checked on the PC on 2026-12-23: no WebView2 group from the old install (#103).
 
 ## Known limits

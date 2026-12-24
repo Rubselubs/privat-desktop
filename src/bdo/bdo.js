@@ -175,6 +175,7 @@ function renderSettings() {
   $("volume").value = s.volume ?? 60;
   $("codeAlerts").checked = s.code_alerts;
   $("opacity").value = panel?.opacity ?? 100;
+  showLock();
   const chips = $("chips");
   chips.innerHTML = "";
   for (const b of v.bosses) {
@@ -205,6 +206,17 @@ $("onTop").addEventListener("change", async () => {
   await win.setAlwaysOnTop(panel.always_on_top).catch(() => {});
   await invoke("save_panel_settings", { label: "bdo", panel });
 });
+// Widgetlåsen er felles for alle widgets. Uten bryterne her så tidtakeren bare ut til å sitte fast.
+async function showLock() {
+  const l = await invoke("widgets_lock_get").catch(() => null);
+  if (!l) return;
+  $("lock").checked = !!l.manual;
+  $("autolock").checked = !!l.auto;
+  $("bar").title = !l.locked ? "" : l.manual ? "Locked. Unlock it in ⚙" : "Locked while a game is active. Change it in ⚙";
+}
+$("lock").addEventListener("change", () => invoke("widgets_lock_set", { manual: $("lock").checked }).then(showLock));
+$("autolock").addEventListener("change", () => invoke("widgets_lock_set", { auto: $("autolock").checked }).then(showLock));
+window.WLock?.onChange(showLock);
 $("btnTest").addEventListener("click", () => invoke("bdo_test_alert"));
 
 // Vinduet vokser nedover når en liste er åpen, og krymper til bare linja igjen.

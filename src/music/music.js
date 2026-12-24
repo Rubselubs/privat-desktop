@@ -23,14 +23,34 @@ const VOLUME_HINT = {
   system: "The master volume of the whole PC (couldn't find the app in the volume mixer)",
 };
 
+// Du trykket nettopp play/pause: vis det med en gang, til spilleren har rukket å svare.
+// Holdes minst til `from`: ved raske trykk kan et gammelt svar tilfeldigvis stemme.
+const want = { playing: null, from: 0, until: 0 };
+
+// Bare én henting om gangen, ellers kan et gammelt svar komme sist og overskrive et nytt.
+let polling = false, pollAgain = false;
 async function poll() {
-  try {
-    state = await invoke("music_get_state");
-    lastPoll = performance.now();
-    render();
-  } catch (e) {
-    showError(String(e));
+  if (polling) {
+    pollAgain = true;
+    return;
   }
+  polling = true;
+  do {
+    pollAgain = false;
+    try {
+      const s = await invoke("music_get_state");
+      state = s;
+      lastPoll = performance.now();
+      if (want.playing != null) {
+        if ((s.playing === want.playing && lastPoll > want.from) || lastPoll > want.until) want.playing = null;
+        else s.playing = want.playing;
+      }
+      render();
+    } catch (e) {
+      showError(String(e));
+    }
+  } while (pollAgain);
+  polling = false;
 }
 
 function showError(msg) {
@@ -118,8 +138,28 @@ async function command(cmd, value) {
   setTimeout(poll, 250);
 }
 
-el.play.addEventListener("click", () => command("playPause"));
-el.prev.addEventListener("click", () => command("previous"));
+// Sier "play" eller "pause" ut fra det du ser, ikke "bytt": da kan to trykk aldri oppheve hverandre.
+function playPause() {
+  if (!state?.hasMedia) return command("playPause"); // åpner YouTube Music
+  const now = performance.now();
+  if (state.playing) state.position += (now - lastPoll) / 1000;
+  lastPoll = now;
+  state.playing = !state.playing;
+  want.playing = state.playing;
+  want.from = now + 500;
+  want.until = now + 2000;
+  render();
+  command(state.playing ? "play" : "pause");
+}
+el.play.addEventListener("click", playPause);
+el.prev.addEventListener("click", () => {
+  // Enten starter sangen på nytt eller så kommer den forrige: begge begynner på 0.
+  seek.to = 0;
+  seek.at = performance.now();
+  seek.until = seek.at + 1000;
+  renderProgress();
+  command("previous");
+});
 el.next.addEventListener("click", () => command("next"));
 el.shuffle.addEventListener("click", () => {
   // YouTube Music sier ikke om tilfeldig er på, så blink knappen kort.
@@ -274,9 +314,11 @@ let panel;
     bubble: {
       modes: [["ctrl", "Ctrl+click (click = play/pause)"], ["hover", "Hover over it"], ["click", "Click it"]],
       defaultMode: "ctrl",
-      onClick: () => command("playPause"),
+      onClick: playPause,
     },
   });
+  // Rust sier fra når YouTube Music endrer seg (ny sang, play/pause, hopp).
+  window.__TAURI__.event.listen("music-changed", () => document.visibilityState === "visible" && poll());
   poll();
   setInterval(() => {
     // Spør sjeldnere når panelet ikke er synlig, for å spare ressurser.

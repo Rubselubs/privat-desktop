@@ -183,7 +183,8 @@
   function status(haster) {
     if (!aktiv()) return;
     const n = naa();
-    const s = { [TAG]: "status", repeat: repeatMode(), playing: n.playing, now: n };
+    // t = når dette ble lest, så appen kan kaste meldinger som kommer fram i feil rekkefølge.
+    const s = { [TAG]: "status", t: performance.timeOrigin + performance.now(), repeat: repeatMode(), playing: n.playing, now: n };
     // "haster" = noe du merker endret seg (ny sang, play/pause, volum): send med en gang,
     // ikke vent på neste runde. Resten går med den vanlige runden.
     const nokkel = [n.title, n.artist, n.playing, n.vol, n.art].join("|");

@@ -30,6 +30,7 @@ Ask the owner, or check locally, before building on these:
 | #109 | "Clear stale" removes old tasks |
 | #117, #118 | Win key still works after the code tidy, and the Claude button opens the desktop app |
 | #121 | The Files icon shows after a full PC restart, the Claude button lights up while the desktop app is open, and "Follow the wallpaper" gives silver on a black and white wallpaper |
+| Music widget controls | Pause, play, pause, play and Previous react at once every time, also after a pause of a few minutes. ⚙ on the widget says "extension 1.5.0" |
 | Lock in the boss timer | ⚙ on the boss timer shows the two lock switches, and the timer moves when both are off |
 
 Confirmed by the owner: Win key block with remap (2026-12-20), music widget with YouTube

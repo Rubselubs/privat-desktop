@@ -102,7 +102,7 @@ pub fn run() {
             modules::chat::providers::set_stt(&state.get().chat.stt);
             app.manage(state);
             app.manage(modules::music::MusicState::default());
-            modules::music::bridge::start();
+            modules::music::bridge::start(app.handle().clone());
             app.manage(modules::chat::ChatState::default());
             app.manage(modules::wallpaper::WallpaperState::default());
             app.manage(modules::dock::DockState::default());

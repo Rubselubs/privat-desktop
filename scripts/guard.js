@@ -200,6 +200,19 @@ check('music-smtc-guard', () => {
   return /blocking\(\s*(move\s*\|\|\s*)?smtc::(resolve_id|list|state)/.test(t) ? ['music/mod.rs: call smtc::resolve_id/list/state through smtc_guard (timeout), not blocking()'] : [];
 });
 
+// 14b. Presses in the music widget got stuck for up to 20 s when the bridge only gave commands to a tab that "is playing".
+check('music-command-owner', () => {
+  const out = [];
+  const bridge = read(path.join(root, 'src-tauri/src/modules/music/bridge.rs'));
+  const mod = read(path.join(root, 'src-tauri/src/modules/music/mod.rs'));
+  if (!/b\.queue\.is_empty\(\) \|\| !b\.owns\(tab\)/.test(bridge) || !/if b\.owns\(tab\)/.test(bridge)) out.push('music/bridge.rs must hand commands to the tab that owns the player (owns), not only to one that is playing');
+  if (!/t <= self\.last_t/.test(bridge)) out.push('music/bridge.rs must ignore status older than the last one (t)');
+  if (!/body\.tab\s*=/.test(read(path.join(root, 'brave-theme/stil/bakgrunn.js')))) out.push('bakgrunn.js must send the tab id with every report');
+  if (!/Some\(_\) if !manual => smtc_background\(/.test(mod)) out.push('music/mod.rs must not wait for Windows media while YouTube Music is paused');
+  if (!/command\(state\.playing \? "play" : "pause"\)/.test(read(path.join(root, 'src/music/music.js')))) out.push('music.js must send play/pause explicitly, not a blind toggle');
+  return out;
+});
+
 // 15. Brave blocks extension requests to 127.0.0.1, so the YouTube Music bridge must keep its native-messaging route.
 check('music-native-bridge', () => {
   const out = [];

@@ -248,6 +248,8 @@ check('start-win-key', () => {
   if (/fn present[\s\S]*?win::focus\(/.test(t.slice(t.indexOf('fn present'), t.indexOf('fn force_foreground')))) out.push('start.rs: present() must not use the Alt-key focus trick (it put the menu in menu mode, lost focus and closed it at once)');
   if (!/RegisterHotKey\(None, 0xA57/.test(t)) out.push('start.rs: keep the F24 RegisterHotKey fallback; the keyboard hook can\'t see keys while an admin window (BDO) has focus');
   if (!/HOOK_F24\.load/.test(t)) out.push('start.rs: the F24 hotkey fallback must ignore presses the hook already saw (else one press opened and closed the menu)');
+  if (!/fn win_alone[\s\S]*?!open && crate::modules::focus::game_in_front\(\)[\s\S]*?DOUBLE_MS/.test(t) || (t.match(/super::toggle_async\(/g) || []).length !== 1) out.push('start.rs: every lone Win press must go through win_alone(), which needs a double press while a game has focus (button mashing in BDO opened Artex Start)');
+  if (/game_in_front|win_alone\((?!app, at\)\))/.test(hook)) out.push('start.rs: the game check opens a process and is too slow for the keyboard hook callback; run win_alone() on its own thread');
   if (!/LockWorkStation/.test(t)) out.push('start.rs: Win+L can\'t be injected with SendInput; the hook must call LockWorkStation itself');
   if (!/startmenuexperiencehost\.exe/.test(t)) out.push('start.rs: lost the fallback that closes Windows\' own Start after a lone Win press');
   return out;

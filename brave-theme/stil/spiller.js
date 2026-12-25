@@ -15,7 +15,9 @@
   let dod = false;
 
   const kropp = (wait) => {
-    const body = { repeat: status.repeat ?? null, playing: !!status.playing, now: status.now || null, wait, version };
+    const now = status.now ? { ...status.now } : null;
+    if (now && status.t) now.age = Math.max(0, Math.round(performance.timeOrigin + performance.now() - status.t));
+    const body = { repeat: status.repeat ?? null, playing: !!status.playing, now, wait, version, t: status.t };
     if (lists) {
       body.playlists = lists;
       lists = null;

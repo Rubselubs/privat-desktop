@@ -38,6 +38,7 @@ chrome.runtime.onMessage.addListener((msg, sender, svar) => {
     }
     sjekkOppdatering();
     const body = msg.body || {};
+    body.tab = tab ?? 0; // så appen vet hvilken fane som eier spilleren, også når den er pauset
     // Helst via native messaging (Brave stopper ofte utvidelsens forespørsler til 127.0.0.1);
     // virker ikke det, prøv den direkte veien.
     viaNative(body)

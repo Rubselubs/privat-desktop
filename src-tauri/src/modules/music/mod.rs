@@ -20,7 +20,7 @@ use crate::settings::SettingsState;
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 /// Kilde-ID for YouTube Music via utvidelsen.
 const YTM: &str = "ytm";
@@ -71,6 +71,8 @@ pub struct MusicState {
     ytm_repeat: Arc<Mutex<(Option<Instant>, Option<String>)>>,
     /// Når noe annet enn YouTube Music sist spilte via Windows-medier.
     other_played: Mutex<Option<Instant>>,
+    /// Siste svar fra Windows-medier (og når), hentet i bakgrunnen mens YouTube Music er pauset.
+    smtc_last: Mutex<(Option<Instant>, Option<MediaState>)>,
     /// Kilden panelet viste sist, så knappene styrer det samme som du ser.
     shown: Mutex<String>,
 }
@@ -168,6 +170,28 @@ fn pick_auto(music: &MusicState, ytm: Option<&bridge::Now>, smtc: Option<&MediaS
     true
 }
 
+/// Hva Windows-medier viste sist, uten å vente: svaret hentes i bakgrunnen til neste runde.
+/// Brukes når YouTube Music er pauset. Før ventet panelet på Windows (opptil 3 s) hver gang og
+/// viste så en status som var like gammel.
+fn smtc_background(app: &AppHandle, music: &MusicState) -> Option<MediaState> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static RUNNING: AtomicBool = AtomicBool::new(false);
+    if !RUNNING.swap(true, Ordering::SeqCst) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let music = app.state::<MusicState>();
+            let st = match smtc_guard(|| smtc::resolve_id(None)).await.flatten() {
+                Some(id) => Some(smtc_state(&music, id).await),
+                None => None,
+            };
+            *music.smtc_last.lock().unwrap() = (Some(Instant::now()), st);
+            RUNNING.store(false, Ordering::SeqCst);
+        });
+    }
+    let last = music.smtc_last.lock().unwrap();
+    last.0.filter(|t| t.elapsed() < Duration::from_secs(5)).and(last.1.clone())
+}
+
 async fn smtc_state(music: &MusicState, id: String) -> MediaState {
     let cache = music.thumb_cache.clone();
     let id2 = id.clone();
@@ -230,6 +254,7 @@ async fn resolve(settings: &SettingsState, music: &MusicState) -> Target {
 
 #[tauri::command]
 pub async fn music_get_state(
+    app: AppHandle,
     settings: State<'_, SettingsState>,
     music: State<'_, MusicState>,
 ) -> Result<MediaState, String> {
@@ -241,18 +266,24 @@ pub async fn music_get_state(
             None => MediaState { error: ytm_hint(), ..empty_state() },
         }
     } else {
-        let want = src.strip_prefix("smtc:").map(String::from);
-        // Spiller YouTube Music allerede (meldt av utvidelsen), trenger vi ikke spørre Windows.
-        let id = if src == "auto" && ytm.as_ref().is_some_and(|n| n.playing) {
-            None
-        } else {
-            smtc_guard(move || smtc::resolve_id(want.as_deref())).await.flatten()
-        };
-        let smtc = match id {
-            Some(id) => Some(smtc_state(&music, id).await),
-            None => None,
-        };
         let manual = src.starts_with("smtc:");
+        let smtc = match ytm.as_ref() {
+            // Spiller YouTube Music allerede (meldt av utvidelsen), trenger vi ikke spørre Windows.
+            // Glem det gamle svaret, så en pause etterpå ikke viser noe fra forrige sang.
+            Some(n) if !manual && n.playing => {
+                *music.smtc_last.lock().unwrap() = Default::default();
+                None
+            }
+            // Er den pauset, skal vi vite om noe annet spiller, men aldri vente på det.
+            Some(_) if !manual => smtc_background(&app, &music),
+            _ => {
+                let want = src.strip_prefix("smtc:").map(String::from);
+                match smtc_guard(move || smtc::resolve_id(want.as_deref())).await.flatten() {
+                    Some(id) => Some(smtc_state(&music, id).await),
+                    None => None,
+                }
+            }
+        };
         if !manual && pick_auto(&music, ytm.as_ref(), smtc.as_ref()) {
             ytm_state(ytm.as_ref().unwrap())
         } else if let Some(st) = smtc.filter(|s| s.has_media) {
@@ -319,7 +350,7 @@ fn ytm_hint() -> Option<String> {
     }
 }
 
-/// cmd: "playPause", "next", "previous", "volume" (value 0–100), "seek" (value = sekunder),
+/// cmd: "play", "pause", "playPause", "next", "previous", "volume" (value 0–100), "seek" (value = sekunder),
 /// "shuffle", "repeat"
 #[tauri::command]
 pub async fn music_command(

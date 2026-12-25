@@ -284,13 +284,30 @@ document.addEventListener("keydown", (e) => {
 // ---------- Musikk ----------
 
 let mState = null, mAt = 0, mTimer = null;
+// Som i musikkpanelet: én henting om gangen, og et trykk på play/pause vises med en gang.
+let mBusy = false, mAgain = false, mWant = null, mWantUntil = 0;
 async function mPoll() {
-  try {
-    mState = await invoke("music_get_state");
-    mAt = performance.now();
-    mRender();
-  } catch {}
+  if (mBusy) {
+    mAgain = true;
+    return;
+  }
+  mBusy = true;
+  do {
+    mAgain = false;
+    try {
+      const s = await invoke("music_get_state");
+      mState = s;
+      mAt = performance.now();
+      if (mWant != null) {
+        if ((s.playing === mWant && mAt > mWantUntil - 1500) || mAt > mWantUntil) mWant = null;
+        else s.playing = mWant;
+      }
+      mRender();
+    } catch {}
+  } while (mAgain);
+  mBusy = false;
 }
+window.__TAURI__?.event?.listen("music-changed", () => mTimer && mPoll());
 function mRender() {
   const s = mState;
   if (!s) return;
@@ -326,7 +343,16 @@ function mCmd(cmd) {
   invoke("music_command", { cmd, value: null }).catch(() => {});
   setTimeout(mPoll, 250);
 }
-$("mPlay").addEventListener("click", () => mCmd("playPause"));
+$("mPlay").addEventListener("click", () => {
+  if (!mState?.hasMedia) return mCmd("playPause"); // åpner YouTube Music
+  const now = performance.now();
+  if (mState.playing) mState.position += (now - mAt) / 1000;
+  mAt = now;
+  mState.playing = mWant = !mState.playing;
+  mWantUntil = now + 2000;
+  mRender();
+  mCmd(mWant ? "play" : "pause");
+});
 $("mPrev").addEventListener("click", () => mCmd("previous"));
 $("mNext").addEventListener("click", () => mCmd("next"));
 function mStart() {

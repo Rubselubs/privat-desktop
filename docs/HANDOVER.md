@@ -32,6 +32,7 @@ Ask the owner, or check locally, before building on these:
 | #121 | The Files icon shows after a full PC restart, the Claude button lights up while the desktop app is open, and "Follow the wallpaper" gives silver on a black and white wallpaper |
 | Music widget controls | Pause, play, pause, play and Previous react at once every time, also after a pause of a few minutes. ⚙ on the widget says "extension 1.5.0" |
 | Lock in the boss timer | ⚙ on the boss timer shows the two lock switches, and the timer moves when both are off |
+| Win key in games | In BDO, one Win press does nothing and two quick presses open Artex Start. One press closes it again, and one press still opens it on the desktop |
 
 Confirmed by the owner: Win key block with remap (2026-12-20), music widget with YouTube
 Music (2026-12-19), BDO back from the tray (2026-12-14), CPU temperature through HWiNFO.
@@ -41,7 +42,7 @@ Checked on the PC on 2026-12-23: no WebView2 group from the old install (#103).
 
 ## Known limits
 
-- The Win key does nothing inside BDO: the game runs as administrator.
+- Inside a game, Win must be pressed twice to open Artex Start, so button mashing can't open it.
 - Windows media control (SMTC) hangs on the owner's PC. The 3 second limit must stay.
 - The Snipping Tool freeze was never diagnosed. The owner uses Print Screen instead.
 

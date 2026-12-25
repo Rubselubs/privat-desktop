@@ -38,6 +38,13 @@ pub fn game_within(d: Duration) -> bool {
     GAME.load(Ordering::Relaxed) || LAST_GAME.lock().unwrap().is_some_and(|t| t.elapsed() < d)
 }
 
+/// Er vinduet i fokus et spill akkurat nå? Spør Windows direkte (GAME henger opptil 1 s etter).
+/// Ikke kall denne fra tastaturkroken: den åpner prosessen.
+#[cfg(windows)]
+pub fn game_in_front() -> bool {
+    imp::foreground_game().is_some()
+}
+
 /// Sender hendelse og låser/åpner vindusstørrelsen hvis låsen har endret seg.
 pub fn sync_lock(app: &AppHandle) {
     let on = widgets_locked(app);

@@ -601,6 +601,7 @@ pub fn forget_win() {
 // 1. Lavnivå tastaturkrok (egen tråd, ingen annen jobb): Win (og F24 med «Block Windows Start
 //    completely») slukes ALLTID, og Win sendes aldri videre til Windows. Win alene = åpne/lukke
 //    Artex Start. Win+R/L/E/D utfører Artex selv (run_combo); andre taster går videre uten Win.
+//    Har et spill fokus, må Win trykkes to ganger for å åpne menyen (win_alone).
 //    En 250 ms-timer slipper Win hvis key-up ble borte, kroken settes på nytt hvert 15. s,
 //    og en livvakt starter en ny krok-tråd hvis hjerteslaget stopper i 3 s.
 // 2. F24-hurtigtast: reserve når et administratorvindu (BDO) har fokus og kroken ikke ser tasten.
@@ -695,8 +696,8 @@ mod hook {
                             return;
                         }
                         if let Some(app) = super::APP.get() {
-                            log("start: Win i administrator-vindu (hurtigtast) → Artex Start".into());
-                            super::toggle_async(app.clone());
+                            log("start: Win i administrator-vindu (hurtigtast)".into());
+                            win_alone(app.clone(), tick());
                         }
                     });
                 }
@@ -825,11 +826,15 @@ mod hook {
             if !WIN_SENT.swap(false, Ordering::Relaxed) {
                 if let Some(app) = super::APP.get() {
                     LAST_WIN_MS.store(now_ms(), Ordering::Relaxed);
-                    log("start: Win alene → Artex Start".into());
-                    super::toggle_async(app.clone());
+                    let (app, at) = (app.clone(), k.time);
+                    // Egen tråd: spillsjekken og loggen er for trege for krok-kallet.
+                    std::thread::spawn(move || win_alone(app, at));
                 }
             }
             return LRESULT(1);
+        }
+        if down {
+            GAME_TAP.store(0, Ordering::Relaxed); // en annen tast imellom: ikke et dobbelttrykk
         }
         if down && WIN_DOWN.load(Ordering::Relaxed) {
             // Win + tast. Vi sender ALDRI Win videre til Windows: et Win-ned uten matchende
@@ -857,6 +862,28 @@ mod hook {
             0x44 => Some('D'), // Vis skrivebordet
             _ => None,
         }
+    }
+
+    /// Så tett må to Win-trykk komme for å åpne Artex Start mens et spill har fokus.
+    const DOUBLE_MS: u32 = 500;
+    /// Forrige Win-trykk som ble holdt tilbake i et spill (GetTickCount, 0 = ingen).
+    static GAME_TAP: AtomicU32 = AtomicU32::new(0);
+
+    /// Win ble trykket alene. I et spill treffer man lett Win når man hamrer på tastene (ved
+    /// siden av Ctrl og Alt), og da tok menyen fokus fra BDO. Der må Win derfor trykkes to
+    /// ganger. En åpen meny lukkes alltid med ett trykk. Kalles aldri rett fra krok-kallet.
+    fn win_alone(app: tauri::AppHandle, at: u32) {
+        let open = super::OPEN.load(Ordering::Relaxed);
+        if !open && crate::modules::focus::game_in_front() {
+            let prev = GAME_TAP.swap(at.max(1), Ordering::Relaxed);
+            if prev == 0 || at.wrapping_sub(prev) > DOUBLE_MS {
+                crate::logfile::write("start: ett Win-trykk i et spill, åpner ikke (trykk to ganger)");
+                return;
+            }
+        }
+        GAME_TAP.store(0, Ordering::Relaxed);
+        crate::logfile::write("start: Win alene → Artex Start");
+        super::toggle_async(app);
     }
 
     fn run_combo(what: char) {

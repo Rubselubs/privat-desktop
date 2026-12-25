@@ -55,8 +55,8 @@ Put all three in the same PR as the fix.
 Oldest first. What works today, confirmed by Ruben on 2026-12-20: the Scancode Map remap
 (dock settings, "Block Windows Start completely") plus a hook that never sends Win to
 Windows. Swallowing or masking the key without the remap was not enough on Windows 11
-26H2. The Win key does nothing inside BDO because the game runs as administrator; that is a
-Windows limit. If the log has no "Win alene" lines, check the keyboard's game mode first.
+26H2. The hook sees the Win key inside BDO (log, 2026-12-21 to 12-24), except when the game runs
+as administrator: then only the F24 hotkey can see it. If the log has no "Win alene" lines, check the keyboard's game mode first.
 
 | Mistake that happened | Rule | Check |
 |---|---|---|
@@ -73,6 +73,7 @@ Windows limit. If the log has no "Win alene" lines, check the keyboard's game mo
 | Win opened Artex Start but a second press didn't close it, and it didn't come up over games (0.15.59). Separately, Win "stopped working" because the keyboard's game mode blocked the key before Windows saw it (not an Artex bug) | toggle() decides from its own OPEN flag (set in present(), cleared in hide_win) and logs each decision; present() forces focus with the dock's Alt/AttachThreadInput trick when set_focus fails. If the log shows no Win presses at all, check keyboard game mode / Win-lock first | guard: `start-win-key` |
 | 0.15.61 log: every Win press found the menu already closed (open=false, visible=false), so Win never closed it and over Claude/BDO it never seemed to open: present() checked is_focused() right after set_focus (always false before the focus message is processed) and sent an Alt tap every time, which put the window in menu mode, lost focus and hid it. In BDO (runs as admin) the hook sees no keys at all (UIPI) | present() forces focus only via AttachThreadInput 120 ms later if still not foreground; a focus loss within 600 ms of opening is ignored; every close is logged; F24 is also a RegisterHotKey, which fires only when the hook was bypassed (admin windows) | guard: `start-win-key` |
 | Sometimes Win needed two presses to close (0.15.62 log): the RegisterHotKey(F24) fallback also fired when the hook had swallowed F24, so one press opened the menu (hook) and closed it again (hotkey) | The hotkey handler waits 150 ms and does nothing if the hook saw F24 in the last 1.5 s; it only acts when the hook was bypassed (admin window) | guard: `start-win-key` |
+| Artex Start opened by itself while button mashing in BDO (0.15.67 log: "Win alene" and `åpen=false` with BlackDesert64.exe in focus, closed again 1-3 s later): the Win key sits between Ctrl and Alt, and one accidental press opened the menu and took focus from the game | While a game has focus, Win must be pressed twice within 500 ms to open the menu; one press still closes an open menu, and one press still opens it outside games. The game check runs on its own thread, never in the hook callback | guard: `start-win-key` |
 
 ## Music
 

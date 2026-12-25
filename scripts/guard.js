@@ -255,6 +255,20 @@ check('start-win-key', () => {
   return out;
 });
 
+// Every window shares lock.js, which turns off the browser's own right-click menu.
+check('no-browser-menu', () => {
+  const out = [];
+  const lock = read(path.join(root, 'src/shared/lock.js'));
+  if (!/addEventListener\("contextmenu"[\s\S]*?preventDefault\(\)[\s\S]*?if \(!T\) return;/.test(lock)) out.push('shared/lock.js must block the browser right-click menu (right-clicks in BDO opened it on the widgets)');
+  for (const d of fs.readdirSync(path.join(root, 'src'))) {
+    const dir = path.join(root, 'src', d); if (!fs.statSync(dir).isDirectory()) continue;
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.html'))) {
+      if (!/shared\/lock\.js/.test(read(path.join(dir, f)))) out.push(`src/${d}/${f} must load shared/lock.js`);
+    }
+  }
+  return out;
+});
+
 // App icon must not be the broken-image render that shipped in 0.15.43 (rendered the SVG via file:// and never looked).
 check('icon-not-broken', () => {
   const crypto = require('crypto'); const out = [];

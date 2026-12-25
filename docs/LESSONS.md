@@ -49,6 +49,7 @@ Put all three in the same PR as the fix.
 | Focus mode got stuck after a game because the desktop (explorer.exe) counted as a fullscreen game (0.14.18) | The Windows fullscreen signal counts only when the front window covers its monitor and is not explorer.exe | manual |
 | The app used 31 processes and 1.5 GB (0.14.1) | One shared WebView2 folder, same browser arguments everywhere, `--process-per-site` (0.14.5) | guard: `shared-webview` (folder only) |
 | Files (file manager) ignored new colors while running (0.14.8) | It reads colors only at startup: write them when it has no visible windows | manual |
+| A right-click menu with a few odd options popped up while playing BDO (Ruben, 2026-12-25): the widgets had no contextmenu handler, so a right-click that hit one opened WebView2's own browser menu and took focus from the game. Likely cause from the code, not reproduced on Windows | `shared/lock.js`, loaded by every window, blocks the browser menu; text fields keep it (paste) except while widgets are locked | guard: `no-browser-menu` |
 
 ## Win key and Artex Start
 

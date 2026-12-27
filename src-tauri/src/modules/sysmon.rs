@@ -54,7 +54,7 @@ mod imp {
     // Delt minne "Global\HWiNFO_SENS_SM2" (gratisversjonen slår det av etter 12 t),
     // deretter HWiNFO Gadget-verdier i HKCU\Software\HWiNFO64\VSB (ingen tidsgrense).
     mod hwinfo {
-        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::atomic::{AtomicU64, Ordering};
         use windows::core::w;
         use windows::Win32::Foundation::CloseHandle;
         use windows::Win32::System::Memory::{MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, FILE_MAP_READ};
@@ -170,28 +170,59 @@ mod imp {
             Some(String::from_utf16_lossy(&buf[..(len as usize / 2).saturating_sub(1)]))
         }
 
-        static STARTED: AtomicBool = AtomicBool::new(false);
+        static LAST_TRY: AtomicU64 = AtomicU64::new(0);
 
-        /// Starter HWiNFO via oppgaven installer-skriptet lager (kjører som admin uten UAC,
-        /// ingen oppstartsoppføring). Bare én gang per kjøring, og bare når måleren er åpen.
-        fn start_once() {
-            if STARTED.swap(true, Ordering::Relaxed) {
-                return;
+        /// Delt minne finnes, men HWiNFO har slått det av ('DEAD', gratisversjonens 12 t-grense).
+        fn shared_dead() -> bool {
+            unsafe {
+                let Ok(h) = OpenFileMappingW(FILE_MAP_READ.0, false, w!("Global\\HWiNFO_SENS_SM2")) else { return false };
+                let v = MapViewOfFile(h, FILE_MAP_READ, 0, 0, 0);
+                let dead = !v.Value.is_null() && (v.Value as *const u32).read_unaligned() == 0x4441_4544;
+                if !v.Value.is_null() {
+                    let _ = UnmapViewOfFile(v);
+                }
+                let _ = CloseHandle(h);
+                dead
             }
+        }
+
+        fn task(verb: &str) -> bool {
             use std::os::windows::process::CommandExt;
-            let ok = std::process::Command::new("schtasks")
-                .args(["/run", "/tn", "PrivatDesktop\\HWiNFO"])
+            std::process::Command::new("schtasks")
+                .args([verb, "/tn", "PrivatDesktop\\HWiNFO"])
                 .creation_flags(0x0800_0000)
                 .status()
                 .map(|s| s.success())
-                .unwrap_or(false);
-            crate::logfile::write(&format!("Systemmåler: start HWiNFO-oppgave: {}", if ok { "ok" } else { "finnes ikke" }));
+                .unwrap_or(false)
+        }
+
+        /// Starter HWiNFO via oppgaven installer-skriptet lager (kjører som admin uten UAC,
+        /// ingen oppstartsoppføring). Er delt minne slått av etter 12 t, stoppes HWiNFO først
+        /// så den starter på nytt med ny 12 t-periode. Maks ett forsøk per 5 min, og bare når
+        /// måleren er åpen.
+        fn ensure_running() {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            if now.saturating_sub(LAST_TRY.load(Ordering::Relaxed)) < 300 {
+                return;
+            }
+            LAST_TRY.store(now, Ordering::Relaxed);
+            let dead = shared_dead();
+            if dead {
+                task("/end");
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+            }
+            let ok = task("/run");
+            crate::logfile::write(&format!(
+                "Systemmåler: {} HWiNFO-oppgave: {}",
+                if dead { "restart" } else { "start" },
+                if ok { "ok" } else { "finnes ikke" }
+            ));
         }
 
         pub fn cpu_temp() -> Option<f32> {
             let t = shared().or_else(gadget);
             if t.is_none() {
-                start_once();
+                ensure_running();
             }
             t
         }

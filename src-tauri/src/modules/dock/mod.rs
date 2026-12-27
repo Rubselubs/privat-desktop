@@ -1447,6 +1447,11 @@ fn spawn_passthrough(app: &AppHandle) {
             if down(VK_LBUTTON.0) || down(VK_RBUTTON.0) || down(VK_CONTROL.0) {
                 continue;
             }
+            // Dokken skjules med rå ShowWindow mens et spill er i fullskjerm. Tao tror da at vinduet
+            // er synlig, og et flaggskifte (set_ignore_cursor_events) viser det igjen over spillet.
+            if h.state::<DockState>().hidden_for_fullscreen.load(Ordering::Relaxed) || !w.is_visible().unwrap_or(false) {
+                continue;
+            }
             let hit = *h.state::<DockState>().hit.lock().unwrap();
             if hit == [0.0; 4] {
                 continue; // ikke meldt ennå: la dokken ta imot musa

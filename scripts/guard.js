@@ -294,6 +294,7 @@ check('dock-passthrough', () => {
   const rsT = read('src-tauri/src/modules/dock/mod.rs');
   const js = read('src/dock/dock.js');
   if (!/fn spawn_passthrough[\s\S]*set_ignore_cursor_events/.test(rsT)) m.push('dock/mod.rs: transparent dock area must pass the mouse through');
+  if (!/fn spawn_passthrough[\s\S]*hidden_for_fullscreen[\s\S]*set_ignore_cursor_events/.test(rsT)) m.push('dock/mod.rs: passthrough must not toggle the window flag while the dock is hidden for fullscreen (tao re-shows it over the game)');
   if (!/invoke\("dock_hit_rect"/.test(js)) m.push('dock.js: must report the visible dock rect (dock_hit_rect)');
   const f = js.match(/function fit\(\)[\s\S]*?\n}\n/);
   if (!f || /getBoundingClientRect/.test(f[0])) m.push('dock.js: fit() must use offsetWidth, not getBoundingClientRect');

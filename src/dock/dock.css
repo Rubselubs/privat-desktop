@@ -14,6 +14,7 @@ html, body { background: transparent; overflow: hidden; }
 
 .dock {
   position: relative;
+  flex: none; /* never shrink: the last app was clipped */
   display: flex;
   align-items: flex-end;
   height: 66px;
@@ -145,7 +146,8 @@ html, body { background: transparent; overflow: hidden; }
 }
 .disc img { width: 70%; height: 70%; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
 .app:hover .disc {
-  box-shadow: 0 0 0 2px var(--accent), 0 0 16px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.7), inset 0 0 8px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 2.5px var(--accent), 0 0 18px hsl(var(--jh, 354deg) calc(100% * var(--js, 1)) 58% / 0.85), inset 0 0 8px rgba(0, 0, 0, 0.5);
+  background: radial-gradient(circle at 50% 35%, hsl(calc(var(--jh, 354deg) + 1deg) calc(100% * var(--js, 1)) 68% / 0.6), hsl(calc(var(--jh, 354deg) + -3deg) calc(88% * var(--js, 1)) 20% / 0.9) 70%);
 }
 /* Prikk under apper som er åpne */
 .app .dot {

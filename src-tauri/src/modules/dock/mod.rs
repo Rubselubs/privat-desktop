@@ -50,6 +50,8 @@ pub struct DockState {
     hidden_for_fullscreen: AtomicBool,
     /// Dokken holder av plass nederst (som oppgavelinja).
     appbar: AtomicBool,
+    /// Synlig dokk i vinduets logiske piksler (left, top, right, bottom), meldt fra dock.js.
+    hit: Mutex<[f64; 4]>,
 }
 
 fn dock_hwnd(app: &AppHandle) -> isize {
@@ -255,6 +257,8 @@ pub fn start(app: &AppHandle) {
     }
     apply_desktop_icons(app);
     apply_taskbar(app);
+
+    spawn_passthrough(app);
 
     // Skjul dokken mens et spill/program er i fullskjerm, og hold den på plass.
     let h = app.clone();
@@ -494,6 +498,12 @@ pub async fn dock_popup_positioning_set(
 }
 
 /// Dock size in percent, kept between 85 and 100 so the UI cannot break.
+/// The visible dock rectangle (logical px in the dock window). The rest of the window lets the mouse through.
+#[tauri::command]
+pub async fn dock_hit_rect(app: AppHandle, left: f64, top: f64, right: f64, bottom: f64) {
+    *app.state::<DockState>().hit.lock().unwrap() = [left, top, right, bottom];
+}
+
 #[tauri::command]
 pub async fn dock_scale_set(app: AppHandle, pct: u32) {
     app.state::<SettingsState>().update(|s| s.dock.scale_pct = pct.clamp(85, 100));
@@ -1416,3 +1426,50 @@ pub async fn dock_hide(app: AppHandle) {
 pub fn is_enabled(app: &AppHandle) -> bool {
     app.state::<SettingsState>().get().dock.enabled
 }
+
+
+/// The dock window is taller than the dock (room for names), and sat on top of the bottom edge of
+/// the windows behind it, so their edges could not be grabbed. While the cursor is over the
+/// transparent part, make the window ignore the mouse. Not while a button is held (dragging apps
+/// inside the dock) or Ctrl is down (`passthrough.rs` owns the flag then).
+#[cfg(windows)]
+fn spawn_passthrough(app: &AppHandle) {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_LBUTTON, VK_RBUTTON};
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let h = app.clone();
+    std::thread::spawn(move || {
+        let mut ignoring = false;
+        loop {
+            std::thread::sleep(Duration::from_millis(30));
+            let Some(w) = h.get_webview_window(LABEL) else { continue };
+            let down = |k: u16| unsafe { (GetAsyncKeyState(k as i32) as u16 & 0x8000) != 0 };
+            if down(VK_LBUTTON.0) || down(VK_RBUTTON.0) || down(VK_CONTROL.0) {
+                continue;
+            }
+            let hit = *h.state::<DockState>().hit.lock().unwrap();
+            if hit == [0.0; 4] {
+                continue; // ikke meldt ennå: la dokken ta imot musa
+            }
+            let (Ok(pos), Ok(size), Ok(scale)) = (w.outer_position(), w.inner_size(), w.scale_factor()) else { continue };
+            let mut p = POINT::default();
+            if unsafe { GetCursorPos(&mut p) }.is_err() {
+                continue;
+            }
+            let (x, y) = ((p.x - pos.x) as f64 / scale, (p.y - pos.y) as f64 / scale);
+            let in_window = p.x >= pos.x && p.y >= pos.y && p.x < pos.x + size.width as i32 && p.y < pos.y + size.height as i32;
+            if !in_window {
+                continue; // utenfor vinduet: ingenting å gjøre, flagget beholdes
+            }
+            // Litt luft rundt dokken så hover-uthevingen rekker å slutte før musa slippes gjennom.
+            let m = 6.0;
+            let over = x >= hit[0] - m && x <= hit[2] + m && y >= hit[1] - m && y <= hit[3] + m;
+            if over == ignoring {
+                ignoring = !over;
+                let _ = w.set_ignore_cursor_events(ignoring);
+            }
+        }
+    });
+}
+#[cfg(not(windows))]
+fn spawn_passthrough(_app: &AppHandle) {}

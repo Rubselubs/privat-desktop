@@ -101,6 +101,7 @@ pub struct DockView {
     hide_taskbar: bool,
     smart_popup_positioning: bool,
     popup_direction: String,
+    scale_pct: u32,
     music: bool,
     chat: bool,
     claude: bool,
@@ -465,6 +466,7 @@ pub async fn dock_get(app: AppHandle) -> DockView {
         hide_taskbar: s.hide_taskbar,
         smart_popup_positioning: s.smart_popup_positioning,
         popup_direction: s.popup_direction,
+        scale_pct: s.scale_pct.clamp(85, 100),
         music: panel_visible(&app, "music"),
         chat: panel_visible(&app, "chat"),
         claude: panel_visible(&app, "claude"),
@@ -489,6 +491,12 @@ pub async fn dock_popup_positioning_set(
             }
         }
     });
+}
+
+/// Dock size in percent, kept between 85 and 100 so the UI cannot break.
+#[tauri::command]
+pub async fn dock_scale_set(app: AppHandle, pct: u32) {
+    app.state::<SettingsState>().update(|s| s.dock.scale_pct = pct.clamp(85, 100));
 }
 
 /// Lagrer ny rekkefølge / fjernede apper.

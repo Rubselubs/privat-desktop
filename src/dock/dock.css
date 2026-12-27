@@ -49,9 +49,9 @@ html, body { background: transparent; overflow: hidden; }
   --slot: 58px;
   display: flex;
   align-items: flex-end;
-  height: 100px;
-  margin-top: -34px;
-  padding-top: 34px;
+  height: 90px;
+  margin-top: -24px;
+  padding-top: 24px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;

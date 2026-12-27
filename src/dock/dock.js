@@ -17,6 +17,12 @@ let hideTaskbar = false;
 let borders = false;
 let smartPopupPositioning = true;
 let popupDirection = "up";
+let dockScale = 95;
+
+function applyScale() {
+  $("dock").style.transformOrigin = "50% 100%";
+  $("dock").style.transform = dockScale === 100 ? "" : `scale(${dockScale / 100})`;
+}
 const iconCache = new Map(); // sti → dataURL (eller null)
 
 function esc(s) {
@@ -193,6 +199,8 @@ async function load() {
   hideTaskbar = v.hide_taskbar;
   smartPopupPositioning = v.smart_popup_positioning !== false;
   popupDirection = v.popup_direction || "up";
+  dockScale = Math.min(100, Math.max(85, v.scale_pct || 95));
+  applyScale();
   borders = await invoke("borders_get").catch(() => false);
   setPanels(v.music, v.chat, v.claude, v.sysmon, v.bdo);
   render();
@@ -240,14 +248,14 @@ setInterval(() => !document.hidden && checkRunning(), 2000);
 // ---------- Forstørrelse ved hover (som på Mac, men litt roligere) ----------
 
 const MAX = 1.28;
-const RANGE = 110; // px
+const RANGE = 75; // px (before dock scale); was 110
 
 function magnify(x) {
   for (const el of document.querySelectorAll(".apps .app, .app.add")) {
     if (el.classList.contains("dragging")) continue;
     const r = el.getBoundingClientRect();
     const d = Math.abs(x - (r.left + r.width / 2));
-    const s = x == null ? 1 : 1 + (MAX - 1) * Math.max(0, 1 - d / RANGE) ** 2;
+    const s = x == null ? 1 : 1 + (MAX - 1) * Math.max(0, 1 - d / (RANGE * dockScale / 100)) ** 2;
     el.style.setProperty("--s", s.toFixed(3));
   }
 }
@@ -433,6 +441,20 @@ async function dockMenu() {
         await invoke("dock_import_taskbar");
         load();
       },
+    },
+    {
+      id: "dock-size",
+      text: "Dock size",
+      items: [100, 95, 90, 85].map((pct) => ({
+        id: "dock-size-" + pct,
+        text: pct + "%" + (pct === 100 ? " (largest)" : ""),
+        checked: dockScale === pct,
+        action: async () => {
+          dockScale = pct;
+          applyScale();
+          await invoke("dock_scale_set", { pct });
+        },
+      })),
     },
     {
       id: "popup-position",

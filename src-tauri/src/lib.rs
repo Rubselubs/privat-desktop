@@ -221,6 +221,7 @@ pub fn run() {
             modules::wallpaper::studio::studio_scene,
             modules::dock::dock_get,
             modules::dock::dock_popup_positioning_set,
+            modules::dock::dock_scale_set,
             modules::dock::dock_save_apps,
             modules::chat::chat_transcribe,
             modules::sysmon::sysmon_read,

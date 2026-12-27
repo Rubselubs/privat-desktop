@@ -297,6 +297,8 @@ pub struct DockSettings {
     pub popup_direction: String,
     /// Win-tasten åpner Artex Start i stedet for Windows sin Start.
     pub start_win_key: bool,
+    /// Dock size in percent (85-100). Whole dock incl. hover range scales; window is never resized.
+    pub scale_pct: u32,
 }
 
 impl Default for DockSettings {
@@ -311,6 +313,7 @@ impl Default for DockSettings {
             smart_popup_positioning: true,
             popup_direction: "up".into(),
             start_win_key: true,
+            scale_pct: 95,
         }
     }
 }

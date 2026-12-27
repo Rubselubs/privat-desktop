@@ -19,9 +19,18 @@ let smartPopupPositioning = true;
 let popupDirection = "up";
 let dockScale = 95;
 
+// Meld den synlige dokken til Rust, som lar musa gå gjennom det gjennomsiktige området rundt
+// (ellers kan du ikke gripe kantene på vinduer som ligger rett bak).
+function reportHit() {
+  const r = $("dock").getBoundingClientRect();
+  invoke("dock_hit_rect", { left: r.left, top: r.top, right: r.right, bottom: r.bottom }).catch(() => {});
+}
+window.addEventListener("resize", reportHit);
+
 function applyScale() {
   $("dock").style.transformOrigin = "50% 100%";
   $("dock").style.transform = dockScale === 100 ? "" : `scale(${dockScale / 100})`;
+  reportHit();
 }
 const iconCache = new Map(); // sti → dataURL (eller null)
 
@@ -169,16 +178,18 @@ function fit() {
   const sepW = box.querySelector(".sep") ? 13 : 0;
   box.style.maxWidth = "none";
   box.style.setProperty("--slot", "58px");
-  const dockW = $("dock").getBoundingClientRect().width;
-  const fixed = dockW - box.getBoundingClientRect().width;
+  // offsetWidth: følger ikke dock-skalaen (transform), i motsetning til rect-målinger
+  const dockW = $("dock").offsetWidth;
+  const fixed = dockW - box.offsetWidth;
   const maxDock = Math.round(window.screen.width * 0.68);
   const avail = Math.max(120, maxDock - fixed - sepW);
   const slot = Math.max(46, Math.min(58, Math.floor(avail / Math.max(1, n))));
   box.style.setProperty("--slot", slot + "px");
   if (n * slot > avail) box.style.maxWidth = avail + sepW + "px";
   requestAnimationFrame(() => {
-    const w = Math.ceil($("dock").getBoundingClientRect().width) + 70;
+    const w = $("dock").offsetWidth + 70;
     invoke("dock_set_width", { width: w }).catch(() => {});
+    reportHit();
   });
 }
 $("apps").addEventListener(
@@ -245,25 +256,10 @@ async function checkRunning() {
 }
 setInterval(() => !document.hidden && checkRunning(), 2000);
 
-// ---------- Forstørrelse ved hover (som på Mac, men litt roligere) ----------
+// ---------- Hover: bare utheving av ikonet under musa (ingen forstørrelse) ----------
+// Forstørrelse som startet før musa var over ikonet gjorde dokken vanskelig å komme forbi.
 
-const MAX = 1.28;
-const RANGE = 75; // px (before dock scale); was 110
-
-function magnify(x) {
-  for (const el of document.querySelectorAll(".apps .app, .app.add")) {
-    if (el.classList.contains("dragging")) continue;
-    const r = el.getBoundingClientRect();
-    const d = Math.abs(x - (r.left + r.width / 2));
-    const s = x == null ? 1 : 1 + (MAX - 1) * Math.max(0, 1 - d / (RANGE * dockScale / 100)) ** 2;
-    el.style.setProperty("--s", s.toFixed(3));
-  }
-}
-$("dock").addEventListener("mousemove", (e) => magnify(e.clientX));
-$("dock").addEventListener("mouseleave", () => {
-  magnify(null);
-  showTip(null);
-});
+$("dock").addEventListener("mouseleave", () => showTip(null));
 
 // Navn over det musa peker på
 function showTip(el) {

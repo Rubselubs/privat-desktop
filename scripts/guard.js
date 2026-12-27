@@ -287,6 +287,20 @@ check('dock-lock-click', () => {
   return /WLock\?\.locked\)\s*\{[\s\S]*?launch\(/.test(m[0]) ? [] : ['dock.js: when widgets are locked startDrag must still launch the app on pointerup'];
 });
 
+// The transparent part of the dock window must let the mouse through, and fit() must measure the dock
+// with offsetWidth (getBoundingClientRect follows the scale transform and clipped the last app).
+check('dock-passthrough', () => {
+  const m = [];
+  const rsT = read('src-tauri/src/modules/dock/mod.rs');
+  const js = read('src/dock/dock.js');
+  if (!/fn spawn_passthrough[\s\S]*set_ignore_cursor_events/.test(rsT)) m.push('dock/mod.rs: transparent dock area must pass the mouse through');
+  if (!/invoke\("dock_hit_rect"/.test(js)) m.push('dock.js: must report the visible dock rect (dock_hit_rect)');
+  const f = js.match(/function fit\(\)[\s\S]*?\n}\n/);
+  if (!f || /getBoundingClientRect/.test(f[0])) m.push('dock.js: fit() must use offsetWidth, not getBoundingClientRect');
+  if (/function magnify/.test(js)) m.push('dock.js: icons must not grow on hover (cursor near the dock triggered it)');
+  return m;
+});
+
 // Icons that Windows can't give right after boot must be retried, or the letter stays until restart.
 check('dock-icon-retry', () => /ICON_RETRY\.length\) setTimeout/.test(read('src/dock/dock.js')) ? [] : ['dock.js: setIcon must retry when iconFor gives nothing']);
 

@@ -62,7 +62,9 @@ after another failure also without wallpaper (level 2). A new version resets it.
 - The Claude button opens the installed Claude desktop app.
 - YouTube Music in Brave is the main music source, through the Artex extension. YTMD support
   was removed.
-- CPU temperature comes from HWiNFO. LibreHardwareMonitor was rejected because its driver is
+- CPU temperature comes from HWiNFO. The free version switches shared memory off after 12 h, so
+  Artex restarts HWiNFO's task itself when it sees that (at most every 5 min, only while the
+  System widget is open). LibreHardwareMonitor was rejected because its driver is
   blocked by anti-cheat software.
 - BDO alerts are voice and timer only, no popups. The boss schedule is a fixed table:
   Garmoth's terms forbid collecting its data.

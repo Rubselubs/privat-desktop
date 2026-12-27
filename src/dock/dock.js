@@ -248,7 +248,7 @@ setInterval(() => !document.hidden && checkRunning(), 2000);
 // ---------- Forstørrelse ved hover (som på Mac, men litt roligere) ----------
 
 const MAX = 1.28;
-const RANGE = 110; // px (before dock scale)
+const RANGE = 75; // px (before dock scale); was 110
 
 function magnify(x) {
   for (const el of document.querySelectorAll(".apps .app, .app.add")) {

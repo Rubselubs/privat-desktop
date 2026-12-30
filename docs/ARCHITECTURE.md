@@ -14,6 +14,7 @@ popup and wallpaper is its own window, created from Rust.
 | Log | `logfile.rs` | |
 | Shared WebView2 folder and arguments | `shared_webview.rs` | |
 | Dock, tray flyout, volume popup | `modules/dock/{mod,win,tray}.rs` | `dock/` |
+| Window previews on dock hover (live DWM thumbnails) | `modules/dock/preview.rs` | `dock/preview.*` |
 | Artex Start and Win key | `modules/dock/start.rs` | `start/` |
 | Widget lock | `settings.rs` | `shared/lock.js` |
 | Music | `modules/music/` | `music/`, `brave-theme/stil` |

@@ -34,6 +34,7 @@ Ask the owner, or check locally, before building on these:
 | Lock in the boss timer | ⚙ on the boss timer shows the two lock switches, and the timer moves when both are off |
 | Win key in games | In BDO, one Win press does nothing and two quick presses open Artex Start. One press closes it again, and one press still opens it on the desktop |
 | Right-click on widgets | Right-clicking the music widget, boss timer or system monitor opens no browser menu, in BDO and on the desktop. Dock and tray right-click menus still work |
+| Window previews | Resting the mouse on a dock app with two or more windows shows a live picture of each. A click opens the right one, also a minimized one. It closes when the mouse leaves, and never shows over a fullscreen game |
 
 Confirmed by the owner: Win key block with remap (2026-12-20), music widget with YouTube
 Music (2026-12-19), BDO back from the tray (2026-12-14), CPU temperature through HWiNFO.

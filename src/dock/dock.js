@@ -1,6 +1,7 @@
 // App-dokken nederst: erstatter Windows-oppgavelinja.
 //   Start-knapp (venstre) · festede apper · åpne programmer · musikk/AI/Claude · lyd · klokke · ⚙
 //   Klikk app      = start den (eller hent den fram hvis den er åpen)
+//   Hold over app  = har den flere vinduer, vis dem så du kan velge
 //   Dra sidelengs  = endre rekkefølge
 //   Høyreklikk     = flere valg
 //   Rull med musa  = bla i appene når det er mange
@@ -65,14 +66,55 @@ async function iconFor(path) {
   return url;
 }
 
-function tile(name, path, title) {
+function tile(name, path, title, hwnd) {
   const el = document.createElement("button");
   el.className = "app";
   el.dataset.name = title || name;
   el.innerHTML = `<span class="disc">${esc((name[0] || "?").toUpperCase())}</span><span class="dot"></span>`;
   setIcon(el, path);
+  el.addEventListener("pointerenter", () => hoverApp(el, path, hwnd));
+  el.addEventListener("pointerleave", () => {
+    clearTimeout(previewTimer);
+    previewTile = null;
+  });
   return el;
 }
+
+// ---------- Forhåndsvisning: har appen flere vinduer, velg hvilket (eget vindu, preview.rs) ----------
+let previewTimer = 0;
+let previewOpen = false;
+let previewTile = null; // ikonet forhåndsvisningen gjelder: der vises ikke navnet i tillegg
+
+function hoverApp(el, path, hwnd) {
+  clearTimeout(previewTimer);
+  if (!el.classList.contains("running")) return hidePreview();
+  // Kort pause, så den ikke spretter opp når musa bare er på vei forbi.
+  previewTimer = setTimeout(async () => {
+    if (!el.isConnected || document.querySelector(".dragging")) return;
+    const r = el.getBoundingClientRect();
+    const icon = el.querySelector(".disc img")?.src || null;
+    const args = { path, hwnd: hwnd || null, icon, x: r.left + r.width / 2, y: r.top, anchorWidth: r.width, anchorHeight: r.height };
+    const open = await invoke("dock_preview", args).catch(() => false);
+    if (!open) return;
+    previewOpen = true;
+    if (el.matches(":hover")) {
+      previewTile = el;
+      showTip(null);
+    }
+  }, previewOpen ? 120 : 350);
+}
+function hidePreview(always) {
+  clearTimeout(previewTimer);
+  previewTile = null;
+  if (previewOpen || always) invoke("dock_preview_hide").catch(() => {});
+  previewOpen = false;
+}
+listen("preview-close", () => {
+  previewOpen = false;
+  previewTile = null;
+});
+// Klikk, høyreklikk eller dra i dokken: bort med den. Også hvis den er på vei opp.
+document.addEventListener("pointerdown", () => hidePreview(true), true);
 
 // Rett etter at PC-en er slått på er ikke alltid Windows klar til å gi fra seg ikonet.
 // Prøv igjen noen ganger, så bokstaven ikke blir stående til neste omstart.
@@ -137,7 +179,7 @@ function renderOthers() {
   sep.className = "sep";
   box.appendChild(sep);
   for (const o of list) {
-    const el = tile(o.name, o.path, o.title || o.name);
+    const el = tile(o.name, o.path, o.title || o.name, o.hwnd);
     el.classList.add("other", "running");
     const hid = isHidden("dock", o.path);
     el.classList.toggle("hid", hid);
@@ -274,7 +316,7 @@ function showTip(el) {
 }
 document.addEventListener("mouseover", (e) => {
   const el = e.target.closest("[data-name]");
-  showTip(el && !document.querySelector(".dragging") ? el : null);
+  showTip(el && el !== previewTile && !document.querySelector(".dragging") ? el : null);
 });
 
 // ---------- Dra for å flytte (uten HTML-drag, så filslipp fortsatt virker) ----------

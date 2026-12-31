@@ -2,6 +2,7 @@
 //! app-ikoner, prikk under apper som er åpne, og knapper for musikk og AI-chat.
 //!
 //!   mod.rs – (denne fila) vinduet, innstillinger og kommandoer
+//!   preview.rs – forhåndsvisning av vinduene når musa er over en app
 //!   win.rs – Windows: ikoner, start/fokus av apper, hvilke apper som er åpne,
 //!            skjul oppgavelinja/skrivebordsikoner, fullskjerm-sjekk
 //!
@@ -13,6 +14,7 @@
 //! på hovedtråden, og hvis den lager et nytt vindu (f.eks. åpner AI-chatten
 //! første gang) henger hele appen på Windows. Det var feilen i 0.4.0.
 
+pub mod preview;
 pub mod start;
 mod tray;
 pub(crate) mod win;

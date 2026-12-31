@@ -109,6 +109,14 @@ mod stub {
         false
     }
     pub fn show_dock(_hwnd: isize, _show: bool) {}
+    pub fn app_instances(_path: &str, _hwnd: isize) -> Vec<(isize, String, bool)> {
+        Vec::new()
+    }
+    pub fn thumb_add(_dest: isize, _src: isize) -> Option<(isize, (i32, i32))> {
+        None
+    }
+    pub fn thumb_show(_thumb: isize, _rect: (i32, i32, i32, i32)) {}
+    pub fn thumb_remove(_thumb: isize) {}
     pub fn show_hidden(_exe: &str) -> bool {
         false
     }
@@ -1396,6 +1404,74 @@ mod imp {
             out.push((path, name, title, w.hwnd.0 as isize));
         }
         out
+    }
+
+    // ---------- Forhåndsvisning av vinduer (preview.rs) ----------
+
+    /// Vinduene til én app i dokken: (hwnd, tittel, minimert). Festet app: samme regel som prikken
+    /// under ikonet. Ikke festet (hwnd ≠ 0): samme gruppering som other_windows.
+    pub fn app_instances(path: &str, hwnd: isize) -> Vec<(isize, String, bool)> {
+        let all = app_windows();
+        let group = |w: &Win| w.aumid.as_ref().unwrap_or(&w.exe).to_lowercase();
+        let mine: Vec<&Win> = if hwnd != 0 {
+            let Some(g) = all.iter().find(|w| w.hwnd.0 as isize == hwnd).map(group) else { return Vec::new() };
+            all.iter().filter(|w| group(w) == g).collect()
+        } else {
+            let k = key_of(path);
+            all.iter().filter(|w| matches(&k, w)).collect()
+        };
+        let mut out: Vec<(isize, String, bool)> = mine
+            .into_iter()
+            .filter_map(|w| {
+                let mut buf = [0u16; 256];
+                let n = unsafe { GetWindowTextW(w.hwnd, &mut buf) };
+                let title = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
+                // Uten tittel: hjelpevinduer (Steam, Discord), ikke noe å velge.
+                (!title.trim().is_empty()).then(|| (w.hwnd.0 as isize, title, unsafe { IsIconic(w.hwnd).as_bool() }))
+            })
+            .collect();
+        // EnumWindows gir sist brukte først. Fast rekkefølge, så vinduene ikke bytter plass.
+        out.sort_by_key(|w| w.0);
+        out
+    }
+
+    /// Levende miniatyrbilde (DWM, som oppgavelinja) av `src` i vinduet `dest`. Gir ID og størrelsen
+    /// på kilden. Usynlig til thumb_show. None når Windows ikke har noe brukbart bilde: et minimert
+    /// vindu kan være bare en tittellinje.
+    pub fn thumb_add(dest: isize, src: isize) -> Option<(isize, (i32, i32))> {
+        use windows::Win32::Graphics::Dwm::{DwmQueryThumbnailSourceSize, DwmRegisterThumbnail};
+        unsafe {
+            let id = DwmRegisterThumbnail(HWND(dest as _), HWND(src as _)).ok()?;
+            match DwmQueryThumbnailSourceSize(id) {
+                Ok(s) if s.cx >= 100 && s.cy >= 60 => Some((id, (s.cx, s.cy))),
+                _ => {
+                    thumb_remove(id);
+                    None
+                }
+            }
+        }
+    }
+
+    /// Viser bildet i dette området (left, top, right, bottom; fysiske piksler i `dest`).
+    pub fn thumb_show(thumb: isize, rect: (i32, i32, i32, i32)) {
+        use windows::Win32::Graphics::Dwm::{
+            DwmUpdateThumbnailProperties, DWM_THUMBNAIL_PROPERTIES, DWM_TNP_RECTDESTINATION, DWM_TNP_VISIBLE,
+        };
+        let p = DWM_THUMBNAIL_PROPERTIES {
+            dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE,
+            rcDestination: RECT { left: rect.0, top: rect.1, right: rect.2, bottom: rect.3 },
+            fVisible: true.into(),
+            ..Default::default()
+        };
+        if let Err(e) = unsafe { DwmUpdateThumbnailProperties(thumb, &p) } {
+            crate::logfile::write(&format!("dokk: forhåndsvisning av vindu feilet: {e}"));
+        }
+    }
+
+    pub fn thumb_remove(thumb: isize) {
+        if thumb != 0 {
+            let _ = unsafe { windows::Win32::Graphics::Dwm::DwmUnregisterThumbnail(thumb) };
+        }
     }
 
     // ---------- Lyd (hovedvolum) ----------
